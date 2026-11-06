@@ -263,7 +263,7 @@ async function openFileObject(pos) {
   if (r === 'save' && a.data) { const bytes = Uint8Array.from(atob(a.data.split(',')[1]), (c) => c.charCodeAt(0)); await P.saveFile(bytes, { suggestedName: a.name }); }
   if (r === 'open') {
     if (a.linked && a.path) return P.openUrl(a.path);
-    if (a.data) { const bytes = Uint8Array.from(atob(a.data.split(',')[1]), (c) => c.charCodeAt(0)); try { const { invoke } = await import('@tauri-apps/api/core'); const dir = await invoke('temp_dir'); const p = dir.replace(/[\\/]$/, '') + '/' + a.name; await invoke('write_file', { path: p, data: Array.from(bytes) }); P.openUrl(p); } catch { const url = URL.createObjectURL(new Blob([bytes])); const l = document.createElement('a'); l.href = url; l.download = a.name; l.click(); } }
+    if (a.data) { const bytes = Uint8Array.from(atob(a.data.split(',')[1]), (c) => c.charCodeAt(0)); try { const { invoke } = await import('@tauri-apps/api/core'); const dir = await invoke('temp_dir'); const p = dir.replace(/[\\/]$/, '') + '/' + a.name; await invoke('write_file', bytes, { headers: { 'x-path': encodeURIComponent(p) } }); P.openUrl(p); } catch { const url = URL.createObjectURL(new Blob([bytes])); const l = document.createElement('a'); l.href = url; l.download = a.name; l.click(); } }
   }
 }
 

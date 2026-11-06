@@ -24,7 +24,7 @@ function hookDialog(title, inject, apply) {
 let fmtClip = null;
 function painterWire() {
   $$('[data-cmd="painter"]').forEach((b) => b.addEventListener('dblclick', (e) => { e.preventDefault(); if (state.painter) togglePainter(); togglePainter(true); toast('Πινέλο σε συνεχή χρήση· Esc για τερματισμό.'); }));
-  document.addEventListener('keydown', (e) => {
+  window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && state.painter) { togglePainter(); return; }
     if (!e.ctrlKey || !e.shiftKey || e.altKey) return;
     if (e.code === 'KeyC' && editor.isFocused) { e.preventDefault(); fmtClip = copyFormat(); toast('Η μορφοποίηση αντιγράφηκε (Ctrl+Shift+V για επικόλληση).'); }

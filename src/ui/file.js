@@ -138,7 +138,7 @@ export async function loadFile(f) {
           }
         }
       }
-      if (ext === 'docm' || ext === 'dotm') toast('Το αρχείο περιέχει μακροεντολές. Για την ασφάλειά σου, οι μακροεντολές δεν εκτελούνται.');
+      if (ext === 'docm' || ext === 'dotm') toast('Το αρχείο περιέχει μακροεντολές. Για την ασφάλειά σου, οι μακροεντολές δεν εκτελούνται ποτέ· διατηρούνται όμως όταν το αποθηκεύεις ξανά ως .docm.');
     } else if (ext === 'doc' || ext === 'dot') {
       const { docToHtml } = await import('../io/doc-import.js');
       setDocContent(docToHtml(f.data));
@@ -167,7 +167,7 @@ export async function loadFile(f) {
     editor.commands.focus('start');
     $('#canvas').scrollTop = 0;
     closeBackstage();
-    window.dispatchEvent(new CustomEvent('doc-opened', { detail: { path: f.path || null } }));
+    window.dispatchEvent(new CustomEvent('doc-opened', { detail: { path: f.path || null, name: f.name, data: f.data } }));
   } catch (e) {
     console.error(e);
     if (f.strict) throw e;
@@ -229,16 +229,20 @@ export async function serialize(name, formatId) {
   if (id === 'xml') return (await F()).docxToFlatXml(out);
   if (id === 'strict') return (await import('../io/formats2.js')).transitionalToStrict(out);
   if (['docm', 'dotx', 'dotm'].includes(id)) out = await (await F()).docxAs(out, id);
+  if (['docm', 'dotm'].includes(id)) out = await (await import('./partB6.js')).injectVba(out);
   return (await import('./sec20.js')).encryptIfNeeded(out);
 }
 
 /** PDF: στην εφαρμογή Windows γράφεται κατευθείαν σε αρχείο· στον browser μέσω εκτύπωσης. */
 async function savePdf(path, name) {
+  const B6 = await import('./partB6.js'); const opts = await B6.pdfOptions(); if (!opts) return null;
   if (!P.isDesktop) { printNow(); toast('Διάλεξε «Αποθήκευση ως PDF» στο παράθυρο εκτύπωσης.'); return null; }
   closeBackstage();
   await new Promise((r) => setTimeout(r, 200));
   const { invoke } = await import('@tauri-apps/api/core');
+  const marks = B6.headingPages();
   await invoke('print_to_pdf', { path });
+  try { await B6.pdfPost(path, opts, marks); } catch (e) { console.warn('pdfPost', e); }
   return path || name;
 }
 
@@ -326,6 +330,7 @@ export async function newDoc(tpl) {
   setDocContent(html);
   stampNewDoc();
   applyPage(); setDocName('Χωρίς τίτλο', null); setDirty(false); closeBackstage(); editor.commands.focus('start');
+  window.dispatchEvent(new CustomEvent('doc-new'));
 }
 export async function openDoc() {
   if (!(await confirmDiscard())) return;

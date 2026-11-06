@@ -13,7 +13,7 @@ export const TableExtra = Extension.create({
   name: 'tableExtra',
   addGlobalAttributes() {
     return [
-      { types: ['table'], attributes: { tstyle: { default: null, parseHTML: (el) => el.getAttribute('data-tstyle'), renderHTML: (a) => (a.tstyle ? { 'data-tstyle': a.tstyle } : {}) } } },
+      { types: ['table'], attributes: { tstyle: { default: null, parseHTML: (el) => el.getAttribute('data-tstyle'), renderHTML: (a) => (a.tstyle ? { 'data-tstyle': a.tstyle } : {}) }, tso: { default: null, parseHTML: (el) => { const v = el.getAttribute('data-tso'); if (!v) return null; const o = {}; v.split(' ').forEach((k) => { o[k] = true; }); return o; }, renderHTML: (a) => { const k = a.tso ? Object.keys(a.tso).filter((x) => a.tso[x]) : []; return k.length ? { 'data-tso': k.join(' ') } : {}; } } } },
       { types: ['table'], attributes: {
         talign: { default: null, parseHTML: (el) => el.getAttribute('data-talign'), renderHTML: (a) => (a.talign ? { 'data-talign': a.talign } : {}) },
         tindent: { default: null, parseHTML: (el) => (el.getAttribute('data-tindent') ? +el.getAttribute('data-tindent') : null), renderHTML: (a) => (a.tindent ? { 'data-tindent': a.tindent, style: `margin-left:${a.tindent}pt !important` } : {}) },

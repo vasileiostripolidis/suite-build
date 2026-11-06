@@ -31,6 +31,7 @@ export function defaultPage() {
     },
     props: { title: '', subject: '', author: '', keywords: '', description: '' },
   };
+  const ps = store.get('defaultPageSetup', null); if (ps) for (const [k, v] of Object.entries(ps)) if (v != null) page[k] = v;
   page.styles = JSON.parse(JSON.stringify(store.get('defaultStyles', {}) || {}));
   const saved = store.get('defaultDesign', null);
   if (saved) page.design = { ...page.design, ...saved };

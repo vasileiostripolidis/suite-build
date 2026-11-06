@@ -103,7 +103,7 @@ export async function processImage(origSrc, fx = {}) {
   return { iw: iw, src: jpeg ? cv.toDataURL('image/jpeg', 0.92) : cv.toDataURL('image/png'), w: cv.width / scaleUp, h: cv.height / scaleUp, bodyW: W / scaleUp };
 }
 const resetAttrs = (n) => { const fx = n.attrs.fx; const w = +n.attrs.width; return { src: n.attrs.origSrc || n.attrs.src, origSrc: null, fx: null, ...(fx?.__w && w ? { width: Math.round((w * fx.__iw) / fx.__w), height: null } : {}) }; };
-async function applyFx(patch, pos = selImg()?.pos) {
+export async function applyFx(patch, pos = selImg()?.pos) {
   if (pos == null) return toast('Επίλεξε πρώτα μια εικόνα.');
   const n = editor.state.doc.nodeAt(pos); if (!n) return;
   if (n.attrs.shape || n.attrs.chart || n.attrs.smartart) { /* τα διανυσματικά δέχονται εφέ μέσω των δικών τους ρυθμίσεων, αλλά και τα raster εφέ */ }

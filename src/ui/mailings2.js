@@ -312,9 +312,9 @@ async function mergeEmail() {
     try {
       if (fmt !== 'plain') {
         const { htmlDocToDocx } = await import('../io/docx-export.js'); const { pageForExport } = await import('./file.js');
-        if (fmt === 'docx') { const blob = await htmlDocToDocx({ type: 'doc', content: d.content }, pageForExport()); attachment = `${dir}/${safe(subj)}_${k + 1}.docx`; await invoke('write_file', { path: attachment, data: Array.from(new Uint8Array(await blob.arrayBuffer())) }); }
-        if (fmt === 'html') { const h = `<!DOCTYPE html><meta charset="utf-8"><body>${jsonHtml(d.content)}</body>`; attachment = `${dir}/${safe(subj)}_${k + 1}.htm`; await invoke('write_file', { path: attachment, data: Array.from(new TextEncoder().encode(h)) }); }
-        if (fmt === 'pdf') { const tmp = `${dir}/${safe(subj)}_${k + 1}.html`; await invoke('write_file', { path: tmp, data: Array.from(new TextEncoder().encode(`<!DOCTYPE html><meta charset="utf-8"><body style="font-family:Calibri">${jsonHtml(d.content)}</body>`)) }); attachment = `${dir}/${safe(subj)}_${k + 1}.pdf`; try { await invoke('print_to_pdf', { path: attachment }); } catch { attachment = tmp; } }
+        if (fmt === 'docx') { const blob = await htmlDocToDocx({ type: 'doc', content: d.content }, pageForExport()); attachment = `${dir}/${safe(subj)}_${k + 1}.docx`; await invoke('write_file', new Uint8Array(await blob.arrayBuffer()), { headers: { 'x-path': encodeURIComponent(attachment) } }); }
+        if (fmt === 'html') { const h = `<!DOCTYPE html><meta charset="utf-8"><body>${jsonHtml(d.content)}</body>`; attachment = `${dir}/${safe(subj)}_${k + 1}.htm`; await invoke('write_file', new TextEncoder().encode(h), { headers: { 'x-path': encodeURIComponent(attachment) } }); }
+        if (fmt === 'pdf') { const tmp = `${dir}/${safe(subj)}_${k + 1}.html`; await invoke('write_file', new TextEncoder().encode(`<!DOCTYPE html><meta charset="utf-8"><body style="font-family:Calibri">${jsonHtml(d.content)}</body>`), { headers: { 'x-path': encodeURIComponent(tmp) } }); attachment = `${dir}/${safe(subj)}_${k + 1}.pdf`; try { await invoke('print_to_pdf', { path: attachment }); } catch { attachment = tmp; } }
       }
       await invoke('send_mail_to', { to, subject: subj, body, attachment, show }); ok++;
     } catch (e) { fail++; if (fail === 1) toast(escHtml(String(e)), null, true); }

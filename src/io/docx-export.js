@@ -394,8 +394,12 @@ export async function htmlDocToDocx(json, page) {
         const sheet = node.attrs?.sheet ? computeGrid(rows.map((r) => (r.content || []).map((c) => (c.content || []).map(txt).join('\n')))) : null;
         for (const [ri, r] of rows.entries()) {
           const cells = [];
-          const headRun = ri === 0 && ['header', 'banded', 'dark'].includes(tstyle) ? { run: { color: 'FFFFFF', bold: true } } : ri === 0 && tstyle === 'minimal' ? { run: { bold: true } } : {};
+          const tso = node.attrs?.tso || {};
+          const headRun0 = ri === 0 && ['header', 'banded', 'dark'].includes(tstyle) ? { run: { color: 'FFFFFF', bold: true } } : ri === 0 && tstyle === 'minimal' ? { run: { bold: true } } : {};
           for (const [ci, c] of (r.content || []).entries()) {
+            const emph = (tso.total && ri === rows.length - 1) || (tso.first && ci === 0) || (tso.last && ci === (r.content || []).length - 1);
+            const headRun = emph && !headRun0.run ? { run: { bold: true } } : headRun0;
+            const tsoFill = (tso.bandRows && ri > 0 && ri % 2 === 1) || (tso.bandCols && ci % 2 === 1) ? 'EEF2F7' : null;
             const kidsBlocks = [];
             if (sheet?.formulas.has(ri + ',' + ci)) kidsBlocks.push(new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun(sheet.out[ri][ci])] }));
             else for (const k of c.content || []) kidsBlocks.push(...(await block(k, headRun)));
@@ -418,7 +422,7 @@ export async function htmlDocToDocx(json, page) {
                 : (ri === 0 && ['header', 'banded'].includes(tstyle)) ? { type: ShadingType.CLEAR, color: 'auto', fill: accentHex }
                   : (ri === 0 && tstyle === 'dark') ? { type: ShadingType.CLEAR, color: 'auto', fill: '1F2937' }
                     : (ri > 0 && ri % 2 === 0 && ['banded', 'dark'].includes(tstyle)) ? { type: ShadingType.CLEAR, color: 'auto', fill: tstyle === 'dark' ? 'F3F4F6' : 'DBEAFE' }
-                      : c.type === 'tableHeader' ? { type: ShadingType.CLEAR, color: 'auto', fill: 'ECEBFF' } : undefined,
+                      : c.type === 'tableHeader' ? { type: ShadingType.CLEAR, color: 'auto', fill: 'ECEBFF' } : tsoFill ? { type: ShadingType.CLEAR, color: 'auto', fill: tsoFill } : undefined,
               borders: (cb || tbB) ? { ...(tbB ? { top: tbB, bottom: tbB, left: tbB, right: tbB } : {}), ...(cb || {}) } : tstyle === 'plain' ? noBorders : tstyle === 'minimal' ? { top: nb, left: nb, right: nb, bottom: { style: BorderStyle.SINGLE, size: ri === 0 ? 12 : 4, color: ri === 0 ? '374151' : 'D1D5DB' } } : undefined,
             }));
           }
