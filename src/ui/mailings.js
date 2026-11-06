@@ -8,16 +8,16 @@ import { confirmDiscard } from './file.js';
 import { applyPage } from './page.js';
 
 /* ---------- Στοιχεία αλληλογραφίας ---------- */
-const merge = { type: 'letters', fields: ['Τίτλος', 'Όνομα', 'Επώνυμο', 'Εταιρεία', 'Διεύθυνση', 'Πόλη', 'ΤΚ', 'Email'], rows: [], idx: 0, preview: false };
-function mergeInfo() {
-  $('#recInfo').textContent = merge.rows.length ? `Παραλήπτης ${merge.idx + 1} από ${merge.rows.length}` : 'Χωρίς παραλήπτες';
+export const merge = { type: 'letters', fields: ['Τίτλος', 'Όνομα', 'Επώνυμο', 'Εταιρεία', 'Διεύθυνση', 'Πόλη', 'ΤΚ', 'Email'], rows: [], idx: 0, preview: false };
+export function mergeInfo() {
+  $('#recInfo').textContent = merge.rows.length ? `Παραλήπτης ${merge.idx + 1} από ${merge.rows.length}${merge.rows.some((r) => r._off) ? ` (${merge.rows.filter((r) => !r._off).length} επιλεγμένοι)` : ''}` : 'Χωρίς παραλήπτες';
   $('#recNum').value = merge.rows.length ? merge.idx + 1 : '';
   mergeCtx.preview = merge.preview; mergeCtx.record = merge.rows[merge.idx] || null;
   document.body.classList.toggle('merge-preview', merge.preview);
   $$('[data-cmd="previewResults"]').forEach((b) => b.classList.toggle('on', merge.preview));
   editor.emit('mergePreview');
 }
-function parseCsv(text) {
+export function parseCsv(text) {
   text = text.replace(/^﻿/, '');
   const delim = (text.split('\n')[0].match(/;/g) || []).length > (text.split('\n')[0].match(/,/g) || []).length ? ';' : (text.includes('\t') ? '\t' : ',');
   const rows = []; let row = []; let cur = ''; let q = false;
@@ -39,7 +39,7 @@ async function recipientsDialog() {
   if (r !== 'ok') return;
   setRecipients(parseCsv($('#rcpT').value));
 }
-function setRecipients(rows) {
+export function setRecipients(rows) {
   if (!rows.length) return;
   merge.fields = rows[0].map((x) => x.trim()).filter(Boolean);
   merge.rows = rows.slice(1).map((r) => Object.fromEntries(merge.fields.map((f, i) => [f, (r[i] ?? '').trim()])));

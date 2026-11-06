@@ -46,21 +46,26 @@ export const DocField = Node.create({
 });
 
 /* ---------- Πεδία συγχώνευσης αλληλογραφίας ---------- */
-export const mergeCtx = { preview: false, record: null };
+export const mergeCtx = { preview: false, record: null, format: (v) => String(v ?? '') };
 export const MergeField = Node.create({
   name: 'mergeField',
   group: 'inline',
   inline: true,
   atom: true,
-  addAttributes() { return { name: { default: '', parseHTML: (el) => el.getAttribute('data-merge') || '' } }; },
+  addAttributes() {
+    return {
+      name: { default: '', parseHTML: (el) => el.getAttribute('data-merge') || '' },
+      sw: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-sw')); } catch { return null; } } },
+    };
+  },
   parseHTML() { return [{ tag: 'span[data-merge]' }]; },
-  renderHTML({ HTMLAttributes }) { return ['span', { 'data-merge': HTMLAttributes.name, class: 'merge-field' }, `«${HTMLAttributes.name}»`]; },
+  renderHTML({ node }) { return ['span', { 'data-merge': node.attrs.name, ...(node.attrs.sw ? { 'data-sw': JSON.stringify(node.attrs.sw) } : {}), class: 'merge-field' }, `«${node.attrs.name}»`]; },
   addNodeView() {
     return ({ node, editor }) => {
-      const dom = document.createElement('span'); dom.className = 'merge-field';
-      const r = () => { dom.textContent = mergeCtx.preview && mergeCtx.record ? String(mergeCtx.record[node.attrs.name] ?? '') : `«${node.attrs.name}»`; };
+      const dom = document.createElement('span'); dom.className = 'merge-field'; let cur = node;
+      const r = () => { dom.textContent = mergeCtx.preview && mergeCtx.record ? mergeCtx.format(mergeCtx.record[cur.attrs.name] ?? '', cur.attrs.sw) : `«${cur.attrs.name}»`; };
       r(); const u = () => r(); editor.on('mergePreview', u);
-      return { dom, destroy: () => editor.off('mergePreview', u), ignoreMutation: () => true };
+      return { dom, update: (n) => { if (n.type !== cur.type) return false; cur = n; r(); return true; }, destroy: () => editor.off('mergePreview', u), ignoreMutation: () => true };
     };
   },
 });

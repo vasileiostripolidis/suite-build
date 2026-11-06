@@ -1,6 +1,6 @@
 [package]
 name = "grafida"
-version = "1.9.0"
+version = "1.10.0"
 description = "Γραφίδα — ελαφρύς επεξεργαστής κειμένου"
 edition = "2021"
 

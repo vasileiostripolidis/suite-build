@@ -24,6 +24,7 @@ import { init as initDesign2 } from './ui/design2.js';
 import { init as initArrange } from './ui/arrange.js';
 import { init as initPageSetup } from './ui/pagesetup.js';
 import { init as initRefs2 } from './ui/refs2.js';
+import { init as initMailings2 } from './ui/mailings2.js';
 import { highlightActiveComment, refreshSidesSoon } from './ui/panes.js';
 import { renderReviewPaneSoon } from './ui/review.js';
 import * as P from './core/platform.js';
@@ -78,6 +79,7 @@ initDesign2();
 initArrange();
 initPageSetup();
 initRefs2();
+initMailings2();
 
 if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands, pdfTools: () => import('./ui/print.js').then((m) => m.pdfTools), pdfLib: () => import('pdf-lib'), docx: async () => ({ ...(await import('./io/docx-export.js')), ...(await import('./io/docx-import.js')) }), pageForExport: () => import('./ui/file.js').then((m) => m.pageForExport?.()) };
 /* ================= Startup ================= */

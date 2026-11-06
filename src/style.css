@@ -1410,3 +1410,11 @@ body.draw-table .ProseMirror { cursor: crosshair; } body.erase-table .ProseMirro
 .index-cols.ix-lead-dashes .ix .dots { border-bottom-style: dashed; } .index-cols.ix-lead-line .ix .dots { border-bottom-style: solid; } .index-cols.ix-lead-none .ix .dots { border: 0; }
 .search-pane { width: 300px; } .search-pane .sx-body { overflow: auto; flex: 1; }
 .search-pane .searchmatch { font-weight: 700; }
+/* ---------- Αλληλογραφία (συμπληρώματα) ---------- */
+.dlg .er-wrap { max-height: 360px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; margin-top: 8px; }
+.dlg .er-table th { position: sticky; top: 0; background: var(--surface); cursor: pointer; white-space: nowrap; }
+.dlg .er-table td { white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.dlg .er-table tr.dup td { background: #fff3cd; color: #333; }
+.dlg .mf-grid { display: grid; grid-template-columns: 150px 1fr; gap: 4px 10px; align-items: center; max-height: 360px; overflow: auto; } .dlg .mf-grid label { margin: 0; }
+.dlg .ce-list { max-height: 320px; overflow: auto; font-size: 12.5px; }
+.wiz-pane { width: 300px; } .wiz-pane .wz-body { flex: 1; overflow: auto; padding: 4px 14px; font-size: 13px; } .wiz-pane .wz-foot { padding: 10px 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }

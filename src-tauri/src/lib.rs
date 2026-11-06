@@ -313,11 +313,25 @@ async fn send_mail(path: String, subject: String) -> Result<(), String> {
     }
 }
 
+/// Αποστολή μηνύματος σε παραλήπτη (συγχώνευση email) μέσω του προεπιλεγμένου προγράμματος email (Simple MAPI).
+#[tauri::command]
+async fn send_mail_to(to: String, subject: String, body: String, attachment: Option<String>, show: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(move || unsafe { win_mail::send_to(&to, &subject, &body, attachment.as_deref(), show) }).await.map_err(|e| e.to_string())?
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (to, subject, body, attachment, show);
+        Err("not supported".into())
+    }
+}
+
 #[cfg(windows)]
 mod win_mail {
     use windows::core::{s, w, PWSTR};
     use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
-    use windows::Win32::System::Mapi::{MapiFileDescW, MapiMessageW, MAPI_DIALOG, MAPI_LOGON_UI};
+    use windows::Win32::System::Mapi::{MapiFileDescW, MapiMessageW, MapiRecipDescW, MAPI_DIALOG, MAPI_LOGON_UI};
 
     type SendMailW = unsafe extern "system" fn(usize, usize, *const MapiMessageW, u32, u32) -> u32;
 
@@ -338,6 +352,36 @@ mod win_mail {
             } else {
                 Err(format!("Το πρόγραμμα email δεν απάντησε (κωδικός {r})."))
             }
+        }
+    }
+
+    pub unsafe fn send_to(to: &str, subject: &str, body: &str, attachment: Option<&str>, show: bool) -> Result<(), String> {
+        unsafe {
+            let lib = LoadLibraryW(w!("mapi32.dll")).map_err(|_| "Δεν βρέθηκε πρόγραμμα email.".to_string())?;
+            let f = GetProcAddress(lib, s!("MAPISendMailW")).ok_or("Δεν βρέθηκε πρόγραμμα email.")?;
+            let send: SendMailW = std::mem::transmute(f);
+            let wide = |t: &str| -> Vec<u16> { t.encode_utf16().chain(std::iter::once(0)).collect() };
+            let mut wto = wide(to);
+            let mut waddr = wide(&format!("SMTP:{to}"));
+            let mut wsubj = wide(subject);
+            let mut wbody = wide(body);
+            let mut recip = MapiRecipDescW { ulRecipClass: 1, lpszName: PWSTR(wto.as_mut_ptr()), lpszAddress: PWSTR(waddr.as_mut_ptr()), ..Default::default() };
+            let mut wpath = wide(attachment.unwrap_or(""));
+            let name = attachment.and_then(|p| std::path::Path::new(p).file_name().map(|s| s.to_string_lossy().into_owned())).unwrap_or_default();
+            let mut wname = wide(&name);
+            let mut file = MapiFileDescW { nPosition: u32::MAX, lpszPathName: PWSTR(wpath.as_mut_ptr()), lpszFileName: PWSTR(wname.as_mut_ptr()), ..Default::default() };
+            let msg = MapiMessageW {
+                lpszSubject: PWSTR(wsubj.as_mut_ptr()),
+                lpszNoteText: PWSTR(wbody.as_mut_ptr()),
+                nRecipCount: 1,
+                lpRecips: &mut recip,
+                nFileCount: if attachment.is_some() { 1 } else { 0 },
+                lpFiles: if attachment.is_some() { &mut file as *mut MapiFileDescW } else { std::ptr::null_mut() },
+                ..Default::default()
+            };
+            let flags = if show { MAPI_DIALOG | MAPI_LOGON_UI } else { MAPI_LOGON_UI };
+            let r = send(0, 0, &msg, flags, 0);
+            if r == 0 || r == 1 { Ok(()) } else { Err(format!("Το πρόγραμμα email δεν απάντησε (κωδικός {r}).")) }
         }
     }
 }
@@ -370,7 +414,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail])
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to])
         .run(tauri::generate_context!())
         .expect("error while running DOC");
 }

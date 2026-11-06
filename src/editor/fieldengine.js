@@ -53,6 +53,19 @@ export function formatDate(d, pic) {
   }
   return out;
 }
+/** Αριθμός από κείμενο: 1234.5 ή 1.234,5 ή 1234,5. */
+export function parseNum(t) {
+  const s = String(t).trim().replace(/\s|€|\$|%/g, '');
+  if (/^-?\d+(\.\d+)?$/.test(s)) return parseFloat(s);
+  return parseFloat(s.replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+}
+/** Ημερομηνία από κείμενο (d/M/yyyy, yyyy-MM-dd, κ.λπ.). */
+export function parseDateLoose(t) {
+  const s = String(t).trim(); let m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/);
+  if (m) { const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; return new Date(y, +m[2] - 1, +m[1]); }
+  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  const d = new Date(s); return isNaN(d) ? null : d;
+}
 /* ---------- Μορφή αριθμού \# ---------- */
 export function formatNumber(v, pic) {
   if (pic == null) return String(Math.round(v * 1e10) / 1e10).replace('.', ',');
@@ -209,7 +222,8 @@ export function evaluateField(code, ctx, depth = 0) {
   let v = compute(f, ctx);
   if (v && typeof v === 'object') return v;
   v = v == null ? '' : v;
-  if (f.sw['\\#'] != null) { const n = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); if (!isNaN(n)) v = formatNumber(typeof v === 'number' ? v : n, f.sw['\\#']); }
+  if (f.name === 'MERGEFIELD' && f.sw['\\@'] && v) { const dd = parseDateLoose(v); if (dd) v = formatDate(dd, f.sw['\\@']); }
+  if (f.sw['\\#'] != null) { const n = typeof v === 'number' ? v : parseNum(v); if (!isNaN(n)) v = formatNumber(n, f.sw['\\#']); }
   if (typeof v === 'number') v = formatNumber(v);
   for (const s of f.fmt) v = formatGeneral(v, s);
   return String(v);
@@ -258,7 +272,7 @@ function compute(f, c) {
     case 'AUTONUMLGL': c.autonum = (c.autonum || 0) + 1; return c.autonum + '.';
     case 'AUTONUMOUT': c.autonum = (c.autonum || 0) + 1; return roman(c.autonum) + '.';
     case 'LISTNUM': { const id = a0 || 'NumberDefault'; c.listnum = c.listnum || {}; c.listnum[id] = f.sw['\\s'] != null ? +f.sw['\\s'] : (c.listnum[id] || 0) + 1; return c.listnum[id] + ')'; }
-    case 'REF': return c.bookmarkText(a0) ?? 'Σφάλμα! Δεν έχει οριστεί σελιδοδείκτης.';
+    case 'REF': return c.bookmarkText(a0) ?? c.vars?.[a0] ?? 'Σφάλμα! Δεν έχει οριστεί σελιδοδείκτης.';
     case 'PAGEREF': { const p = c.bookmarkPos(a0); return p == null ? 'Σφάλμα! Δεν έχει οριστεί σελιδοδείκτης.' : c.pageAt(p); }
     case 'NOTEREF': { const p = c.bookmarkPos(a0); return p == null ? 'Σφάλμα! Δεν έχει οριστεί σελιδοδείκτης.' : c.footnoteAt(p); }
     case 'STYLEREF': return c.styleRef(a0, c.pos, !!f.sw['\\l']) ?? 'Σφάλμα! Δεν υπάρχει κείμενο με το καθορισμένο στυλ στο έγγραφο.';
@@ -267,10 +281,15 @@ function compute(f, c) {
     case 'MACROBUTTON': return f.args.slice(1).join(' ');
     case 'GOTOBUTTON': return f.args.slice(1).join(' ');
     case 'HYPERLINK': return f.sw['\\o'] || a0 || '';
-    case 'ADVANCE': case 'PRINT': case 'NEXT': case 'NEXTIF': case 'SKIPIF': case 'SET': return '';
-    case 'ASK': case 'FILLIN': return f.sw['\\d'] ?? '';
-    case 'MERGEFIELD': return '«' + (a0 || '') + '»';
-    case 'MERGEREC': return 1;
+    case 'ADVANCE': case 'PRINT': return '';
+    case 'NEXT': c.onNext?.(); return '';
+    case 'NEXTIF': case 'SKIPIF': { const [x, op, y] = f.args; const ok = ['<=', '>=', '<>', '=', '<', '>'].includes(op) ? compare(x, op, y) : !!evalExpr(String(x)); if (ok) { if (f.name === 'NEXTIF') c.onNext?.(); else c.skip = true; } return ''; }
+    case 'SET': { if (a0) (c.vars || (c.vars = {}))[a0] = f.args[1] ?? ''; return ''; }
+    case 'ASK': return '';
+    case 'FILLIN': return c.fillins?.[a0 || ''] ?? f.sw['\\d'] ?? '';
+    case 'MERGEFIELD': { if (!c.record) return '«' + (a0 || '') + '»'; const v = String(c.record[a0] ?? ''); return v ? (f.sw['\\b'] ?? '') + v + (f.sw['\\f'] ?? '') : ''; }
+    case 'MERGEREC': return c.mergeRec ?? 1;
+    case 'MERGESEQ': return c.mergeSeq ?? 1;
     case 'EQ': return eqField(f);
     case 'IF': {
       // IF a op b "αληθές" "ψευδές"  ή  IF έκφραση "αληθές" "ψευδές"

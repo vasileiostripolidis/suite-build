@@ -6,7 +6,7 @@ import { $, $$, ch, commands, debounce, escHtml, state, store } from '../app/con
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, setDirty, toast } from '../app/ui.js';
 import { FIELD_CATALOG, evaluateField, parseField } from '../editor/fieldengine.js';
-import { fieldCtx } from '../editor/fields.js';
+import { fieldCtx, mergeCtx } from '../editor/fields.js';
 import { barcodeSvg } from '../graphics/barcode.js';
 import { svgToDataUrl } from '../graphics/svg.js';
 import { pageCount } from './home.js';
@@ -69,6 +69,7 @@ function buildCtx() {
       return hit ? hit.n.textContent : null;
     },
     tableVars: tableVarsAt,
+    record: mergeCtx.preview ? mergeCtx.record : null, mergeRec: 1, mergeSeq: 1,
     barcode: (type, data, f) => { const svg = barcodeSvg(type, data, { height: +(f.sw['\\h'] || 0) / 20 || 50, text: !!f.sw['\\t'] || type !== 'QR' }); return svg ? { html: `<img src="${svgToDataUrl(svg)}" alt="${escHtml(data)}" style="vertical-align:middle">`, text: data } : data; },
   };
 }
@@ -257,6 +258,7 @@ async function barcodeDialog() {
 
 export function init() {
   editor.on('update', computeSoon);
+  editor.on('mergePreview', () => computeFields(true));
   editor.on('create', () => setTimeout(() => computeFields(true), 500));
   setTimeout(() => computeFields(true), 800);
   $('#canvas')?.addEventListener('scroll', debounce(() => { if (fieldCtx.results.size) computeFields(); }, 600), { passive: true });
