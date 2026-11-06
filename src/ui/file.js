@@ -117,6 +117,11 @@ export async function loadFile(f) {
             for (const k of ['setup', 'notes', 'sources', 'captionLabels', 'captionFmt', 'indexCfg', 'themeDefs', 'listDefs', 'docVars']) if (ds[k] != null) state.page[k] = ds[k];
             if (ds.design) state.page.design = { ...state.page.design, ...ds.design };
             if (ds.styles) state.page.styles = { ...(state.page.styles || {}), ...ds.styles };
+            if (Array.isArray(ds.objs) && ds.objs.length) {
+              const imgs = []; editor.state.doc.descendants((n, pos) => { if (n.type.name === 'image') imgs.push(pos); return true; });
+              const tr = editor.state.tr; for (const o of ds.objs) { const pos = imgs[o.i]; const n = pos != null && tr.doc.nodeAt(pos); if (n) tr.setNodeMarkup(pos, undefined, { ...n.attrs, chart: o.chart || null, shape: o.shape || null, icon: o.icon || null, smartart: o.smartart || null, fx: o.fx || null }); }
+              tr.setMeta('addToHistory', false); editor.view.dispatch(tr);
+            }
           }
         }
       }
@@ -194,6 +199,9 @@ export async function serialize(name, formatId) {
   const { patchDocx } = await import('../io/docprops.js');
   const DOC_KEYS = ['design', 'setup', 'notes', 'sources', 'captionLabels', 'captionFmt', 'indexCfg', 'themeDefs', 'listDefs', 'docVars', 'styles'];
   const docState = Object.fromEntries(DOC_KEYS.filter((k) => state.page[k] != null).map((k) => [k, state.page[k]]));
+  // επεξεργάσιμα δεδομένα αντικειμένων (γραφήματα, σχήματα, εικονίδια, SmartArt, εφέ εικόνας) ανά σειρά εικόνας
+  const objs = []; let oi = 0; editor.state.doc.descendants((n) => { if (n.type.name === 'image') { const a = n.attrs; if (a.chart || a.shape || a.icon || a.smartart || a.fx) objs.push({ i: oi, chart: a.chart, shape: a.shape, icon: a.icon, smartart: a.smartart, fx: a.fx }); oi++; } return true; });
+  if (objs.length) docState.objs = objs;
   const docx = await patchDocx(new Uint8Array(await blob.arrayBuffer()), { props: state.page.props, stats: state.page.stats, customProps: state.page.customProps || [], paperSrc: state.page.paperSrc, setup: state.page.setup || {}, docState, sources: state.page.sources || null });
   if (id === 'xml') return (await F()).docxToFlatXml(docx);
   if (['docm', 'dotx', 'dotm'].includes(id)) return (await F()).docxAs(docx, id);

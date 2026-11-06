@@ -10,25 +10,38 @@ export const Equation = Node.create({
   inline: true,
   atom: true,
   selectable: true,
-  addAttributes() { return { latex: { default: 'x^2', parseHTML: (el) => el.getAttribute('data-latex') || '' } }; },
+  addAttributes() {
+    return {
+      latex: { default: 'x^2', parseHTML: (el) => el.getAttribute('data-latex') || '' },
+      display: { default: false, parseHTML: (el) => el.hasAttribute('data-display') },
+      align: { default: null, parseHTML: (el) => el.getAttribute('data-eq-align') },
+      num: { default: null, parseHTML: (el) => el.getAttribute('data-eq-num') },
+      linear: { default: false, parseHTML: (el) => el.hasAttribute('data-linear') },
+    };
+  },
   parseHTML() { return [{ tag: 'span[data-latex]', priority: 1000 }]; },
-  renderHTML({ HTMLAttributes }) { return ['span', { 'data-latex': HTMLAttributes.latex, class: 'equation' }, HTMLAttributes.latex]; },
+  renderHTML({ node }) { const a = node.attrs; return ['span', { 'data-latex': a.latex, class: 'equation' + (a.display ? ' eq-display' : ''), ...(a.display ? { 'data-display': '' } : {}), ...(a.align ? { 'data-eq-align': a.align } : {}), ...(a.num ? { 'data-eq-num': a.num } : {}), ...(a.linear ? { 'data-linear': '' } : {}) }, a.latex]; },
   addNodeView() {
     return ({ node, editor, getPos }) => {
       const dom = document.createElement('span');
       dom.className = 'equation';
       dom.contentEditable = 'false';
       dom.title = 'Διπλό κλικ για επεξεργασία';
-      const render = (latex) => {
+      let cur = node;
+      const render = () => {
+        const a = cur.attrs;
+        dom.className = 'equation' + (a.display ? ' eq-display' : '') + (a.align ? ' eq-' + a.align : '') + (a.linear ? ' eq-linear' : '');
+        if (a.num) dom.setAttribute('data-eq-num', a.num); else dom.removeAttribute('data-eq-num');
+        if (a.linear) { dom.textContent = a.latex; return; }
         loadTemml().then((t) => {
-          try { dom.innerHTML = t.renderToString(latex, { displayMode: false, throwOnError: false }); } catch { dom.textContent = latex; }
+          try { dom.innerHTML = t.renderToString(a.latex, { displayMode: !!a.display, throwOnError: false }); } catch { dom.textContent = a.latex; }
         });
       };
-      render(node.attrs.latex);
-      dom.addEventListener('dblclick', () => editor.emit('editEquation', { pos: getPos(), latex: node.attrs.latex }));
+      render();
+      dom.addEventListener('dblclick', () => editor.emit('editEquation', { pos: getPos(), latex: cur.attrs.latex, attrs: cur.attrs }));
       return {
         dom,
-        update(n) { if (n.type.name !== 'equation') return false; render(n.attrs.latex); return true; },
+        update(n) { if (n.type.name !== 'equation') return false; cur = n; render(); return true; },
         ignoreMutation: () => true,
       };
     };
@@ -82,6 +95,12 @@ export function imageExtension(Image) {
         z: { default: 0, parseHTML: (el) => +el.getAttribute('data-z') || 0, renderHTML: () => ({}) },
         objName: { default: null, parseHTML: (el) => el.getAttribute('data-name'), renderHTML: (a) => (a.objName ? { 'data-name': a.objName } : {}) },
         hidden: { default: false, parseHTML: (el) => el.hasAttribute('data-hidden-obj'), renderHTML: (a) => (a.hidden ? { 'data-hidden-obj': '' } : {}) },
+        origSrc: { default: null, parseHTML: (el) => el.getAttribute('data-orig'), renderHTML: (a) => (a.origSrc ? { 'data-orig': a.origSrc } : {}) },
+        fx: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-fx')); } catch { return null; } }, renderHTML: (a) => (a.fx ? { 'data-fx': JSON.stringify(a.fx) } : {}) },
+        shape: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-shape')); } catch { return null; } }, renderHTML: (a) => (a.shape ? { 'data-shape': JSON.stringify(a.shape) } : {}) },
+        chart: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-chart')); } catch { return null; } }, renderHTML: (a) => (a.chart ? { 'data-chart': JSON.stringify(a.chart) } : {}) },
+        icon: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-icon')); } catch { return null; } }, renderHTML: (a) => (a.icon ? { 'data-icon': JSON.stringify(a.icon) } : {}) },
+        linkPath: { default: null, parseHTML: (el) => el.getAttribute('data-link-path'), renderHTML: (a) => (a.linkPath ? { 'data-link-path': a.linkPath } : {}) },
         lockAnchor: { default: false, parseHTML: (el) => el.hasAttribute('data-lock'), renderHTML: (a) => (a.lockAnchor ? { 'data-lock': '' } : {}) },
         layoutCss: {
           default: null, parseHTML: () => null,

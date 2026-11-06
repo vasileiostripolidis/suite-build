@@ -390,7 +390,15 @@ export async function htmlDocToDocx(json, page) {
             else for (const k of c.content || []) kidsBlocks.push(...(await block(k, headRun)));
             if (!kidsBlocks.length) kidsBlocks.push(new Paragraph({ children: [] }));
             const span = c.attrs?.colspan || 1;
+            const ca = c.attrs || {};
+            const cssB = (v) => { if (!v || v === 'none') return { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }; const m = String(v).match(/([\d.]+)px\s+(\w+)\s+(#[0-9a-f]{3,8})/i); return m ? { style: { dashed: BorderStyle.DASHED, dotted: BorderStyle.DOTTED, double: BorderStyle.DOUBLE }[m[2]] || BorderStyle.SINGLE, size: Math.max(2, Math.round(+m[1] * 6)), color: toHex(m[3]) } : undefined; };
+            const tb = node.attrs?.tborder; const tbB = tb ? { style: { dashed: BorderStyle.DASHED, dotted: BorderStyle.DOTTED, double: BorderStyle.DOUBLE }[tb.style] || BorderStyle.SINGLE, size: Math.max(2, Math.round((tb.width || 1) * 6)), color: toHex(tb.color || '#000') } : null;
+            const cb = ca.cborders ? Object.fromEntries(Object.entries({ top: ca.cborders.t, bottom: ca.cborders.b, left: ca.cborders.l, right: ca.cborders.r }).filter(([, v]) => v).map(([k, v]) => [k, cssB(v)])) : null;
+            const cp = node.attrs?.cellPad;
             cells.push(new TableCell({
+              ...(ca.valign ? { verticalAlign: ca.valign === 'middle' ? 'center' : ca.valign } : {}),
+              ...(ca.textDir ? { textDirection: ca.textDir === 'vertical-lr' ? 'btLr' : 'tbRl' } : {}),
+              ...(cp ? { margins: { top: Math.round((cp.t || 0) * 20), bottom: Math.round((cp.b || 0) * 20), left: Math.round((cp.l || 0) * 20), right: Math.round((cp.r || 0) * 20) } } : {}),
               children: kidsBlocks,
               columnSpan: span > 1 ? span : undefined,
               rowSpan: (c.attrs?.rowspan || 1) > 1 ? c.attrs.rowspan : undefined,
@@ -400,12 +408,15 @@ export async function htmlDocToDocx(json, page) {
                   : (ri === 0 && tstyle === 'dark') ? { type: ShadingType.CLEAR, color: 'auto', fill: '1F2937' }
                     : (ri > 0 && ri % 2 === 0 && ['banded', 'dark'].includes(tstyle)) ? { type: ShadingType.CLEAR, color: 'auto', fill: tstyle === 'dark' ? 'F3F4F6' : 'DBEAFE' }
                       : c.type === 'tableHeader' ? { type: ShadingType.CLEAR, color: 'auto', fill: 'ECEBFF' } : undefined,
-              borders: tstyle === 'plain' ? noBorders : tstyle === 'minimal' ? { top: nb, left: nb, right: nb, bottom: { style: BorderStyle.SINGLE, size: ri === 0 ? 12 : 4, color: ri === 0 ? '374151' : 'D1D5DB' } } : undefined,
+              borders: (cb || tbB) ? { ...(tbB ? { top: tbB, bottom: tbB, left: tbB, right: tbB } : {}), ...(cb || {}) } : tstyle === 'plain' ? noBorders : tstyle === 'minimal' ? { top: nb, left: nb, right: nb, bottom: { style: BorderStyle.SINGLE, size: ri === 0 ? 12 : 4, color: ri === 0 ? '374151' : 'D1D5DB' } } : undefined,
             }));
           }
-          trs.push(new TableRow({ children: cells, tableHeader: (r.content || []).every((c) => c.type === 'tableHeader') }));
+          const ra = r.attrs || {};
+          trs.push(new TableRow({ children: cells, tableHeader: !!ra.repeat || (ri === 0 && (r.content || []).every((c) => c.type === 'tableHeader')), ...(ra.cantSplit ? { cantSplit: true } : {}), ...(ra.rheight ? { height: { value: Math.round(ra.rheight * 20), rule: ra.hrule === 'exact' ? 'exact' : 'atLeast' } } : {}) }));
         }
-        return [new Table({ rows: trs, width: { size: colW * cols, type: WidthType.DXA }, columnWidths: Array(cols).fill(colW) })];
+        const ta = node.attrs || {};
+        const tw = ta.twidth ? Math.round(totalTw * ta.twidth / 100) : colW * cols;
+        return [new Table({ rows: trs, width: ta.tlayout === 'auto' ? { size: 0, type: WidthType.AUTO } : { size: tw, type: WidthType.DXA }, columnWidths: Array(cols).fill(Math.floor(tw / cols)), ...(ta.talign ? { alignment: ta.talign === 'center' ? AlignmentType.CENTER : AlignmentType.RIGHT } : {}), ...(ta.tindent ? { indent: { size: Math.round(ta.tindent * 20), type: WidthType.DXA } } : {}), ...(ta.tlayout === 'auto' ? { layout: 'autofit' } : {}) })];
       }
       default:
         if (node.content) {

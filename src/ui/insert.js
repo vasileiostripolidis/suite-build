@@ -22,9 +22,9 @@ export function insertIcon(name) {
   const node = ICONS[pascal(name)];
   if (!node) return;
   const inner = node.map(([tag, attrs]) => `<${tag} ${Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(' ')}/>`).join('');
-  insertSvgImage(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="${colors.color || '#1f6feb'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`, 96);
+  insertSvgImage(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="${colors.color || '#1f6feb'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`, 96, { icon: { name, color: colors.color || '#1f6feb', stroke: 2 } });
 }
-export function insertSvgImage(svg, width) { ch().setImage({ src: svgToDataUrl(svg), width }).run(); }
+export function insertSvgImage(svg, width, extra = {}) { ch().insertContent({ type: 'image', attrs: { src: svgToDataUrl(svg), width, ...extra } }).run(); }
 /* ---------- Εισαγωγή ---------- */
 export function insertCover(kind) {
   const today = new Date().toLocaleDateString('el-GR', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -76,7 +76,7 @@ async function smartArtDialog(existing) {
   const svg = smartArtSvg(data.kind, data.items, data.color);
   const w = Math.min(+svg.match(/width="(\d+)"/)[1], pageDims().w - pageDims().ml - pageDims().mr);
   if (existing) ch().updateAttributes('image', { src: svgToDataUrl(svg), smartart: JSON.stringify(data), width: w, height: null }).run();
-  else ch().setImage({ src: svgToDataUrl(svg), width: w }).updateAttributes('image', { smartart: JSON.stringify(data), alt: data.items.join(', ') }).run();
+  else ch().insertContent({ type: 'image', attrs: { src: svgToDataUrl(svg), width: w, smartart: JSON.stringify(data), alt: data.items.join(', ') } }).run();
 }
 const FIELD_NAMES = { date: 'Ημερομηνία', time: 'Ώρα', filename: 'Όνομα αρχείου', numpages: 'Αριθμός σελίδων', numwords: 'Αριθμός λέξεων', author: 'Συντάκτης', title: 'Τίτλος', subject: 'Θέμα', user: 'Όνομα χρήστη' };
 export function renderQuickParts() {

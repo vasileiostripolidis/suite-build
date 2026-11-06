@@ -1,5 +1,5 @@
 // Προσαρμοστικό πλάτος κορδέλας.
-import { $, $$ } from '../app/context.js';
+import { $, $$, commands } from '../app/context.js';
 
 // Μέγιστος επιπλέον χώρος ανά πλευρά ομάδας: σε φαρδιές οθόνες οι ομάδες ανοίγουν λίγο,
 // αλλά δεν απλώνονται από άκρη σε άκρη (ο υπόλοιπος χώρος μένει δεξιά, όπως στο Word).
@@ -19,6 +19,7 @@ export function init() {
   /* ---------- Προσαρμοστική κορδέλα ---------- */
   $$('.btn.lbl, .btn.big').forEach((b) => { if (!b.title) { const t = b.querySelector('span')?.textContent.trim(); if (t) b.title = t; } });
   window.addEventListener('resize', () => { clearTimeout(fitRibbon.t); fitRibbon.t = setTimeout(fitRibbon, 80); });
+  commands.fitRibbon = fitRibbon;
   $$('.tab').forEach((t) => t.addEventListener('click', () => setTimeout(fitRibbon, 0)));
   $('.ribbon').addEventListener('wheel', (e) => { const p = $('.panel.active'); if (p && p.scrollWidth > p.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { p.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
   setTimeout(fitRibbon, 100);

@@ -14,6 +14,28 @@ export const TableExtra = Extension.create({
   addGlobalAttributes() {
     return [
       { types: ['table'], attributes: { tstyle: { default: null, parseHTML: (el) => el.getAttribute('data-tstyle'), renderHTML: (a) => (a.tstyle ? { 'data-tstyle': a.tstyle } : {}) } } },
+      { types: ['table'], attributes: {
+        talign: { default: null, parseHTML: (el) => el.getAttribute('data-talign'), renderHTML: (a) => (a.talign ? { 'data-talign': a.talign } : {}) },
+        tindent: { default: null, parseHTML: (el) => (el.getAttribute('data-tindent') ? +el.getAttribute('data-tindent') : null), renderHTML: (a) => (a.tindent ? { 'data-tindent': a.tindent, style: `margin-left:${a.tindent}pt !important` } : {}) },
+        twidth: { default: null, parseHTML: (el) => (el.getAttribute('data-twidth') ? +el.getAttribute('data-twidth') : null), renderHTML: (a) => (a.twidth ? { 'data-twidth': a.twidth, style: `width:${a.twidth}% !important` } : {}) },
+        tlayout: { default: null, parseHTML: (el) => el.getAttribute('data-tlayout'), renderHTML: (a) => (a.tlayout ? { 'data-tlayout': a.tlayout } : {}) },
+        tborder: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-tborder')); } catch { return null; } }, renderHTML: (a) => (a.tborder ? { 'data-tborder': JSON.stringify(a.tborder), style: `--tb-style:${a.tborder.style || 'solid'};--tb-width:${a.tborder.width || 1}px;--tb-color:${a.tborder.color || '#000'}` } : {}) },
+        cellPad: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-cellpad')); } catch { return null; } }, renderHTML: (a) => (a.cellPad ? { 'data-cellpad': JSON.stringify(a.cellPad), style: `--cp-t:${a.cellPad.t ?? 2}pt;--cp-b:${a.cellPad.b ?? 2}pt;--cp-l:${a.cellPad.l ?? 5}pt;--cp-r:${a.cellPad.r ?? 5}pt` } : {}) },
+        twrap: { default: null, parseHTML: (el) => el.getAttribute('data-twrap'), renderHTML: (a) => (a.twrap ? { 'data-twrap': a.twrap } : {}) },
+        ttitle: { default: null, parseHTML: (el) => el.getAttribute('data-ttitle') || el.getAttribute('title'), renderHTML: (a) => (a.ttitle ? { 'data-ttitle': a.ttitle, title: a.ttitle } : {}) },
+        tdesc: { default: null, parseHTML: (el) => el.getAttribute('data-tdesc'), renderHTML: (a) => (a.tdesc ? { 'data-tdesc': a.tdesc, 'aria-description': a.tdesc } : {}) },
+      } },
+      { types: ['tableRow'], attributes: {
+        rheight: { default: null, parseHTML: (el) => (el.getAttribute('data-rh') ? +el.getAttribute('data-rh') : null), renderHTML: (a) => (a.rheight ? { 'data-rh': a.rheight, 'data-hrule': a.hrule || 'atLeast', style: `height:${a.rheight}pt` } : {}) },
+        hrule: { default: null, parseHTML: (el) => el.getAttribute('data-hrule'), renderHTML: () => ({}) },
+        cantSplit: { default: false, parseHTML: (el) => el.hasAttribute('data-cant-split'), renderHTML: (a) => (a.cantSplit ? { 'data-cant-split': '' } : {}) },
+        repeat: { default: false, parseHTML: (el) => el.hasAttribute('data-repeat'), renderHTML: (a) => (a.repeat ? { 'data-repeat': '' } : {}) },
+      } },
+      { types: ['tableCell', 'tableHeader'], attributes: {
+        valign: { default: null, parseHTML: (el) => el.getAttribute('data-valign'), renderHTML: (a) => (a.valign ? { 'data-valign': a.valign, style: `vertical-align:${a.valign}` } : {}) },
+        textDir: { default: null, parseHTML: (el) => el.getAttribute('data-tdir'), renderHTML: (a) => (a.textDir ? { 'data-tdir': a.textDir } : {}) },
+        cborders: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-cb')); } catch { return null; } }, renderHTML: (a) => (a.cborders ? { 'data-cb': JSON.stringify(a.cborders), style: Object.entries(a.cborders).map(([k, v]) => `border-${{ t: 'top', b: 'bottom', l: 'left', r: 'right' }[k]}:${v === 'none' ? 'none' : v} !important`).join(';') } : {}) },
+      } },
       { types: ['tableCell', 'tableHeader'], attributes: { background: { default: null, parseHTML: (el) => el.getAttribute('data-bg') || el.style.backgroundColor || null, renderHTML: (a) => (a.background ? { 'data-bg': a.background, style: `background-color:${a.background}` } : {}) } } },
     ];
   },

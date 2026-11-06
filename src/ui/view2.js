@@ -226,6 +226,7 @@ export function init() {
   document.addEventListener('keydown', (e) => {
     if (!e.altKey || !e.shiftKey || !editor.isFocused) return;
     const k = e.key;
+    if ((k === 'ArrowUp' || k === 'ArrowDown') && editor.isActive('table')) return; // μετακίνηση γραμμής πίνακα (tables10)
     if (k === 'ArrowLeft') { e.preventDefault(); promote(-1); } else if (k === 'ArrowRight') { e.preventDefault(); promote(1); }
     else if (k === 'ArrowUp') { e.preventDefault(); moveBlock(-1); } else if (k === 'ArrowDown') { e.preventDefault(); moveBlock(1); }
     else if (k === '+' || k === '=') { e.preventDefault(); toggleCollapse(true); } else if (k === '-' || k === '_') { e.preventDefault(); toggleCollapse(false); }
