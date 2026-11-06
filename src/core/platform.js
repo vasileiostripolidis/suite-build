@@ -119,7 +119,7 @@ export async function appVersion() {
   return app.getVersion();
 }
 
-export async function confirmBox(message, title = 'Γραφίδα') {
+export async function confirmBox(message, title = 'DOC') {
   if (isDesktop) {
     const { dialog } = await T();
     return dialog.ask(message, { title, kind: 'warning', okLabel: 'Ναι', cancelLabel: 'Όχι' });

@@ -67,7 +67,7 @@ export function drawRuler() {
     } else { g.beginPath(); const h = i % 2 ? 3 : 6; g.moveTo(x, 11 - h / 2); g.lineTo(x, 11 + h / 2); g.stroke(); }
   }
   // σημάδια περιθωρίων
-  g.fillStyle = dark ? '#6ea8ff' : '#1f6feb';
+  g.fillStyle = dark ? '#6ea8ff' : '#1b5cb8';
   for (const x of [d.m * z, (d.w - d.m) * z]) { g.beginPath(); g.moveTo(x - 5, 22); g.lineTo(x + 5, 22); g.lineTo(x, 16); g.fill(); }
 }
 export function setZoom(z) {

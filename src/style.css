@@ -1,12 +1,12 @@
 /* ============================================================
-   Γραφίδα: θέμα εμφάνισης
+   DOC: θέμα εμφάνισης
    ============================================================ */
 :root {
-  --accent: #1f6feb;
-  --accent-2: #4c8dff;
+  --accent: #1b5cb8;
+  --accent-2: #3a78d0;
   --accent-3: #7cc4ff;
-  --accent-soft: #e8f0fe;
-  --accent-ink: #1849a9;
+  --accent-soft: #e6eef9;
+  --accent-ink: #134a96;
   --bg: #edf1f7;
   --bg-2: #e4e9f2;
   --surface: #ffffff;
@@ -15,7 +15,7 @@
   --border-2: #d1d9e6;
   --text: #1b2232;
   --muted: #5f6b80;
-  --hover: #eef3fb;
+  --hover: #edf2f9;
   --page-bg: #ffffff;
   --page-text: #111111;
   --danger: #e5484d;
@@ -64,7 +64,7 @@ button, input, select { font: inherit; color: inherit; }
 /* ---------- title bar ---------- */
 .titlebar {
   display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 0 0 12px; flex: none;
-  background: linear-gradient(100deg, #1747b8 0%, #1f6feb 45%, #3b82f6 100%); color: #fff;
+  background: linear-gradient(100deg, #143c7c 0%, #1a4f9e 50%, #2160b4 100%); color: #fff;
   position: relative;
 }
 .titlebar::after { content: ""; position: absolute; inset: 0; pointer-events: none;
@@ -187,7 +187,7 @@ button, input, select { font: inherit; color: inherit; }
 .style-card.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .s-title { font-size: 15px; font-weight: 300 !important; }
 .s-h1 { font-size: 13.5px; font-weight: 650 !important; color: #1e3a8a; }
-.s-h2 { font-size: 13px; font-weight: 650 !important; color: #1d4ed8; }
+.s-h2 { font-size: 13px; font-weight: 650 !important; color: #1a55ab; }
 .s-h3 { font-size: 12.5px; font-weight: 600 !important; color: #475569; }
 .s-code { font-family: Consolas, monospace; font-size: 12px; }
 :root.dark .s-h1, :root.dark .s-h2 { color: #93c5fd; }
@@ -303,9 +303,9 @@ button, input, select { font: inherit; color: inherit; }
 .ProseMirror p { margin: 0 0 var(--p-after, 8pt); }
 .ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror h5, .ProseMirror h6 { margin: 12pt 0 4pt; line-height: 1.2; }
 .ProseMirror h1 { font-size: 16pt; font-weight: 600; color: var(--h1, #1e3a8a); }
-.ProseMirror h2 { font-size: 13pt; font-weight: 600; color: var(--h2, #1d4ed8); }
+.ProseMirror h2 { font-size: 13pt; font-weight: 600; color: var(--h2, #1a55ab); }
 .ProseMirror h3 { font-size: 12pt; font-weight: 600; color: var(--h3, #374151); }
-.ProseMirror h4 { font-style: italic; color: var(--h2, #1d4ed8); }
+.ProseMirror h4 { font-style: italic; color: var(--h2, #1a55ab); }
 .ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror p.doc-title-style { font-family: var(--doc-head-font, inherit); }
 .ProseMirror h4, .ProseMirror h5, .ProseMirror h6 { font-size: 11pt; font-weight: 600; }
 :root.dark .ProseMirror h1, :root.dark .ProseMirror h2 { filter: brightness(1.9) saturate(.8); }
@@ -330,9 +330,9 @@ button, input, select { font: inherit; color: inherit; }
 .ProseMirror hr { border: 0; border-top: 1px solid #999; margin: 12pt 0; }
 .ProseMirror table { border-collapse: collapse; width: 100%; margin: 0 0 8pt; table-layout: fixed; }
 .ProseMirror td, .ProseMirror th { border: 1px solid #8a8a8a; padding: 4px 7px; vertical-align: top; position: relative; min-width: 30px; }
-.ProseMirror th { background: rgba(31,111,235,.07); font-weight: 600; }
+.ProseMirror th { background: rgba(27,92,184,.07); font-weight: 600; }
 .ProseMirror td > p, .ProseMirror th > p { margin: 0; }
-.ProseMirror .selectedCell::after { content: ""; position: absolute; inset: 0; background: rgba(31,111,235,.15); pointer-events: none; }
+.ProseMirror .selectedCell::after { content: ""; position: absolute; inset: 0; background: rgba(27,92,184,.15); pointer-events: none; }
 .ProseMirror .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; background: var(--accent); pointer-events: none; }
 .ProseMirror.resize-cursor { cursor: col-resize; }
 .ProseMirror div.page-break { position: relative; break-after: page; page-break-after: always; clear: none; }
@@ -400,7 +400,7 @@ button, input, select { font: inherit; color: inherit; }
 .backstage { position: fixed; inset: 0; display: flex; z-index: 100; background: var(--bg); animation: fade .15s ease; }
 .bs-nav {
   width: 220px; padding: 14px 10px; display: flex; flex-direction: column; gap: 2px;
-  background: linear-gradient(170deg, #1747b8, #1f6feb 55%, #3b82f6); color: #fff;
+  background: linear-gradient(170deg, #133f85, #1b5cb8 55%, #2867c0); color: #fff;
 }
 :root.dark .bs-nav { background: linear-gradient(170deg, #0f2557, #163276 60%, #1e40af); }
 .bs-nav .grow { flex: 1; }
@@ -579,7 +579,7 @@ dialog::backdrop { background: rgba(10, 20, 50, .35); backdrop-filter: blur(3px)
 .cover-menu button:hover .cv { border-color: var(--accent); box-shadow: var(--shadow); }
 .cv i { display: block; height: 5px; border-radius: 3px; background: #ddd; }
 .cv-classic i:nth-child(1) { height: 9px; background: #312e81; } .cv-classic i:nth-child(2) { width: 60%; }
-.cv-modern { justify-content: flex-end; background: linear-gradient(160deg, #1f6feb 0 45%, #fff 45%); } .cv-modern i:nth-child(1) { height: 9px; background: #1f2937; }
+.cv-modern { justify-content: flex-end; background: linear-gradient(160deg, #1b5cb8 0 45%, #fff 45%); } .cv-modern i:nth-child(1) { height: 9px; background: #1f2937; }
 .cv-bold { background: #1b2232; } .cv-bold i { background: #fbbf24; } .cv-bold i:nth-child(1) { height: 12px; }
 .shapes-menu { width: 252px; }
 .shapes-menu.open, .icons-menu.open { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
@@ -658,12 +658,12 @@ dialog { max-width: 620px; }
 .ProseMirror .ps-nospacing { margin-bottom: 0 !important; line-height: 1 !important; }
 .ProseMirror .ps-subtitle { font-size: 14pt; color: #6b7280; letter-spacing: .3px; }
 .ProseMirror .ps-quote { font-style: italic; text-align: center; color: #4b5563; margin: 10pt 36pt !important; }
-.ProseMirror .ps-intense { font-style: italic; color: var(--doc-accent, #1d4ed8); border-top: 1px solid var(--doc-accent, #1d4ed8); border-bottom: 1px solid var(--doc-accent, #1d4ed8); padding: 8pt 0; text-align: center; margin: 12pt 48pt !important; }
+.ProseMirror .ps-intense { font-style: italic; color: var(--doc-accent, #1a55ab); border-top: 1px solid var(--doc-accent, #1a55ab); border-bottom: 1px solid var(--doc-accent, #1a55ab); padding: 8pt 0; text-align: center; margin: 12pt 48pt !important; }
 .ProseMirror .ps-listpara { margin-left: 36pt; }
 .ProseMirror .ps-book { font-weight: 600; letter-spacing: .5px; text-transform: none; }
 .ProseMirror .pb-bottom { border-bottom: 1.5px solid #555; padding-bottom: 2pt; }
 .ProseMirror .pb-top { border-top: 1.5px solid #555; padding-top: 2pt; }
-.ProseMirror .pb-left { border-left: 3px solid var(--doc-accent, #1d4ed8); padding-left: 8pt; }
+.ProseMirror .pb-left { border-left: 3px solid var(--doc-accent, #1a55ab); padding-left: 8pt; }
 .ProseMirror .pb-box { border: 1.5px solid #555; padding: 4pt 6pt; }
 .ProseMirror p.drop-cap::first-letter { initial-letter: 3; -webkit-initial-letter: 3; margin-right: 8px; font-weight: 600; color: var(--doc-accent, #1e3a8a); }
 .ProseMirror ul[data-list-style="circle"] { list-style-type: circle; }
@@ -681,17 +681,17 @@ dialog { max-width: 620px; }
 .ProseMirror ol[data-num="I"] { list-style-type: upper-roman; }
 .ProseMirror .text-box { border: 1.5px solid #6b7280; padding: 8pt 10pt; margin: 6pt 0 10pt; border-radius: 2px; }
 .ProseMirror .text-box > p:last-child { margin-bottom: 0; }
-.ProseMirror .tbs-accent { border: 0; background: color-mix(in srgb, var(--doc-accent, #1f6feb) 12%, #fff); border-left: 4px solid var(--doc-accent, #1f6feb); }
-.ProseMirror .tbs-quote { border: 0; border-top: 3px solid var(--doc-accent, #1f6feb); border-bottom: 3px solid var(--doc-accent, #1f6feb); font-style: italic; font-size: 13pt; text-align: center; }
+.ProseMirror .tbs-accent { border: 0; background: color-mix(in srgb, var(--doc-accent, #1b5cb8) 12%, #fff); border-left: 4px solid var(--doc-accent, #1b5cb8); }
+.ProseMirror .tbs-quote { border: 0; border-top: 3px solid var(--doc-accent, #1b5cb8); border-bottom: 3px solid var(--doc-accent, #1b5cb8); font-style: italic; font-size: 13pt; text-align: center; }
 .ProseMirror .tb-right { float: right; width: 38%; margin: 0 0 8pt 14pt; }
 .ProseMirror .tb-left { float: left; width: 38%; margin: 0 14pt 8pt 0; }
 .ProseMirror .column-break { break-after: column; height: 0; border-top: 1px dotted color-mix(in srgb, var(--accent) 50%, transparent); margin: 2pt 0; }
 .ProseMirror .bookmark { display: inline-block; width: 0; height: 1em; border-left: 2px solid #9ca3af; vertical-align: text-bottom; }
-.ProseMirror .citation { color: inherit; background: rgba(31,111,235,.07); border-radius: 3px; padding: 0 1px; cursor: default; }
+.ProseMirror .citation { color: inherit; background: rgba(27,92,184,.07); border-radius: 3px; padding: 0 1px; cursor: default; }
 .ProseMirror .equation { display: inline-block; padding: 0 2px; border-radius: 3px; cursor: pointer; font-size: 1.1em; }
-.ProseMirror .equation:hover, .ProseMirror .equation.ProseMirror-selectednode { background: rgba(31,111,235,.1); outline: 1px dashed var(--accent); }
+.ProseMirror .equation:hover, .ProseMirror .equation.ProseMirror-selectednode { background: rgba(27,92,184,.1); outline: 1px dashed var(--accent); }
 .ProseMirror .equation math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", serif; }
-.ProseMirror .auto-list { border-left: 3px solid var(--doc-accent, #1f6feb); padding: 4pt 0 4pt 12pt; margin: 0 0 12pt; }
+.ProseMirror .auto-list { border-left: 3px solid var(--doc-accent, #1b5cb8); padding: 4pt 0 4pt 12pt; margin: 0 0 12pt; }
 .ProseMirror .auto-list .bib { margin: 0 0 4pt; padding-left: 24pt; text-indent: -24pt; }
 .ProseMirror .toc a { display: flex; gap: 4px; }
 .ProseMirror .toc a .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -727,7 +727,7 @@ dialog { max-width: 620px; }
   content: counter(ln); position: absolute; left: -38px; width: 26px; text-align: right; font: 9pt Calibri, sans-serif; color: #9ca3af; font-weight: 400; font-style: normal; }
 .hyphenate .ProseMirror { hyphens: auto; -webkit-hyphens: auto; }
 /* γραμμές πλέγματος */
-.gridlines .ProseMirror.rm-with-pagination { background-image: linear-gradient(rgba(31,111,235,.09) 1px, transparent 1px), linear-gradient(90deg, rgba(31,111,235,.09) 1px, transparent 1px); background-size: 18.9px 18.9px; }
+.gridlines .ProseMirror.rm-with-pagination { background-image: linear-gradient(rgba(27,92,184,.09) 1px, transparent 1px), linear-gradient(90deg, rgba(27,92,184,.09) 1px, transparent 1px); background-size: 18.9px 18.9px; }
 /* υδατογράφημα & περιγράμματα σελίδας (σχεδιάζονται ως φόντο ανά σελίδα) */
 .ProseMirror.rm-with-pagination.has-page-bg { background-repeat: repeat-y; background-position: 0 0; }
 .watermark-print { display: none; }
@@ -759,10 +759,10 @@ dialog { max-width: 620px; }
 
 /* στυλ πινάκων */
 .ProseMirror table[data-tstyle="plain"] td, .ProseMirror table[data-tstyle="plain"] th { border-color: transparent; }
-.ProseMirror table[data-tstyle="header"] tr:first-child > * { background: var(--doc-accent, #1f6feb); color: #fff; font-weight: 600; }
-.ProseMirror table[data-tstyle="banded"] tr:first-child > * { background: var(--doc-accent, #1f6feb); color: #fff; font-weight: 600; }
-.ProseMirror table[data-tstyle="banded"] tr:nth-child(2n+3) > * { background: color-mix(in srgb, var(--doc-accent, #1f6feb) 12%, #fff); }
-.ProseMirror table[data-tstyle="banded"] td, .ProseMirror table[data-tstyle="banded"] th { border-color: color-mix(in srgb, var(--doc-accent, #1f6feb) 35%, #fff); }
+.ProseMirror table[data-tstyle="header"] tr:first-child > * { background: var(--doc-accent, #1b5cb8); color: #fff; font-weight: 600; }
+.ProseMirror table[data-tstyle="banded"] tr:first-child > * { background: var(--doc-accent, #1b5cb8); color: #fff; font-weight: 600; }
+.ProseMirror table[data-tstyle="banded"] tr:nth-child(2n+3) > * { background: color-mix(in srgb, var(--doc-accent, #1b5cb8) 12%, #fff); }
+.ProseMirror table[data-tstyle="banded"] td, .ProseMirror table[data-tstyle="banded"] th { border-color: color-mix(in srgb, var(--doc-accent, #1b5cb8) 35%, #fff); }
 .ProseMirror table[data-tstyle="minimal"] td, .ProseMirror table[data-tstyle="minimal"] th { border-left-color: transparent; border-right-color: transparent; border-color: transparent transparent #d1d5db; }
 .ProseMirror table[data-tstyle="minimal"] tr:first-child > * { border-bottom: 2px solid #374151; font-weight: 600; }
 .ProseMirror table[data-tstyle="dark"] tr:first-child > * { background: #1f2937; color: #fff; font-weight: 600; }
@@ -878,14 +878,14 @@ dialog { max-width: 620px; }
 .sa-grid button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
 .sa-grid svg { width: 100%; height: 46px; display: block; margin-bottom: 4px; }
 /* πεδία (συγχώνευση, ευρετήριο, ιδιότητες) */
-.ProseMirror .merge-field { background: rgba(31,111,235,.10); border-radius: 3px; padding: 0 2px; color: inherit; }
+.ProseMirror .merge-field { background: rgba(27,92,184,.10); border-radius: 3px; padding: 0 2px; color: inherit; }
 .hl-fields .ProseMirror .merge-field { background: #e5e7eb; outline: 1px solid #9ca3af; }
 .merge-preview .ProseMirror .merge-field { background: none; padding: 0; }
 .ProseMirror .index-entry { display: inline-block; font-size: 0; width: 0; }
 .show-marks .ProseMirror .index-entry { font-size: 8pt; width: auto; color: #6b7280; border: 1px dotted #9ca3af; padding: 0 2px; }
 .show-marks .ProseMirror .index-entry::before { content: "XE "; }
-.ProseMirror .doc-field { background: rgba(31,111,235,.07); border-radius: 2px; }
-.ProseMirror .xref { color: var(--doc-accent, #1f6feb); text-decoration: underline dotted; cursor: pointer; }
+.ProseMirror .doc-field { background: rgba(27,92,184,.07); border-radius: 2px; }
+.ProseMirror .xref { color: var(--doc-accent, #1b5cb8); text-decoration: underline dotted; cursor: pointer; }
 /* συμπαγής ανάγνωση */
 .im-narrow .ProseMirror.rm-with-pagination { --im-pad: 22%; }
 .im-sepia .canvas { background: #f4ecd8 !important; }
@@ -946,11 +946,52 @@ dialog { max-width: 620px; }
 .ribbon.c2 .btn.big { min-width: 50px; max-width: 70px; font-size: 10.5px; padding: 4px 4px; }
 .ribbon.c2 .group { padding: 2px 6px; }
 .ribbon.c2 .styles { grid-template-columns: repeat(2, 98px); }
-.ribbon.c3 .btn.big span { display: none; }
-.ribbon.c3 .btn.big { min-width: 40px; height: 66px; }
-.ribbon.c3 .themes .theme-card:nth-child(n+5) { display: none; }
+.ribbon.c4 .btn.big span { display: none; }
+.ribbon.c4 .btn.big { min-width: 40px; height: 66px; }
+.ribbon.c4 .themes .theme-card:nth-child(n+5) { display: none; }
 
-/* η κορδέλα απλώνεται σε όλο το πλάτος της οθόνης (οι ομάδες μοιράζονται τον χώρο, τα κουμπιά δεν τεντώνονται) */
-.panel.active > .group { flex: 1 0 auto; align-items: center; }
-.panel.active > .group > * { max-width: 100%; }
+/* η κορδέλα μοιράζει τον ελεύθερο χώρο στις ομάδες, ως ένα όριο (--gx υπολογίζεται στο ui/ribbon.js) */
+.panel.active > .group { padding-left: calc(10px + var(--gx, 0px)); padding-right: calc(10px + var(--gx, 0px)); }
+.ribbon.c2 .panel.active > .group { padding-left: 6px; padding-right: 6px; }
 @media print { .ProseMirror .is-empty::before, .ProseMirror .is-editor-empty::before { content: none !important; } }
+/* ---------- Αρχείο → Εκτύπωση ---------- */
+.bs-body:has(.bs-print:not([hidden])) { padding: 0; overflow: hidden; }
+.bs-print { display: flex; height: 100%; }
+.bs-print[hidden] { display: none; }
+.pr-side { width: 340px; flex: none; padding: 40px 28px 28px 44px; overflow: auto; border-right: 1px solid var(--border); background: var(--surface); }
+.pr-side h3 { font-size: 13px; font-weight: 600; margin: 26px 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.pr-doc { display: flex; align-items: center; gap: 8px; color: var(--muted); margin: -8px 0 18px; font-size: 13px; }
+.pr-doc .lucide { width: 16px; height: 16px; }
+.pr-go { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 110px; height: 104px; border-radius: 14px;
+  border: 1px solid var(--border-2); background: var(--surface-2); color: var(--text); cursor: pointer; font-weight: 600; transition: all .15s; }
+.pr-go .lucide { width: 38px; height: 38px; color: var(--accent); }
+.pr-go:hover { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-1px); box-shadow: var(--shadow); }
+.pr-field { display: grid; grid-template-columns: 22px 1fr; grid-template-rows: auto auto; column-gap: 8px; row-gap: 4px; margin-bottom: 14px; align-items: center; }
+.pr-field .lucide { width: 18px; height: 18px; color: var(--accent); grid-row: 1 / 3; }
+.pr-field span { font-size: 12.5px; color: var(--muted); }
+.pr-field select { width: 100%; }
+.pr-check { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 6px; }
+.pr-preview { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--bg); }
+.pv-scroll { flex: 1; overflow: auto; padding: 20px 0; }
+.pv-pages { margin: 0 auto; position: relative; overflow: hidden; }
+.pv-clone { position: absolute; left: 0; top: 0; transform-origin: top left; pointer-events: none; }
+.pv-clone .comment-mark { background: none !important; border: 0 !important; }
+.pv-clone .ProseMirror-selectednode, .pv-clone .selectedCell::after { outline: none !important; background: none !important; }
+.pv-clone .is-empty::before, .pv-clone .is-editor-empty::before { content: none !important; }
+.pv-bar { display: flex; align-items: center; gap: 6px; padding: 8px 16px; border-top: 1px solid var(--border); background: var(--surface); font-size: 13px; color: var(--muted); }
+.pv-bar .grow { flex: 1; }
+.pv-bar .lucide { width: 16px; height: 16px; }
+.pv-bar input[type=range] { width: 140px; accent-color: var(--accent); }
+/* κουμπιά κορδέλας: ετικέτες έως 2 γραμμές, χωρίς να πέφτουν πάνω στα διπλανά */
+.btn.big { height: auto; min-height: 66px; max-width: 112px; font-size: 11px; justify-content: flex-start; padding: 7px 5px 5px; }
+.btn.big > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%; overflow-wrap: normal; hyphens: manual; }
+.row > .btn.big + .btn.big, .row > .btn.big + .dropdown, .row > .dropdown + .btn.big, .row > .dropdown + .dropdown { margin-left: 2px; }
+.ribbon.c2 .btn.big { max-width: 90px; font-size: 10.5px; }
+.ribbon.c3 .btn.big { max-width: 80px; font-size: 10px; padding-left: 3px; padding-right: 3px; }
+.ribbon.c3 .btn.big > span { overflow-wrap: anywhere; }
+.ribbon.c3 .panel.active > .group { padding-left: 4px; padding-right: 4px; }
+/* Σχεδίαση: σύνολα στυλ σε σταθερό ύψος */
+.style-set { height: 64px !important; padding: 3px !important; gap: 2px !important; overflow: hidden; }
+.style-set .ss-prev { height: 42px; overflow: hidden; font-size: 7.5px !important; line-height: 1.2 !important; padding: 3px 4px !important; }
+.style-set .ss-prev b { font-size: 10px !important; }
+.style-set small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; line-height: 1.2; font-size: 9.5px; }

@@ -121,10 +121,10 @@ export function init() {
     },
     reviewPane: () => { const p = $('#reviewPane'); p.hidden = !p.hidden; if (!p.hidden) renderReviewPane(); },
     combine: () => commands.compare(),
-    macros: () => dialog('Μακροεντολές', '<p>Για την ασφάλειά σου, η Γραφίδα δεν εκτελεί μακροεντολές (VBA). Τα αρχεία με μακροεντολές ανοίγουν κανονικά χωρίς τον κώδικά τους.</p><p class="muted">Για αυτοματοποιήσεις μπορείς να χρησιμοποιήσεις τον βοηθό <b>Claude</b> από την Κεντρική.</p>', [{ label: 'OK', value: 'ok', primary: true }]),
+    macros: () => dialog('Μακροεντολές', '<p>Για την ασφάλειά σου, το DOC δεν εκτελεί μακροεντολές (VBA). Τα αρχεία με μακροεντολές ανοίγουν κανονικά χωρίς τον κώδικά τους.</p><p class="muted">Για αυτοματοποιήσεις μπορείς να χρησιμοποιήσεις τον βοηθό <b>Claude</b> από την Κεντρική.</p>', [{ label: 'OK', value: 'ok', primary: true }]),
     newWindow: async () => {
       if (!P.isDesktop) return window.open(location.href, '_blank');
-      try { const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow'); new WebviewWindow('doc-' + Date.now(), { url: 'index.html', title: 'Γραφίδα', width: 1200, height: 820, decorations: false, center: true }); }
+      try { const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow'); new WebviewWindow('doc-' + Date.now(), { url: 'index.html', title: 'DOC', width: 1200, height: 820, decorations: false, center: true }); }
       catch (e) { toast(escHtml(String(e)), null, true); }
     },
   });

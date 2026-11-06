@@ -94,6 +94,30 @@ fn start_dictation() -> Result<(), String> {
     }
 }
 
+/// Ανοίγει το παράθυρο εκτύπωσης των Windows (επιλογή εκτυπωτή, αντίγραφα, σελίδες).
+#[tauri::command]
+fn print_system(window: tauri::WebviewWindow) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        window
+            .with_webview(|wv| unsafe {
+                use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2_16, COREWEBVIEW2_PRINT_DIALOG_KIND_SYSTEM};
+                use windows::core::Interface;
+                if let Ok(core) = wv.controller().CoreWebView2() {
+                    if let Ok(w) = core.cast::<ICoreWebView2_16>() {
+                        let _ = w.ShowPrintUI(COREWEBVIEW2_PRINT_DIALOG_KIND_SYSTEM);
+                    }
+                }
+            })
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        Err("not supported".into())
+    }
+}
+
 /// Το πρώτο όρισμα της γραμμής εντολών που είναι υπαρκτό αρχείο.
 fn file_arg<I: IntoIterator<Item = String>>(args: I) -> Option<String> {
     args.into_iter().skip(1).find(|a| !a.starts_with('-') && std::path::Path::new(a).is_file())
@@ -122,7 +146,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation])
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system])
         .run(tauri::generate_context!())
-        .expect("error while running Grafida");
+        .expect("error while running DOC");
 }

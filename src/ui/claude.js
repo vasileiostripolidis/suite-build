@@ -31,7 +31,7 @@ export async function callClaude(system, messages, maxTokens = 8000) {
   }
   return (data.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
 }
-const CLAUDE_SYSTEM = `Είσαι ο βοηθός γραφής μέσα στη «Γραφίδα», έναν επεξεργαστή κειμένου. Απαντάς στα ελληνικά (εκτός αν ζητηθεί άλλη γλώσσα).
+const CLAUDE_SYSTEM = `Είσαι ο βοηθός γραφής μέσα στο «DOC», έναν επεξεργαστή κειμένου. Απαντάς στα ελληνικά (εκτός αν ζητηθεί άλλη γλώσσα).
 Λαμβάνεις το αίτημα του χρήστη, το επιλεγμένο κείμενο (αν υπάρχει) ως HTML και ολόκληρο το έγγραφο ως HTML.
 Απάντησε ΜΟΝΟ με ένα αντικείμενο JSON, χωρίς τίποτα άλλο, με τη μορφή:
 {"reply": "σύντομη εξήγηση προς τον χρήστη", "action": "none" | "replace_selection" | "replace_document" | "insert_at_cursor", "html": "νέο περιεχόμενο σε HTML ή κενό"}

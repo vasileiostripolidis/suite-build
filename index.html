@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Γραφίδα</title>
+<title>DOC</title>
 </head>
 <body>
 <div id="app">
@@ -18,7 +18,7 @@
       <button class="qbtn" data-cmd="print" title="Εκτύπωση (Ctrl+P)"><i data-lucide="printer"></i></button>
     </div>
     <div class="doc-title" data-tauri-drag-region>
-      <span id="docName" data-tauri-drag-region>Χωρίς τίτλο</span><span class="app-suffix" data-tauri-drag-region> — Γραφίδα</span>
+      <span id="docName" data-tauri-drag-region>Χωρίς τίτλο</span><span class="app-suffix" data-tauri-drag-region> — DOC</span>
       <span id="saveState" class="save-state" data-tauri-drag-region></span>
     </div>
     <button class="search-pill" data-cmd="find" title="Εύρεση (Ctrl+F)"><i data-lucide="search"></i><span>Αναζήτηση</span></button>
@@ -1077,7 +1077,7 @@
       <button class="bs-item" data-bs="info"><i data-lucide="info"></i> Πληροφορίες</button>
       <button class="bs-item" data-cmd="save"><i data-lucide="save"></i> Αποθήκευση</button>
       <button class="bs-item" data-cmd="saveAs"><i data-lucide="file-down"></i> Αποθήκευση ως</button>
-      <button class="bs-item" data-cmd="print"><i data-lucide="printer"></i> Εκτύπωση</button>
+      <button class="bs-item" data-bs="print"><i data-lucide="printer"></i> Εκτύπωση</button>
       <button class="bs-item" data-bs="export"><i data-lucide="file-type-2"></i> Εξαγωγή</button>
       <button class="bs-item" data-cmd="closeDoc"><i data-lucide="x"></i> Κλείσιμο</button>
       <div class="grow"></div>
@@ -1102,6 +1102,29 @@
       <div class="bs-page" data-bs-page="info" hidden>
         <h1>Πληροφορίες</h1>
         <div class="info-grid" id="infoGrid"></div>
+      </div>
+      <div class="bs-page bs-print" data-bs-page="print" hidden>
+        <div class="pr-side">
+          <h1>Εκτύπωση</h1>
+          <div class="pr-doc"><i data-lucide="file-text"></i><span id="prDocTitle"></span></div>
+          <button class="pr-go" data-cmd="printNow"><i data-lucide="printer"></i><span>Εκτύπωση</span></button>
+          <p class="muted small">Εκτυπωτή, αντίγραφα, σελίδες και διπλής όψης εκτύπωση τα επιλέγεις στο επόμενο βήμα. Για PDF διάλεξε «Microsoft Print to PDF».</p>
+          <h3>Ρυθμίσεις σελίδας</h3>
+          <label class="pr-field"><i data-lucide="file"></i><span>Μέγεθος χαρτιού</span><select id="prSize" class="select"></select></label>
+          <label class="pr-field"><i data-lucide="rectangle-vertical"></i><span>Προσανατολισμός</span><select id="prOrient" class="select"><option value="portrait">Κατακόρυφος</option><option value="landscape">Οριζόντιος</option></select></label>
+          <label class="pr-field"><i data-lucide="square-dashed"></i><span>Περιθώρια</span><select id="prMargins" class="select"><option value="normal">Κανονικά (2,54 cm)</option><option value="narrow">Στενά (1,27 cm)</option><option value="moderate">Μέτρια (1,9 cm)</option><option value="wide">Φαρδιά (5,08 cm)</option><option value="custom" disabled>Προσαρμοσμένα</option></select></label>
+          <label class="pr-check"><input type="checkbox" id="prBg" /> Εκτύπωση χρωμάτων και εικόνων φόντου</label>
+        </div>
+        <div class="pr-preview">
+          <div class="pv-scroll" id="pvScroll"><div class="pv-pages" id="pvPages"></div></div>
+          <div class="pv-bar">
+            <button class="btn" data-cmd="pvPrev" title="Προηγούμενη σελίδα"><i data-lucide="chevron-left"></i></button>
+            <span id="pvInfo">1 από 1</span>
+            <button class="btn" data-cmd="pvNext" title="Επόμενη σελίδα"><i data-lucide="chevron-right"></i></button>
+            <span class="grow"></span>
+            <i data-lucide="zoom-in"></i><input type="range" id="pvZoom" min="50" max="200" step="10" value="100" />
+          </div>
+        </div>
       </div>
       <div class="bs-page" data-bs-page="export" hidden>
         <h1>Εξαγωγή</h1>
@@ -1177,8 +1200,8 @@
               <div class="setting"><div><b>Δοκιμή σύνδεσης</b></div><button class="pill" data-cmd="claudeTest">Δοκιμή</button></div>
             </section>
             <section data-opt-page="updates" hidden>
-              <h3>Ενημερώσεις της Γραφίδας</h3>
-              <div class="setting"><div><b>Έλεγχος για ενημερώσεις</b><small>Πόσο συχνά να ψάχνει η Γραφίδα για νέα έκδοση.</small></div>
+              <h3>Ενημερώσεις του DOC</h3>
+              <div class="setting"><div><b>Έλεγχος για ενημερώσεις</b><small>Πόσο συχνά να ψάχνει το DOC για νέα έκδοση.</small></div>
                 <select id="updFreq" class="select"><option value="monthly">Κάθε 1η του μήνα (προεπιλογή)</option><option value="weekly">Κάθε εβδομάδα</option><option value="daily">Κάθε μέρα</option><option value="launch">Σε κάθε άνοιγμα</option><option value="manual">Μόνο χειροκίνητα</option></select></div>
               <div class="setting"><div><b>Αυτόματη εγκατάσταση ενημερώσεων</b><small>Η ενημέρωση κατεβαίνει στο παρασκήνιο και εγκαθίσταται όταν κλείσεις το πρόγραμμα.</small></div><label class="switch"><input type="checkbox" id="updAuto" checked /><span></span></label></div>
               <div class="setting"><div><b>Τελευταίος έλεγχος</b><small id="updLast">—</small></div><button class="pill primary" data-cmd="checkUpdates"><i data-lucide="refresh-cw"></i> Έλεγχος τώρα</button></div>
@@ -1196,10 +1219,10 @@
         <h1>Σχετικά</h1>
         <div class="about-card">
           <img src="/logo.svg" alt="" />
-          <div><b>Γραφίδα</b><span>Έκδοση <span id="appVersion">dev</span></span></div>
+          <div><b>DOC</b><span>Έκδοση <span id="appVersion">dev</span></span></div>
         </div>
         <p>Επεξεργαστής κειμένου συμβατός με αρχεία .docx (Office Open XML, ECMA-376), .doc (ανάγνωση), .txt, .html και .md.</p>
-        <p class="muted">Η Γραφίδα δεν σχετίζεται με τη Microsoft. Το «Word» και το «Microsoft Office» είναι εμπορικά σήματα της Microsoft Corporation.</p>
+        <p class="muted">Το DOC δεν σχετίζεται με τη Microsoft. Το «Word» και το «Microsoft Office» είναι εμπορικά σήματα της Microsoft Corporation.</p>
         <h2>Συντομεύσεις πληκτρολογίου</h2>
         <div class="shortcuts">
           <span>Ctrl+N</span>Νέο<span>Ctrl+O</span>Άνοιγμα<span>Ctrl+S</span>Αποθήκευση<span>F12</span>Αποθήκευση ως

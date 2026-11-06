@@ -11,6 +11,7 @@ import { pageCount, refreshStatus } from './home.js';
 import { loadOptions } from './options.js';
 import { applyPage, pageDims } from './page.js';
 import { refreshSides } from './panes.js';
+import { renderPreview, printNow } from './print.js';
 import * as P from '../core/platform.js';
 
 /* ================= File operations ================= */
@@ -245,6 +246,7 @@ export function openBackstage(page = 'home') {
     loadOptions();
   }
   if (page === 'info') renderInfo();
+  if (page === 'print') setTimeout(renderPreview, 30);
 }
 export function closeBackstage() { $('#backstage').hidden = true; }
 /* ================= Updates UI ================= */
@@ -271,7 +273,7 @@ function renderInfo() {
   $$('#infoGrid [data-prop]').forEach((i) => i.addEventListener('change', () => { p[i.dataset.prop] = i.value; setDirty(true); }));
 }
 export async function exportAs(ext) {
-  if (ext === 'pdf') { closeBackstage(); return setTimeout(() => window.print(), 150); }
+  if (ext === 'pdf') return printNow();
   const base = state.name.replace(/\.[^.]+$/, '') || 'Έγγραφο';
   const name = `${base}.${ext}`;
   const bytes = await serialize(name);

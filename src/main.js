@@ -1,4 +1,4 @@
-// Γραφίδα — εκκίνηση της εφαρμογής.
+// DOC — εκκίνηση της εφαρμογής.
 import './style.css';
 import { $, $$, commands, defaultPage, escHtml, state, store } from './app/context.js';
 import { editor, hooks } from './app/editor.js';
@@ -28,6 +28,7 @@ import { init as initClaude } from './ui/claude.js';
 import { init as initMailings } from './ui/mailings.js';
 import { init as initOptions } from './ui/options.js';
 import { init as initRibbon } from './ui/ribbon.js';
+import { init as initPrint } from './ui/print.js';
 
 // Σειρά αρχικοποίησης της διεπαφής
 initHome();
@@ -46,6 +47,7 @@ initClaude();
 initMailings();
 initOptions();
 initRibbon();
+initPrint();
 
 if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands };
 /* ================= Startup ================= */

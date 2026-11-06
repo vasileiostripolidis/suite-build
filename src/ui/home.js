@@ -234,7 +234,7 @@ export function init() {
         ${chk('fdSmall', 'Μικρά κεφαλαία', ts.fontVariant === 'small-caps')}${chk('fdCaps', 'Όλα κεφαλαία', ts.textTransform === 'uppercase')}
         ${chk('fdHidden', 'Κρυφό', ts.hidden)}
       </div>
-      <label>Προεπισκόπηση</label><div class="preview" id="fdPrev">Γραφίδα · AaBbΓγΔδ</div>`,
+      <label>Προεπισκόπηση</label><div class="preview" id="fdPrev">DOC · AaBbΓγΔδ</div>`,
     [{ label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }], (d) => {
       d.querySelector('#fdStyle').value = String((cur.italic ? 1 : 0) + (cur.bold ? 2 : 0));
       d.querySelector('#fdUl').value = ulNow;

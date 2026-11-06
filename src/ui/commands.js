@@ -129,7 +129,6 @@ export function init() {
   });
   Object.assign(commands, {
     save: () => save(), saveAs: () => save(true), new: () => newDoc(), open: openDoc,
-    print: () => { closeBackstage(); setTimeout(() => window.print(), 150); },
     undo: () => ch().undo().run(), redo: () => ch().redo().run(),
     cut: () => { editor.commands.focus(); document.execCommand('cut'); },
     copy: () => { editor.commands.focus(); document.execCommand('copy'); },

@@ -392,7 +392,7 @@ export async function htmlDocToDocx(json, page) {
     hdrFinal = { default: new Header({ children: [...(page.header && (page.header.left || page.header.right) ? [hfPara(page.header)] : []), wmPara] }) };
   }
   const doc = new Document({
-    creator: props.author || 'Γραφίδα',
+    creator: props.author || 'DOC',
     title: props.title || undefined, subject: props.subject || undefined, keywords: props.keywords || undefined, description: props.description || undefined,
     ...(design.pageColor ? { background: { color: toHex(design.pageColor) } } : {}),
     styles: {

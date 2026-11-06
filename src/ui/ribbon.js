@@ -1,10 +1,17 @@
 // Προσαρμοστικό πλάτος κορδέλας.
 import { $, $$ } from '../app/context.js';
 
+// Μέγιστος επιπλέον χώρος ανά πλευρά ομάδας: σε φαρδιές οθόνες οι ομάδες ανοίγουν λίγο,
+// αλλά δεν απλώνονται από άκρη σε άκρη (ο υπόλοιπος χώρος μένει δεξιά, όπως στο Word).
+const MAX_GAP = 14;
 function fitRibbon() {
   const rb = $('.ribbon'); const panel = $('.panel.active'); if (!panel) return;
-  rb.classList.remove('c1', 'c2', 'c3');
-  for (const c of ['c1', 'c2', 'c3']) { if (panel.scrollWidth <= panel.clientWidth + 2) break; rb.classList.add(c); }
+  rb.classList.remove('c1', 'c2', 'c3', 'c4');
+  panel.style.setProperty('--gx', '0px');
+  for (const c of ['c1', 'c2', 'c3', 'c4']) { if (panel.scrollWidth <= panel.clientWidth + 2) break; rb.classList.add(c); }
+  const free = panel.clientWidth - panel.scrollWidth;
+  const groups = panel.querySelectorAll(':scope > .group').length;
+  if (free > 0 && groups && !rb.classList.contains('c2')) panel.style.setProperty('--gx', Math.min(MAX_GAP, Math.floor(free / (groups * 2))) + 'px');
 }
 
 /** Συνδέει τα στοιχεία της διεπαφής (καλείται μία φορά στην εκκίνηση). */

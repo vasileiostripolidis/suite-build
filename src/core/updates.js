@@ -67,7 +67,7 @@ export async function checkForUpdates(ui, manual = false) {
     });
     pending = update;
     ui.status(`Έκδοση ${update.version} έτοιμη — κάνε κλικ για επανεκκίνηση`, installNow);
-    ui.notify(`Η έκδοση ${update.version} κατέβηκε και θα εγκατασταθεί όταν κλείσεις τη Γραφίδα.`, [
+    ui.notify(`Η έκδοση ${update.version} κατέβηκε και θα εγκατασταθεί όταν κλείσεις το DOC.`, [
       { label: 'Επανεκκίνηση τώρα', primary: true, run: installNow },
       { label: 'Αργότερα' },
     ]);

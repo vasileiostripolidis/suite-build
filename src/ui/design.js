@@ -8,7 +8,7 @@ import { applyPage, drawVRulerSoon, pageDims } from './page.js';
 
 /* ---------- Σχεδίαση εγγράφου ---------- */
 export const THEMES = {
-  grafida: { name: 'Γραφίδα', h1: '#1e3a8a', h2: '#1d4ed8', h3: '#374151', accent: '#1f6feb', sw: ['#1e3a8a', '#1f6feb', '#93c5fd', '#f59e0b'] },
+  grafida: { name: 'DOC', h1: '#1e3a8a', h2: '#1d4ed8', h3: '#374151', accent: '#1f6feb', sw: ['#1e3a8a', '#1f6feb', '#93c5fd', '#f59e0b'] },
   office: { name: 'Κλασικό', h1: '#2f5496', h2: '#2f5496', h3: '#1f3763', accent: '#4472c4', sw: ['#2f5496', '#4472c4', '#ed7d31', '#a5a5a5'] },
   forest: { name: 'Δάσος', h1: '#166534', h2: '#15803d', h3: '#14532d', accent: '#16a34a', sw: ['#14532d', '#16a34a', '#84cc16', '#a16207'] },
   ocean: { name: 'Ωκεανός', h1: '#0e7490', h2: '#0891b2', h3: '#155e75', accent: '#06b6d4', sw: ['#164e63', '#0891b2', '#22d3ee', '#0ea5e9'] },
@@ -57,7 +57,7 @@ export function applyDesign() {
 }
 /* ---------- Σχεδίαση: θέματα, χρώματα, σύνολα στυλ ---------- */
 const DOC_THEMES = {
-  grafida: { name: 'Γραφίδα', colors: 'grafida', body: 'Calibri', head: 'Calibri Light', set: '' },
+  grafida: { name: 'DOC', colors: 'grafida', body: 'Calibri', head: 'Calibri Light', set: '' },
   office: { name: 'Κλασικό γραφείο', colors: 'office', body: 'Calibri', head: 'Calibri Light', set: '' },
   facet: { name: 'Όψη', colors: 'forest', body: 'Trebuchet MS', head: 'Trebuchet MS', set: 'lined' },
   ion: { name: 'Ιόν', colors: 'ocean', body: 'Century Gothic', head: 'Century Gothic', set: 'caps' },

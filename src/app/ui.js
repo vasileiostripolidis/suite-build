@@ -80,7 +80,7 @@ export function selectTab(name) {
 export function setDirty(v) {
   state.dirty = v; window.__dirty = v;
   $('#saveState').textContent = v ? '• Μη αποθηκευμένο' : (state.path ? '✓ Αποθηκεύτηκε' : '');
-  setWindowTitle(`${v ? '• ' : ''}${state.name} — Γραφίδα`);
+  setWindowTitle(`${v ? '• ' : ''}${state.name} — DOC`);
 }
 export function setDocName(name, path) {
   state.name = name; state.path = path || null;
