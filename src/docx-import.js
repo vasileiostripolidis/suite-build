@@ -37,6 +37,35 @@ function bytesToB64(u8) {
   return btoa(s);
 }
 
+// OMML (εξισώσεις Word) → LaTeX
+function ommlToLatex(el) {
+  const k = (e, name) => (e ? Array.from(e.childNodes).find((x) => x.nodeType === 1 && x.localName === name) : null);
+  const conv = (e) => {
+    if (!e) return '';
+    let out = '';
+    for (const c of Array.from(e.childNodes).filter((x) => x.nodeType === 1)) {
+      switch (c.localName) {
+        case 'r': out += Array.from(c.childNodes).filter((x) => x.localName === 't').map((x) => x.textContent).join(''); break;
+        case 'f': out += `\\frac{${conv(k(c, 'num'))}}{${conv(k(c, 'den'))}}`; break;
+        case 'rad': { const d = conv(k(c, 'deg')); out += d ? `\\sqrt[${d}]{${conv(k(c, 'e'))}}` : `\\sqrt{${conv(k(c, 'e'))}}`; break; }
+        case 'sSup': out += `{${conv(k(c, 'e'))}}^{${conv(k(c, 'sup'))}}`; break;
+        case 'sSub': out += `{${conv(k(c, 'e'))}}_{${conv(k(c, 'sub'))}}`; break;
+        case 'sSubSup': out += `{${conv(k(c, 'e'))}}_{${conv(k(c, 'sub'))}}^{${conv(k(c, 'sup'))}}`; break;
+        case 'nary': {
+          const chr = k(k(c, 'naryPr'), 'chr')?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/math', 'val') || k(k(c, 'naryPr'), 'chr')?.getAttribute('m:val') || '∫';
+          const op = chr === '∑' ? '\\sum' : chr === '∏' ? '\\prod' : '\\int';
+          const sub = conv(k(c, 'sub')); const sup = conv(k(c, 'sup'));
+          out += `${op}${sub ? `_{${sub}}` : ''}${sup ? `^{${sup}}` : ''} ${conv(k(c, 'e'))}`; break;
+        }
+        case 'd': out += `(${Array.from(c.childNodes).filter((x) => x.localName === 'e').map(conv).join(', ')})`; break;
+        default: out += conv(c);
+      }
+    }
+    return out;
+  };
+  return conv(el);
+}
+
 export async function docxToHtml(arrayBuffer) {
   const zip = await JSZip.loadAsync(arrayBuffer);
   const read = async (p) => (zip.file(p) ? zip.file(p).async('string') : null);
@@ -89,7 +118,7 @@ export async function docxToHtml(arrayBuffer) {
       const lv = {};
       for (const l of kids(an, 'lvl')) {
         const fmt = wAttr(kid(l, 'numFmt'), 'val');
-        lv[wAttr(l, 'ilvl')] = fmt === 'bullet' || fmt === 'none' ? 'ul' : 'ol';
+        lv[wAttr(l, 'ilvl')] = fmt === 'bullet' || fmt === 'none' ? 'ul' : ({ lowerLetter: 'ol|a', upperLetter: 'ol|A', lowerRoman: 'ol|i', upperRoman: 'ol|I' }[fmt] || 'ol');
       }
       abstract[wAttr(an, 'abstractNumId')] = lv;
     }
@@ -192,8 +221,14 @@ export async function docxToHtml(arrayBuffer) {
       switch (c.localName) {
         case 'b': p.b = onOff(c); break;
         case 'i': p.i = onOff(c); break;
-        case 'u': p.u = wAttr(c, 'val') !== 'none'; break;
-        case 'strike': case 'dstrike': p.s = onOff(c); break;
+        case 'u': { const v = wAttr(c, 'val') || 'single'; p.u = v !== 'none'; p.ul = { double: 'double', thick: 'thick', dotted: 'dotted', dottedHeavy: 'dotted', dash: 'dashed', dashLong: 'dashed', dashedHeavy: 'dashed', wave: 'wavy', wavyHeavy: 'wavy', wavyDouble: 'wavy' }[v] || null; break; }
+        case 'strike': p.s = onOff(c); break;
+        case 'dstrike': p.ds = onOff(c); break;
+        case 'smallCaps': p.sc = onOff(c); break;
+        case 'spacing': { const v = +wAttr(c, 'val'); if (v) p.ls = v / 20; break; }
+        case 'shadow': p.fx = onOff(c) ? 'shadow' : p.fx; break;
+        case 'outline': p.fx = onOff(c) ? 'outline' : p.fx; break;
+        case 'emboss': p.fx = onOff(c) ? 'emboss' : p.fx; break;
         case 'vertAlign': p.va = wAttr(c, 'val'); break;
         case 'color': { const v = wAttr(c, 'val'); if (v && v !== 'auto') p.color = '#' + v; break; }
         case 'sz': p.sz = (+wAttr(c, 'val')) / 2; break;
@@ -201,7 +236,7 @@ export async function docxToHtml(arrayBuffer) {
         case 'highlight': { const v = wAttr(c, 'val'); if (HIGHLIGHT[v]) p.hl = HIGHLIGHT[v]; break; }
         case 'shd': { const v = wAttr(c, 'fill'); if (v && v !== 'auto' && v !== 'FFFFFF') p.hl = '#' + v; break; }
         case 'caps': p.caps = onOff(c); break;
-        case 'vanish': p.hidden = onOff(c); break;
+        case 'vanish': p.vanish = onOff(c); break;
         case 'rStyle': {
           if (/^hyperlink$/i.test(wAttr(c, 'val'))) break;
           for (const r of styleChainRPr(wAttr(c, 'val'))) Object.assign(p, runProps(r, {}));
@@ -216,8 +251,7 @@ export async function docxToHtml(arrayBuffer) {
   let trackCtx = null; // {type:'ins'|'del', author, date}
   function wrapRun(text, p) {
     if (!text) return '';
-    if (p.hidden) return '';
-    let h = esc(p.caps ? text.toLocaleUpperCase() : text).replace(/\t/g, '&emsp;');
+    let h = esc(text).replace(/\t/g, '&emsp;');
     h = decorate(h);
     return styleRun(h, p);
   }
@@ -237,6 +271,15 @@ export async function docxToHtml(arrayBuffer) {
     if (p.color) css.push(`color:${p.color}`);
     if (p.sz && Math.abs(p.sz - 11) > 0.01) css.push(`font-size:${p.sz}pt`);
     if (p.font && !/^(\+|Calibri$)/.test(p.font)) css.push(`font-family:${esc(p.font)}`);
+    if (p.caps) css.push('text-transform:uppercase');
+    if (p.sc) css.push('font-variant:small-caps');
+    if (p.ls) css.push(`letter-spacing:${p.ls}pt`);
+    const extra = [];
+    if (p.ul && p.u) { extra.push(`data-underline="${p.ul}"`); p = { ...p, u: false }; }
+    if (p.ds) extra.push('data-dstrike="1"');
+    if (p.vanish) extra.push('data-hidden="1"');
+    if (p.fx) extra.push(`data-effect="${p.fx}"`);
+    if (css.length || extra.length) { h = `<span${css.length ? ` style="${css.join(';')}"` : ''}${extra.length ? ' ' + extra.join(' ') : ''}>${h}</span>`; css.length = 0; }
     if (css.length) h = `<span style="${css.join(';')}">${h}</span>`;
     if (p.hl) h = `<mark data-color="${p.hl}" style="background-color:${p.hl}">${h}</mark>`;
     if (p.va === 'superscript') h = `<sup>${h}</sup>`;
@@ -272,7 +315,8 @@ export async function docxToHtml(arrayBuffer) {
                 break;
               }
               case 'br': {
-                if (wAttr(c, 'type') === 'page') state.breaks.push(out), (out = '');
+                if (wAttr(c, 'type') === 'column') state.colBreak = true;
+                else if (wAttr(c, 'type') === 'page') state.breaks.push(out), (out = '');
                 else out += '<br>';
                 break;
               }
@@ -317,6 +361,8 @@ export async function docxToHtml(arrayBuffer) {
           trackCtx = prev;
           break;
         }
+        case 'oMathPara': for (const m of kids(n, 'oMath')) out += `<span data-latex="${esc(ommlToLatex(m))}"></span>`; break;
+        case 'oMath': out += `<span data-latex="${esc(ommlToLatex(n))}"></span>`; break;
         case 'commentRangeStart': activeComments.add(wAttr(n, 'id')); break;
         case 'commentRangeEnd': activeComments.delete(wAttr(n, 'id')); break;
       }
@@ -345,6 +391,16 @@ export async function docxToHtml(arrayBuffer) {
       if (wAttr(dsp, 'before') != null) spaceBefore = +wAttr(dsp, 'before') / 20;
       if (wAttr(dsp, 'after') != null) spaceAfter = +wAttr(dsp, 'after') / 20;
     }
+    let pShd = null; let pBorder = null; let firstLine = null; let indRight = null;
+    const shdEl = kid(pPr, 'shd'); if (shdEl) { const f = wAttr(shdEl, 'fill'); if (f && f !== 'auto' && f.toUpperCase() !== 'FFFFFF') pShd = '#' + f; }
+    const bdr = kid(pPr, 'pBdr');
+    if (bdr) { const has = (k) => kid(bdr, k) && wAttr(kid(bdr, k), 'val') !== 'none' && wAttr(kid(bdr, k), 'val') !== 'nil'; pBorder = has('top') && has('bottom') && has('left') ? 'box' : has('left') ? 'left' : has('top') ? 'top' : has('bottom') ? 'bottom' : null; }
+    const indEl = kid(pPr, 'ind');
+    if (indEl) {
+      if (wAttr(indEl, 'firstLine')) firstLine = +wAttr(indEl, 'firstLine') / 20;
+      if (wAttr(indEl, 'hanging')) firstLine = -(+wAttr(indEl, 'hanging') / 20);
+      if (wAttr(indEl, 'right') || wAttr(indEl, 'end')) indRight = +(wAttr(indEl, 'right') || wAttr(indEl, 'end')) / 20;
+    }
     let align = null; let lineHeight = null; let indent = 0; let numId = null; let ilvl = 0; let pageBreakBefore = false;
     for (const pp of pprChain) {
       const jc = wAttr(kid(pp, 'jc'), 'val');
@@ -368,6 +424,10 @@ export async function docxToHtml(arrayBuffer) {
     if (lineHeight && lineHeight !== '1') css.push(`line-height:${lineHeight}`);
     if (indent && !numId) css.push(`margin-left:${indent * 36}pt`);
     if (spaceBefore != null && spaceBefore !== 0) css.push(`margin-top:${spaceBefore}pt`);
+    if (firstLine && !numId) css.push(`text-indent:${firstLine}pt`);
+    if (indRight) css.push(`margin-right:${indRight}pt`);
+    if (pShd) { attrs.push(`data-shading="${pShd}"`); }
+    if (pBorder) attrs.push(`data-border="${pBorder}"`);
     if (spaceAfter != null && spaceAfter !== 8) css.push(`margin-bottom:${spaceAfter}pt`);
     if (css.length) attrs.push(`style="${css.join(';')}"`);
     let tag = 'p';
@@ -388,6 +448,7 @@ export async function docxToHtml(arrayBuffer) {
         list: numId && !st.level ? { type: (numbering[numId] || {})[ilvl] || 'ul', level: ilvl, numId } : null,
       });
     }
+    if (state.colBreak) blocks.push({ html: '<div data-column-break></div>' });
     return blocks;
   }
 
@@ -440,19 +501,20 @@ export async function docxToHtml(arrayBuffer) {
     let out = '';
     let stack = []; // [{type, level}]
     const closeTo = (lvl) => {
-      while (stack.length && stack[stack.length - 1].level >= lvl) out += `</li></${stack.pop().type}>`;
+      while (stack.length && stack[stack.length - 1].level >= lvl) out += `</li></${stack.pop().type.split('|')[0]}>`;
     };
+    const open = (t) => { const [tag, num] = t.split('|'); return num ? `<${tag} data-num="${num}">` : `<${tag}>`; };
     for (const b of blocks) {
       if (!b.list) { closeTo(0); out += b.html; continue; }
       const { type, level } = b.list;
       const top = stack[stack.length - 1];
       if (!top || level > top.level) {
-        out += `<${type}><li>${b.html}`; stack.push({ type, level });
+        out += `${open(type)}<li>${b.html}`; stack.push({ type, level });
       } else {
         closeTo(level + 1);
         const t = stack[stack.length - 1];
         if (t && t.level === level && t.type === type) out += `</li><li>${b.html}`;
-        else { closeTo(level); out += `<${type}><li>${b.html}`; stack.push({ type, level }); }
+        else { closeTo(level); out += `${open(type)}<li>${b.html}`; stack.push({ type, level }); }
       }
     }
     closeTo(0);
@@ -504,6 +566,10 @@ export async function docxToHtml(arrayBuffer) {
       h: pgSz ? +wAttr(pgSz, 'h') : 16838,
       landscape: wAttr(pgSz, 'orient') === 'landscape',
       margin: pgMar ? +(wAttr(pgMar, 'left') || 1440) : 1440,
+      lineNumbers: !!kid(sect, 'lnNumType'),
+      pageBorder: kid(sect, 'pgBorders') ? (wAttr(kid(kid(sect, 'pgBorders'), 'top'), 'val') === 'double' ? 'double' : (+wAttr(kid(kid(sect, 'pgBorders'), 'top'), 'sz') || 4) >= 18 ? 'thick' : 'thin') : '',
+      pageColor: (() => { const bg = doc.getElementsByTagNameNS(W, 'background')[0]; const c = bg && wAttr(bg, 'color'); return c && c !== 'auto' && c.toUpperCase() !== 'FFFFFF' ? '#' + c : ''; })(),
+      props: await (async () => { const x = await read('docProps/core.xml'); if (!x) return null; const d = parseXml(x); const g = (n) => d.getElementsByTagNameNS('*', n)[0]?.textContent || ''; return { title: g('title'), subject: g('subject'), author: g('creator'), keywords: g('keywords'), description: g('description') }; })(),
       header: await headerFooter(sect, 'header'),
       footer: await headerFooter(sect, 'footer'),
     };

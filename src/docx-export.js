@@ -3,8 +3,10 @@ import {
   Document, Packer, Paragraph, TextRun, ImageRun, ExternalHyperlink, Table, TableRow, TableCell,
   WidthType, AlignmentType, HeadingLevel, LevelFormat, PageBreak, ShadingType, BorderStyle, PageOrientation, LineRuleType,
   InsertedTextRun, DeletedTextRun, CommentRangeStart, CommentRangeEnd, CommentReference, FootnoteReferenceRun,
-  Header, Footer, PageNumber, SectionType, TabStopType,
+  Header, Footer, PageNumber, SectionType, TabStopType, UnderlineType, ColumnBreak, Bookmark, InternalHyperlink,
 } from 'docx';
+import { latexToOmml } from './latex-omml.js';
+import { latexToText, citationText, bibEntry, collectSources, CAPTION_LABEL } from './features2.js';
 
 const HEADINGS = [null, HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6];
 const ALIGN = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED };
@@ -39,14 +41,16 @@ async function imageData(src) {
   const mime = res.headers.get('content-type') || (src.match(/^data:([^;,]+)/) || [])[1] || '';
   let type = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/gif': 'gif', 'image/bmp': 'bmp' }[mime];
   if (!type) {
-    // μετατροπή άλλων μορφών (webp, svg…) σε PNG
-    const blob = new Blob([buf], { type: mime });
-    const bmp = await createImageBitmap(blob);
+    // μετατροπή άλλων μορφών (webp, svg…) σε PNG, σε διπλή ανάλυση για καθαρή εκτύπωση
+    const url = URL.createObjectURL(new Blob([buf], { type: mime }));
+    const bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+    const scale = mime.includes('svg') ? 2 : 1;
     const cv = document.createElement('canvas');
-    cv.width = bmp.width; cv.height = bmp.height;
-    cv.getContext('2d').drawImage(bmp, 0, 0);
+    cv.width = (bmp.naturalWidth || 300) * scale; cv.height = (bmp.naturalHeight || 150) * scale;
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    URL.revokeObjectURL(url);
+    return { data: new Uint8Array(await (await new Promise((r) => cv.toBlob(r, 'image/png'))).arrayBuffer()), type: 'png', w: cv.width / scale, h: cv.height / scale };
     const pngBlob = await new Promise((r) => cv.toBlob(r, 'image/png'));
-    return { data: new Uint8Array(await pngBlob.arrayBuffer()), type: 'png', w: bmp.width, h: bmp.height };
   }
   const bmp = await createImageBitmap(new Blob([buf], { type: mime })).catch(() => null);
   return { data: buf, type, w: bmp?.width || 400, h: bmp?.height || 300 };
@@ -54,6 +58,15 @@ async function imageData(src) {
 
 export async function htmlDocToDocx(json, page) {
   const contentWidthPx = page.contentWidthPx; // πλάτος κειμένου σε px (96dpi)
+  const theme = page.theme || { h1: '#2F2A8A', h2: '#2F2A8A', h3: '#3D3A5C', accent: '#5B45E0' };
+  const accentHex = toHex(theme.accent) || '5B45E0';
+  const design = page.design || {};
+  const capCount = {};
+  const figures = [];
+  (function walk(n) { if (n.type === 'paragraph' && n.attrs?.caption === 'figure') figures.push((n.content || []).map((c) => c.text || '').join('')); (n.content || []).forEach(walk); })(json);
+  const sources = [];
+  (function walk(n) { if (n.type === 'citation') { const k = JSON.stringify(n.attrs); if (!sources.some((x) => JSON.stringify(x) === k)) sources.push(n.attrs); } (n.content || []).forEach(walk); })(json);
+  sources.sort((a, b) => (a.author || '').localeCompare(b.author || '', 'el'));
   let listInstance = 0;
   let revId = 1;
   const commentIds = new Map(); // id → αριθμός
@@ -81,6 +94,9 @@ export async function htmlDocToDocx(json, page) {
         out.push(new FootnoteReferenceRun(id));
         continue;
       }
+      if (n.type === 'equation') { out.push(latexToOmml(n.attrs.latex)); continue; }
+      if (n.type === 'citation') { out.push(new TextRun({ text: citationText(n.attrs), ...extra })); continue; }
+      if (n.type === 'bookmark') { out.push(new Bookmark({ id: 'bm-' + n.attrs.name, children: [] })); continue; }
       if (n.type !== 'text') continue;
       // σχόλια: αρχή / τέλος περιοχής
       const here = (n.marks || []).filter((m) => m.type === 'comment').map((m) => m.attrs);
@@ -112,6 +128,16 @@ export async function htmlDocToDocx(json, page) {
             if (a.fontSize) o.size = toHalfPoints(a.fontSize);
             if (a.fontFamily) o.font = firstFont(a.fontFamily);
             if (a.backgroundColor) o.shading = { type: ShadingType.CLEAR, color: 'auto', fill: toHex(a.backgroundColor) };
+            if (a.underlineStyle) o.underline = { type: { double: UnderlineType.DOUBLE, thick: UnderlineType.THICK, dotted: UnderlineType.DOTTED, dashed: UnderlineType.DASH, wavy: UnderlineType.WAVE }[a.underlineStyle] || UnderlineType.SINGLE };
+            if (a.doubleStrike) { o.doubleStrike = true; o.strike = false; }
+            if (a.fontVariant === 'small-caps') o.smallCaps = true;
+            if (a.textTransform === 'uppercase') o.allCaps = true;
+            if (a.letterSpacing) o.characterSpacing = Math.round(parseFloat(a.letterSpacing) * 20);
+            if (a.hidden) o.vanish = true;
+            if (a.textEffect === 'shadow' || a.textEffect === 'glow' || a.textEffect === 'neon') o.shadow = true;
+            if (a.textEffect === 'emboss') o.emboss = true;
+            if (a.textEffect === 'outline') o.outline = true;
+            if (a.textEffect === 'gradient' && !a.color) o.color = '7C3AED';
             break;
           }
           case 'link': link = m.attrs?.href; break;
@@ -124,7 +150,7 @@ export async function htmlDocToDocx(json, page) {
         if (rev.type === 'insertion') run = new InsertedTextRun({ ...o, ...ra });
         else { const { text, ...rest } = o; run = new DeletedTextRun({ ...rest, ...ra, children: [text] }); }
       } else run = new TextRun(link ? { ...o, style: 'Hyperlink' } : o);
-      out.push(link ? new ExternalHyperlink({ link, children: [run] }) : run);
+      out.push(link ? (link.startsWith('#') ? new InternalHyperlink({ anchor: link.slice(1), children: [run] }) : new ExternalHyperlink({ link, children: [run] })) : run);
     }
     return out;
   }
@@ -145,7 +171,21 @@ export async function htmlDocToDocx(json, page) {
     if (a.spaceBefore != null) sp.before = Math.round(a.spaceBefore * 20);
     if (a.spaceAfter != null) sp.after = Math.round(a.spaceAfter * 20);
     if (Object.keys(sp).length) o.spacing = { ...(o.spacing || {}), ...sp };
-    if (a.indent && !o.numbering) o.indent = { left: a.indent * 720 };
+    if ((a.indent || a.indentRight || a.firstLine) && !o.numbering) {
+      o.indent = { ...(o.indent || {}) };
+      if (a.indent) o.indent.left = Math.round(a.indent * 720);
+      if (a.indentRight) o.indent.right = Math.round(a.indentRight * 20);
+      if (a.firstLine > 0) o.indent.firstLine = Math.round(a.firstLine * 20);
+      if (a.firstLine < 0) o.indent.hanging = Math.round(-a.firstLine * 20);
+    }
+    if (a.shading) o.shading = { type: ShadingType.CLEAR, color: 'auto', fill: toHex(a.shading) };
+    if (a.border) {
+      const b = { style: BorderStyle.SINGLE, size: 8, color: '555555', space: 4 };
+      o.border = a.border === 'box' ? { top: b, bottom: b, left: b, right: b } : { [a.border]: a.border === 'left' ? { ...b, size: 18, color: accentHex } : b };
+    }
+    if (a.pstyle === 'nospacing') o.spacing = { ...(o.spacing || {}), after: 0, line: 240, lineRule: LineRuleType.AUTO };
+    if (a.pstyle === 'quote' || a.pstyle === 'intense') { o.alignment = AlignmentType.CENTER; o.indent = { left: 864, right: 864 }; }
+    if (a.pstyle === 'listpara') o.indent = { left: 720 };
     return o;
   }
 
@@ -153,8 +193,19 @@ export async function htmlDocToDocx(json, page) {
     switch (node.type) {
       case 'paragraph': {
         const o = paraOpts(node, ctx.para);
-        if (node.attrs?.titleStyle) o.heading = HeadingLevel.TITLE;
-        return [new Paragraph({ ...o, children: runsFrom(node.content, ctx.run) })];
+        const a = node.attrs || {};
+        if (a.titleStyle) o.heading = HeadingLevel.TITLE;
+        let run = ctx.run;
+        if (a.pstyle === 'subtitle') run = { ...run, size: 28, color: '6B7280' };
+        if (a.pstyle === 'quote') run = { ...run, italics: true, color: '4B5563' };
+        if (a.pstyle === 'intense') { run = { ...run, italics: true, color: accentHex }; o.border = { top: { style: BorderStyle.SINGLE, size: 6, color: accentHex, space: 6 }, bottom: { style: BorderStyle.SINGLE, size: 6, color: accentHex, space: 6 } }; }
+        const kids = runsFrom(node.content, run);
+        if (a.caption) {
+          capCount[a.caption] = (capCount[a.caption] || 0) + 1;
+          return [new Paragraph({ ...o, spacing: { after: 160 }, children: [new TextRun({ text: `${CAPTION_LABEL[a.caption] || ''} ${capCount[a.caption]}: `, bold: true, italics: true, size: 18, color: accentHex }), ...runsFrom(node.content, { italics: true, size: 18, color: accentHex })] })];
+        }
+        if (a.dropCap && kids.length) o.spacing = { ...(o.spacing || {}) };
+        return [new Paragraph({ ...o, children: kids })];
       }
       case 'heading':
         return [new Paragraph({ ...paraOpts(node, ctx.para), heading: HEADINGS[node.attrs.level] || HeadingLevel.HEADING_1, children: runsFrom(node.content, ctx.run) })];
@@ -172,13 +223,38 @@ export async function htmlDocToDocx(json, page) {
         return [new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: '999999', space: 1 } }, children: [] })];
       case 'pageBreak':
         return [new Paragraph({ children: [new PageBreak()] })];
+      case 'columnBreak':
+        return [new Paragraph({ children: [new ColumnBreak()] })];
+      case 'textBox': {
+        const out = [];
+        const b = { style: BorderStyle.SINGLE, size: 8, color: node.attrs.style === 'plain' ? '6B7280' : accentHex, space: 6 };
+        const border = node.attrs.style === 'quote' ? { top: { ...b, size: 18 }, bottom: { ...b, size: 18 } } : node.attrs.style === 'accent' ? { left: { ...b, size: 24 } } : { top: b, bottom: b, left: b, right: b };
+        const shading = node.attrs.style === 'accent' ? { type: ShadingType.CLEAR, color: 'auto', fill: 'EEF0FF' } : undefined;
+        for (const c of node.content || []) out.push(...(await block(c, { para: { border, shading, indent: { left: 144, right: 144 } }, run: node.attrs.style === 'quote' ? { italics: true } : {} })));
+        return out;
+      }
+      case 'bibliography': {
+        const out = [new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun('Βιβλιογραφία')] })];
+        for (const src of sources) out.push(new Paragraph({ indent: { left: 720, hanging: 720 }, children: [new TextRun(bibEntry(src))] }));
+        return out;
+      }
+      case 'tableOfFigures': {
+        const out = [new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun('Πίνακας εικόνων')] })];
+        figures.forEach((t, i) => out.push(new Paragraph({ children: [new TextRun(`Εικόνα ${i + 1}: ${t}`)] })));
+        return out;
+      }
       case 'toc': {
         const out = [new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun('Πίνακας περιεχομένων')] })];
         for (const h of headingsList) out.push(new Paragraph({ indent: { left: (h.level - 1) * 360 }, spacing: { after: 60 }, children: [new TextRun(h.text)] }));
         return out;
       }
+      case 'taskList': {
+        const out = [];
+        for (const li of node.content || []) for (const c of li.content || []) out.push(new Paragraph({ ...paraOpts(c), indent: { left: 360 }, children: [new TextRun({ text: li.attrs?.checked ? '☑ ' : '☐ ' }), ...runsFrom(c.content)] }));
+        return out;
+      }
       case 'bulletList': case 'orderedList': {
-        const ref = node.type === 'bulletList' ? 'bullets' : 'numbers';
+        const ref = node.type === 'bulletList' ? ('bullets' + (node.attrs?.listStyle ? '-' + node.attrs.listStyle : '')) : ('numbers' + (node.attrs?.numStyle ? '-' + node.attrs.numStyle : ''));
         const level = ctx.level ?? 0;
         const instance = node.type === 'orderedList' && level === 0 ? ++listInstance : (ctx.instance ?? 0);
         const out = [];
@@ -202,7 +278,7 @@ export async function htmlDocToDocx(json, page) {
           const img = await imageData(node.attrs.src);
           let w = +node.attrs.width || img.w; let h = +node.attrs.height || Math.round((img.h / img.w) * w);
           if (w > contentWidthPx) { h = Math.round(h * (contentWidthPx / w)); w = contentWidthPx; }
-          return [new Paragraph({ children: [new ImageRun({ type: img.type, data: img.data, transformation: { width: w, height: h } })] })];
+          return [new Paragraph({ alignment: node.attrs.align === 'center' ? AlignmentType.CENTER : node.attrs.align === 'right' ? AlignmentType.RIGHT : undefined, children: [new ImageRun({ type: img.type, data: img.data, transformation: { width: w, height: h }, altText: node.attrs.alt ? { name: 'Εικόνα', description: node.attrs.alt, title: node.attrs.alt } : undefined })] })];
         } catch (e) {
           console.warn('image export failed', e);
           return [];
@@ -214,11 +290,15 @@ export async function htmlDocToDocx(json, page) {
         const totalTw = Math.round(contentWidthPx * 15); // px → twips
         const colW = Math.floor(totalTw / cols);
         const trs = [];
-        for (const r of rows) {
+        const tstyle = node.attrs?.tstyle || 'grid';
+        const nb = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+        const noBorders = { top: nb, bottom: nb, left: nb, right: nb };
+        for (const [ri, r] of rows.entries()) {
           const cells = [];
+          const headRun = ri === 0 && ['header', 'banded', 'dark'].includes(tstyle) ? { run: { color: 'FFFFFF', bold: true } } : ri === 0 && tstyle === 'minimal' ? { run: { bold: true } } : {};
           for (const c of r.content || []) {
             const kidsBlocks = [];
-            for (const k of c.content || []) kidsBlocks.push(...(await block(k)));
+            for (const k of c.content || []) kidsBlocks.push(...(await block(k, headRun)));
             if (!kidsBlocks.length) kidsBlocks.push(new Paragraph({ children: [] }));
             const span = c.attrs?.colspan || 1;
             cells.push(new TableCell({
@@ -226,7 +306,12 @@ export async function htmlDocToDocx(json, page) {
               columnSpan: span > 1 ? span : undefined,
               rowSpan: (c.attrs?.rowspan || 1) > 1 ? c.attrs.rowspan : undefined,
               width: { size: colW * span, type: WidthType.DXA },
-              shading: c.type === 'tableHeader' ? { type: ShadingType.CLEAR, color: 'auto', fill: 'ECEBFF' } : undefined,
+              shading: c.attrs?.background ? { type: ShadingType.CLEAR, color: 'auto', fill: toHex(c.attrs.background) }
+                : (ri === 0 && ['header', 'banded'].includes(tstyle)) ? { type: ShadingType.CLEAR, color: 'auto', fill: accentHex }
+                  : (ri === 0 && tstyle === 'dark') ? { type: ShadingType.CLEAR, color: 'auto', fill: '1F2937' }
+                    : (ri > 0 && ri % 2 === 0 && ['banded', 'dark'].includes(tstyle)) ? { type: ShadingType.CLEAR, color: 'auto', fill: tstyle === 'dark' ? 'F3F4F6' : 'EDE9FE' }
+                      : c.type === 'tableHeader' ? { type: ShadingType.CLEAR, color: 'auto', fill: 'ECEBFF' } : undefined,
+              borders: tstyle === 'plain' ? noBorders : tstyle === 'minimal' ? { top: nb, left: nb, right: nb, bottom: { style: BorderStyle.SINGLE, size: ri === 0 ? 12 : 4, color: ri === 0 ? '374151' : 'D1D5DB' } } : undefined,
             }));
           }
           trs.push(new TableRow({ children: cells, tableHeader: (r.content || []).every((c) => c.type === 'tableHeader') }));
@@ -280,15 +365,33 @@ export async function htmlDocToDocx(json, page) {
   const bulletChars = ['•', '◦', '▪', '•', '◦', '▪', '•', '◦', '▪'];
   const numFormats = [LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN];
 
+  const props = page.props || {};
+  const bulletText = { circle: '◦', square: '▪', check: '✓', arrow: '➢', dash: '–', diamond: '◆', star: '★', none: ' ' };
+  const numFmt = { a: LevelFormat.LOWER_LETTER, A: LevelFormat.UPPER_LETTER, i: LevelFormat.LOWER_ROMAN, I: LevelFormat.UPPER_ROMAN };
+  const extraNumbering = [
+    ...Object.entries(bulletText).map(([k, chr]) => ({ reference: 'bullets-' + k, levels: bulletChars.map((_, i) => ({ level: i, format: LevelFormat.BULLET, text: chr, alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 720 * (i + 1), hanging: 360 } } } })) })),
+    ...Object.entries(numFmt).map(([k, f]) => ({ reference: 'numbers-' + k, levels: bulletChars.map((_, i) => ({ level: i, format: i === 0 ? f : numFormats[i % 3], text: `%${i + 1}.`, alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 720 * (i + 1), hanging: 360 } } } })) })),
+  ];
+  const pbc = { thin: ['555555', 4, BorderStyle.SINGLE], thick: ['333333', 24, BorderStyle.SINGLE], double: ['444444', 6, BorderStyle.DOUBLE], dashed: ['666666', 8, BorderStyle.DASHED], accent: [accentHex, 18, BorderStyle.SINGLE] }[design.pageBorder];
+  const pageBorders = pbc ? { pageBorderTop: { style: pbc[2], size: pbc[1], color: pbc[0], space: 24 }, pageBorderBottom: { style: pbc[2], size: pbc[1], color: pbc[0], space: 24 }, pageBorderLeft: { style: pbc[2], size: pbc[1], color: pbc[0], space: 24 }, pageBorderRight: { style: pbc[2], size: pbc[1], color: pbc[0], space: 24 } } : undefined;
+  // υδατογράφημα: γκρι κείμενο στην κεφαλίδα
+  let hdrFinal = hdr;
+  if (design.wm) {
+    const wmPara = new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: design.wm, color: 'D0D0D0', size: 40, bold: true, characterSpacing: 60 })] });
+    hdrFinal = { default: new Header({ children: [...(page.header && (page.header.left || page.header.right) ? [hfPara(page.header)] : []), wmPara] }) };
+  }
   const doc = new Document({
-    creator: 'Γραφίδα',
+    creator: props.author || 'Γραφίδα',
+    title: props.title || undefined, subject: props.subject || undefined, keywords: props.keywords || undefined, description: props.description || undefined,
+    ...(design.pageColor ? { background: { color: toHex(design.pageColor) } } : {}),
     styles: {
       default: {
-        document: { run: { font: 'Calibri', size: 22 }, paragraph: { spacing: { after: 160, line: 276, lineRule: LineRuleType.AUTO } } },
-        heading1: { run: { size: 32, bold: true, color: '2F2A8A' }, paragraph: { spacing: { before: 240, after: 80 } } },
-        heading2: { run: { size: 26, bold: true, color: '2F2A8A' }, paragraph: { spacing: { before: 200, after: 80 } } },
-        heading3: { run: { size: 24, bold: true, color: '3D3A5C' }, paragraph: { spacing: { before: 160, after: 60 } } },
-        title: { run: { size: 56 }, paragraph: { spacing: { after: 240 } } },
+        document: { run: { font: design.bodyFont || 'Calibri', size: 22 }, paragraph: { spacing: { after: Math.round(parseFloat((design.pspace || '8|1.15').split('|')[0]) * 20), line: Math.round(parseFloat((design.pspace || '8|1.15').split('|')[1]) * 240), lineRule: LineRuleType.AUTO } } },
+        heading1: { run: { size: 32, bold: true, color: toHex(theme.h1), ...(design.headFont ? { font: design.headFont } : {}) }, paragraph: { spacing: { before: 240, after: 80 } } },
+        heading2: { run: { size: 26, bold: true, color: toHex(theme.h2), ...(design.headFont ? { font: design.headFont } : {}) }, paragraph: { spacing: { before: 200, after: 80 } } },
+        heading3: { run: { size: 24, bold: true, color: toHex(theme.h3), ...(design.headFont ? { font: design.headFont } : {}) }, paragraph: { spacing: { before: 160, after: 60 } } },
+        heading4: { run: { size: 22, bold: true, italics: true, color: toHex(theme.h2) } },
+        title: { run: { size: 56, ...(design.headFont ? { font: design.headFont } : {}) }, paragraph: { spacing: { after: 240 } } },
         hyperlink: { run: { color: '1A5FD0', underline: {} } },
       },
     },
@@ -296,6 +399,7 @@ export async function htmlDocToDocx(json, page) {
       config: [
         { reference: 'bullets', levels: bulletChars.map((ch, i) => ({ level: i, format: LevelFormat.BULLET, text: ch, alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 720 * (i + 1), hanging: 360 } } } })) },
         { reference: 'numbers', levels: bulletChars.map((_, i) => ({ level: i, format: numFormats[i % 3], text: `%${i + 1}.`, alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 720 * (i + 1), hanging: 360 } } } })) },
+        ...extraNumbering,
       ],
     },
     comments: { children: commentDefs },
@@ -306,10 +410,12 @@ export async function htmlDocToDocx(json, page) {
         page: {
           size: { width: page.wTw, height: page.hTw, orientation: page.landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT },
           margin: { top: page.marginTw, bottom: page.marginTw, left: page.marginTw, right: page.marginTw, header: 708, footer: 708 },
+          ...(pageBorders ? { borders: { ...pageBorders } } : {}),
         },
         ...(sec.cols > 1 ? { column: { count: sec.cols, space: 708, equalWidth: true } } : {}),
+        ...(design.lineNumbers ? { lineNumbers: { countBy: 1, restart: 'continuous' } } : {}),
       },
-      headers: hdr, footers: ftr,
+      headers: hdrFinal, footers: ftr,
       children: sec.children,
     })),
   });

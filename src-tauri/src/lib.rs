@@ -52,6 +52,21 @@ fn write_file(request: Request<'_>) -> Result<(), String> {
     .map_err(|e| format!("Δεν ήταν δυνατή η αποθήκευση: {e}"))
 }
 
+/// Όλες οι γραμματοσειρές που είναι εγκατεστημένες στον υπολογιστή.
+#[tauri::command]
+async fn list_fonts() -> Vec<String> {
+    let mut db = fontdb::Database::new();
+    db.load_system_fonts();
+    let mut names: Vec<String> = db
+        .faces()
+        .filter_map(|f| f.families.iter().find(|(_, lang)| lang.primary_language() == "English").or(f.families.first()).map(|(n, _)| n.clone()))
+        .filter(|n| !n.starts_with('@') && !n.is_empty())
+        .collect();
+    names.sort_by_key(|n| n.to_lowercase());
+    names.dedup();
+    names
+}
+
 /// Το αρχείο με το οποίο ανοίχτηκε η εφαρμογή (διπλό κλικ σε .docx).
 #[tauri::command]
 fn startup_file() -> Option<String> {
@@ -80,7 +95,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file])
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts])
         .run(tauri::generate_context!())
         .expect("error while running Grafida");
 }
