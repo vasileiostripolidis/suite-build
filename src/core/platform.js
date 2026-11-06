@@ -33,10 +33,10 @@ export async function readPath(path) {
 }
 
 /** Ανοίγει διάλογο επιλογής αρχείου. Επιστρέφει {name, path, data:ArrayBuffer} ή null. */
-export async function openFile() {
+export async function openFile(defaultPath) {
   if (isDesktop) {
     const { dialog } = await T();
-    const path = await dialog.open({ multiple: false, filters: FILTERS });
+    const path = await dialog.open({ multiple: false, filters: FILTERS, ...(defaultPath ? { defaultPath } : {}) });
     if (!path) return null;
     return readPath(path);
   }

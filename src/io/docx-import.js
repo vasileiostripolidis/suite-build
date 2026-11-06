@@ -1,6 +1,7 @@
 // Μετατροπή .docx (Office Open XML / ECMA-376) σε HTML για τον επεξεργαστή.
 // Γραμμένο από την αρχή — διαβάζει απευθείας το XML του αρχείου.
 import JSZip from 'jszip';
+import { readDocProps } from './docprops.js';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -570,7 +571,7 @@ export async function docxToHtml(arrayBuffer) {
       lineNumbers: !!kid(sect, 'lnNumType'),
       pageBorder: kid(sect, 'pgBorders') ? (wAttr(kid(kid(sect, 'pgBorders'), 'top'), 'val') === 'double' ? 'double' : (+wAttr(kid(kid(sect, 'pgBorders'), 'top'), 'sz') || 4) >= 18 ? 'thick' : 'thin') : '',
       pageColor: (() => { const bg = doc.getElementsByTagNameNS(W, 'background')[0]; const c = bg && wAttr(bg, 'color'); return c && c !== 'auto' && c.toUpperCase() !== 'FFFFFF' ? '#' + c : ''; })(),
-      props: await (async () => { const x = await read('docProps/core.xml'); if (!x) return null; const d = parseXml(x); const g = (n) => d.getElementsByTagNameNS('*', n)[0]?.textContent || ''; return { title: g('title'), subject: g('subject'), author: g('creator'), keywords: g('keywords'), description: g('description') }; })(),
+      meta: await readDocProps(zip),
       header: await headerFooter(sect, 'header'),
       footer: await headerFooter(sect, 'footer'),
     };

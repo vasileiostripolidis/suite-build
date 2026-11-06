@@ -11,6 +11,9 @@ import { refreshPages, refreshStatus, refreshToolbar, refreshWordsSoon } from '.
 import { applyPage, applyTheme, drawRuler, drawVRulerSoon, editHeaderFooter, setZoom, syncLayoutFromDoc } from './ui/page.js';
 import { init as initRuler } from './ui/ruler.js';
 import { init as initContextMenu } from './ui/contextmenu.js';
+import { init as initBackstage, whatsNew } from './ui/backstage.js';
+import { init as initProperties } from './ui/properties.js';
+import { init as initShare } from './ui/share.js';
 import { highlightActiveComment, refreshSidesSoon } from './ui/panes.js';
 import { renderReviewPaneSoon } from './ui/review.js';
 import * as P from './core/platform.js';
@@ -52,8 +55,11 @@ initRibbon();
 initPrint();
 initRuler();
 initContextMenu();
+initBackstage();
+initProperties();
+initShare();
 
-if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands };
+if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands, pdfTools: () => import('./ui/print.js').then((m) => m.pdfTools), pdfLib: () => import('pdf-lib') };
 /* ================= Startup ================= */
 hooks.update = () => {
   noteChange(); setDirty(true);
@@ -99,4 +105,5 @@ hooks.footerClick = () => editHeaderFooter('footer');
     return true;
   });
   scheduleUpdates(updateUI);
+  setTimeout(() => whatsNew(), 1500);
 })();

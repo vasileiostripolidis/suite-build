@@ -85,6 +85,7 @@ export function setDirty(v) {
 export function setDocName(name, path) {
   state.name = name; state.path = path || null;
   $('#docName').textContent = name;
+  const fl = $('#docFlags'); if (fl) fl.textContent = state.readOnly ? ' [Μόνο για ανάγνωση]' : '';
   setDirty(state.dirty);
 }
 export function gotoPos(p) {

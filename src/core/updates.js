@@ -47,7 +47,9 @@ export async function checkForUpdates(ui, manual = false) {
   const s = getUpdateSettings();
   let update;
   try {
-    update = await check();
+    // κανάλι Insider: ξεχωριστή εγγραφή «windows-x86_64-insider» στο latest.json
+    let channel = 'stable'; try { channel = JSON.parse(localStorage.getItem('grafida.updChannel') || '"stable"'); } catch { /* */ }
+    update = await check(channel === 'insider' ? { target: 'windows-x86_64-insider' } : undefined);
     setUpdateSettings({ last: Date.now() });
   } catch (e) {
     if (manual) ui.notify('Δεν ήταν δυνατός ο έλεγχος για ενημερώσεις. Έλεγξε τη σύνδεση στο διαδίκτυο.', null, true);

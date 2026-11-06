@@ -12,6 +12,9 @@ import { loadOptions } from './options.js';
 import { applyPage, pageDims } from './page.js';
 import { refreshSides } from './panes.js';
 import { renderPreview, printNow } from './print.js';
+import { TEMPLATES, personalTemplates } from './templates.js';
+import { addRecent, onBackstagePage, renderRecent, updateTitleFlags } from './backstage.js';
+import { beforeSave, renderInfo, stampNewDoc } from './properties.js';
 import * as P from '../core/platform.js';
 
 /* ================= File operations ================= */
@@ -80,7 +83,7 @@ export function setDocContent(html) {
 export async function loadFile(f) {
   const ext = f.name.split('.').pop().toLowerCase();
   try {
-    state.page = defaultPage();
+    state.page = defaultPage(); state.readOnly = false;
     if (['docx', 'docm', 'dotx', 'dotm'].includes(ext)) {
       const { docxToHtml } = await import('../io/docx-import.js');
       const { html, page } = await docxToHtml(f.data);
@@ -101,7 +104,11 @@ export async function loadFile(f) {
         if (page.pageColor) state.page.design.pageColor = page.pageColor;
         if (page.pageBorder) state.page.design.pageBorder = page.pageBorder;
         if (page.lineNumbers) state.page.design.lineNumbers = true;
-        if (page.props) state.page.props = { ...state.page.props, ...page.props };
+        if (page.meta) {
+          const mt = page.meta;
+          state.page.props = { ...state.page.props, ...Object.fromEntries(Object.entries(mt.props).filter(([, v]) => v)) };
+          state.page.stats = { ...mt.stats }; state.page.customProps = mt.customProps; state.page.paperSrc = mt.paperSrc;
+        }
       }
       if (ext === 'docm' || ext === 'dotm') toast('Το αρχείο περιέχει μακροεντολές. Για την ασφάλειά σου, οι μακροεντολές δεν εκτελούνται.');
     } else if (ext === 'doc' || ext === 'dot') {
@@ -133,7 +140,8 @@ export async function loadFile(f) {
     closeBackstage();
   } catch (e) {
     console.error(e);
-    toast(escHtml(e.message || 'Δεν ήταν δυνατό το άνοιγμα του αρχείου.'), null, true);
+    if (f.strict) throw e;
+    toast(escHtml(e.message || 'Δεν ήταν δυνατό το άνοιγμα του αρχείου.') + '<br><small>Δοκίμασε Αρχείο → Άνοιγμα → «Άνοιγμα και επιδιόρθωση».</small>', null, true);
   }
 }
 function pageForExport() {
@@ -171,7 +179,8 @@ export async function serialize(name, formatId) {
   if (id === 'odt') return (await F()).jsonToOdt(editor.getJSON(), pageForExport());
   const { htmlDocToDocx } = await import('../io/docx-export.js');
   const blob = await htmlDocToDocx(editor.getJSON(), pageForExport());
-  const docx = new Uint8Array(await blob.arrayBuffer());
+  const { patchDocx } = await import('../io/docprops.js');
+  const docx = await patchDocx(new Uint8Array(await blob.arrayBuffer()), { props: state.page.props, stats: state.page.stats, customProps: state.page.customProps || [], paperSrc: state.page.paperSrc });
   if (id === 'xml') return (await F()).docxToFlatXml(docx);
   if (['docm', 'dotx', 'dotm'].includes(id)) return (await F()).docxAs(docx, id);
   return docx;
@@ -188,7 +197,8 @@ async function savePdf(path, name) {
 }
 
 /** Αποθήκευση με επιλεγμένο τύπο (Αποθήκευση ως). */
-export async function saveWithFormat(formatId, baseName) {
+/** Αποθήκευση με επιλεγμένο τύπο. Με `copy`, γράφεται αντίγραφο και το τρέχον έγγραφο κρατά το όνομά του. */
+export async function saveWithFormat(formatId, baseName, { copy = false } = {}) {
   const f = SAVE_FORMATS.find((x) => x.id === formatId) || SAVE_FORMATS[0];
   const name = `${(baseName || 'Έγγραφο').replace(/[\\/:*?"<>|]/g, '_')}.${f.ext}`;
   try {
@@ -197,12 +207,15 @@ export async function saveWithFormat(formatId, baseName) {
       path = await (await import('@tauri-apps/plugin-dialog')).save({ defaultPath: name, filters: [{ name: f.name.replace(/\s*\(.*\)$/, ''), extensions: f.id === 'mht' ? ['mht', 'mhtml'] : f.ext === 'htm' ? ['htm', 'html'] : [f.ext] }] });
       if (!path) return false;
       if (!/\.[a-z0-9]{2,5}$/i.test(P.baseName(path))) path += '.' + f.ext;
+      await backupBeforeWrite(path);
     }
+    beforeSave();
     let saved;
     if (f.id === 'pdf') { saved = await savePdf(path, name); if (!saved) return false; }
     else saved = await P.saveFile(await serialize(path ? P.baseName(path) : name, f.id), { path, suggestedName: name });
     if (!saved) return false;
-    if (f.read) {
+    if (copy) toast(`Αποθηκεύτηκε αντίγραφο: ${escHtml(P.baseName(saved))}`);
+    else if (f.read) {
       // όπως στο Word: το έγγραφο συνεχίζει με το νέο όνομα
       setDocName(P.baseName(saved), P.isDesktop ? saved : null);
       setDirty(false); clearDraft();
@@ -217,6 +230,11 @@ export async function saveWithFormat(formatId, baseName) {
   }
 }
 
+/** «Πάντα δημιουργία αντιγράφου ασφαλείας» (Επιλογές → Για προχωρημένους): κρατά την προηγούμενη έκδοση ως .wbk. */
+async function backupBeforeWrite(path) {
+  if (!P.isDesktop || !path || !store.get('backupCopy', false)) return;
+  try { const { invoke } = await import('@tauri-apps/api/core'); await invoke('backup_file', { path }); } catch (e) { console.warn(e); }
+}
 const NATIVE = /\.(docx|docm|dotx|dotm|txt|html?|md)$/i;
 export async function save(as = false) {
   if (as) { openBackstage('saveas'); return false; }
@@ -226,7 +244,10 @@ export async function save(as = false) {
     return saveWithFormat(fmt, state.name === 'Χωρίς τίτλο' ? 'Έγγραφο' : state.name.replace(/\.[^.]+$/, ''));
   }
   if (!NATIVE.test(state.path)) return saveWithFormat('docx', P.baseName(state.path).replace(/\.[^.]+$/, ''));
+  if (state.readOnly) { toast('Το έγγραφο άνοιξε μόνο για ανάγνωση. Αποθήκευσέ το με νέο όνομα.'); openBackstage('saveas'); return false; }
   try {
+    await backupBeforeWrite(state.path);
+    beforeSave();
     const bytes = await serialize(P.baseName(state.path));
     const saved = await P.saveFile(bytes, { path: state.path, suggestedName: P.baseName(state.path) });
     if (!saved) return false;
@@ -249,47 +270,20 @@ export async function confirmDiscard() {
   if (r === 'save') return save();
   return r === 'discard';
 }
-const TEMPLATES = {
-  letter: () => `<p style="text-align:right">${new Date().toLocaleDateString('el-GR', { day: 'numeric', month: 'long', year: 'numeric' })}</p><p><strong>Προς:</strong> Όνομα παραλήπτη<br>Διεύθυνση</p><p><strong>Θέμα:</strong> </p><p>Αγαπητέ/ή κύριε/κυρία,</p><p>Γράψε εδώ το κείμενο της επιστολής σου.</p><p>Με εκτίμηση,</p><p>Το όνομά σου</p>`,
-  report: () => `<p class="doc-title-style">Τίτλος αναφοράς</p><p>Υπότιτλος · ${new Date().toLocaleDateString('el-GR')}</p><div data-toc></div><h1>Εισαγωγή</h1><p>Περίγραψε τον σκοπό της αναφοράς.</p><h1>Ευρήματα</h1><h2>Πρώτο εύρημα</h2><p>Κείμενο…</p><h2>Δεύτερο εύρημα</h2><p>Κείμενο…</p><h1>Συμπεράσματα</h1><p>Κείμενο…</p>`,
-  invoice: () => `<p class="doc-title-style">ΤΙΜΟΛΟΓΙΟ</p><p><strong>Αριθμός:</strong> 0001 · <strong>Ημερομηνία:</strong> ${new Date().toLocaleDateString('el-GR')}</p><table><tbody><tr><td><p><strong>Εκδότης</strong></p><p>Επωνυμία</p><p>ΑΦΜ · ΔΟΥ</p><p>Διεύθυνση</p></td><td><p><strong>Πελάτης</strong></p><p>Επωνυμία</p><p>ΑΦΜ · ΔΟΥ</p><p>Διεύθυνση</p></td></tr></tbody></table><p></p><table data-tstyle="banded"><tbody><tr><th><p>Περιγραφή</p></th><th><p>Ποσότητα</p></th><th><p>Τιμή μονάδας (€)</p></th><th><p>Σύνολο (€)</p></th></tr><tr><td><p>Υπηρεσία ή προϊόν</p></td><td><p>1</p></td><td><p>0,00</p></td><td><p>0,00</p></td></tr><tr><td><p></p></td><td><p></p></td><td><p></p></td><td><p></p></td></tr></tbody></table><p style="text-align:right">Καθαρή αξία: 0,00 €</p><p style="text-align:right">ΦΠΑ 24%: 0,00 €</p><p style="text-align:right"><strong>Σύνολο πληρωμής: 0,00 €</strong></p><p>Τρόπος πληρωμής: Τραπεζική κατάθεση · IBAN: </p>`,
-  notes: () => `<p class="doc-title-style">Σημειώσεις σύσκεψης</p><p><strong>Ημερομηνία:</strong> ${new Date().toLocaleDateString('el-GR', { day: 'numeric', month: 'long', year: 'numeric' })} · <strong>Ώρα:</strong> · <strong>Τοποθεσία:</strong> </p><h2>Συμμετέχοντες</h2><ul><li><p>Όνομα</p></li></ul><h2>Θέματα συζήτησης</h2><ol><li><p>Θέμα</p></li></ol><h2>Αποφάσεις</h2><ul><li><p>Απόφαση</p></li></ul><h2>Ενέργειες</h2><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Ενέργεια — Υπεύθυνος — Προθεσμία</p></li></ul><h2>Επόμενη σύσκεψη</h2><p></p>`,
-  cv: () => `<p class="doc-title-style">Ονοματεπώνυμο</p><p>Email · Τηλέφωνο · Πόλη</p><h1>Προφίλ</h1><p>Σύντομη περιγραφή του εαυτού σου.</p><h1>Εμπειρία</h1><h3>Θέση — Εταιρεία (2022–σήμερα)</h3><ul><li><p>Βασικό επίτευγμα</p></li></ul><h1>Σπουδές</h1><h3>Πτυχίο — Ίδρυμα (Έτος)</h3><h1>Δεξιότητες</h1><ul><li><p>Δεξιότητα</p></li></ul>`,
-};
 export async function newDoc(tpl) {
   if (!(await confirmDiscard())) return;
   state.page = defaultPage();
-  if (tpl === 'report') state.page.footer = { left: '', right: 'Σελίδα {page} από {total}' };
-  setDocContent(TEMPLATES[tpl]?.() || '<p></p>');
+  let html = '<p></p>';
+  if (tpl?.startsWith('p:')) { const t = personalTemplates().find((x) => x.name === tpl.slice(2)); if (t) { html = t.html; if (t.page) state.page = { ...state.page, ...JSON.parse(JSON.stringify(t.page)) }; } }
+  else if (TEMPLATES[tpl]) { html = TEMPLATES[tpl].html(); if (TEMPLATES[tpl].footer) state.page.footer = { ...TEMPLATES[tpl].footer }; }
+  setDocContent(html);
+  stampNewDoc();
   applyPage(); setDocName('Χωρίς τίτλο', null); setDirty(false); closeBackstage(); editor.commands.focus('start');
 }
 export async function openDoc() {
   if (!(await confirmDiscard())) return;
   const f = await P.openFile();
   if (f) loadFile(f);
-}
-function addRecent(f) {
-  if (!f.path) return;
-  const list = store.get('recent', []).filter((r) => r.path !== f.path);
-  list.unshift({ name: f.name, path: f.path, at: Date.now() });
-  store.set('recent', list.slice(0, Math.max(0, +store.get('recentN', 12) || 0)));
-}
-function renderRecent() {
-  const ul = $('#recentList');
-  const list = store.get('recent', []).slice(0, Math.max(0, +store.get('recentN', 12) || 0));
-  ul.innerHTML = list.length ? '' : `<li class="empty">${P.isDesktop ? 'Δεν υπάρχουν πρόσφατα αρχεία.' : 'Τα πρόσφατα αρχεία εμφανίζονται στην εφαρμογή Windows.'}</li>`;
-  for (const r of list) {
-    const li = document.createElement('li');
-    li.innerHTML = `<i data-lucide="file-text"></i><span></span><small></small>`;
-    li.querySelector('span').textContent = r.name;
-    li.querySelector('small').textContent = r.path.replace(/[\\/][^\\/]+$/, '');
-    li.onclick = async () => {
-      if (!(await confirmDiscard())) return;
-      try { loadFile(await P.readPath(r.path)); } catch { toast('Το αρχείο δεν βρέθηκε.', null, true); store.set('recent', list.filter((x) => x.path !== r.path)); renderRecent(); }
-    };
-    ul.appendChild(li);
-  }
-  icons();
 }
 export function openBackstage(page = 'home') {
   $('#backstage').hidden = false;
@@ -312,6 +306,7 @@ export function openBackstage(page = 'home') {
   if (page === 'info') renderInfo();
   if (page === 'print') setTimeout(renderPreview, 30);
   if (page === 'saveas') renderSaveAs();
+  onBackstagePage(page);
 }
 function renderSaveAs() {
   const sel = $('#saType');
@@ -338,15 +333,6 @@ let docVersion = 0;
 export function noteChange() { docVersion++; }
 export function clearDraft() { draftVersion = docVersion; store.set('draft', null); }
 /* ---------- Αρχείο: πληροφορίες, εξαγωγή, κλείσιμο ---------- */
-function renderInfo() {
-  const p = state.page.props || (state.page.props = defaultPage().props);
-  const cc = editor.storage.characterCount;
-  const field = (k, label) => `<span>${label}</span><input data-prop="${k}" value="${escHtml(p[k] || '')}">`;
-  $('#infoGrid').innerHTML = field('title', 'Τίτλος') + field('subject', 'Θέμα') + field('author', 'Συντάκτης') + field('keywords', 'Λέξεις-κλειδιά') + field('description', 'Σχόλια')
-    + `<span>Σελίδες</span><b>${pageCount()}</b><span>Λέξεις</span><b>${cc.words().toLocaleString('el-GR')}</b><span>Χαρακτήρες</span><b>${cc.characters().toLocaleString('el-GR')}</b>`
-    + `<span>Τοποθεσία</span><b>${escHtml(state.path || '(δεν έχει αποθηκευτεί)')}</b>`;
-  $$('#infoGrid [data-prop]').forEach((i) => i.addEventListener('change', () => { p[i.dataset.prop] = i.value; setDirty(true); }));
-}
 export async function exportAs(ext) {
   return saveWithFormat(ext === 'html' ? 'html' : ext, state.name.replace(/\.[^.]+$/, '') || 'Έγγραφο');
 }
@@ -360,7 +346,8 @@ export function refreshUser() {
 export function init() {
   $('#saType').addEventListener('change', (e) => { $('#saDesc').textContent = SAVE_FORMATS.find((f) => f.id === e.target.value)?.desc || ''; });
   $('#saName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commands.saveAsGo(); } });
-  commands.saveAsGo = () => saveWithFormat($('#saType').value, $('#saName').value.trim() || 'Έγγραφο');
+  commands.saveAsGo = () => saveWithFormat($('#saType').value, $('#saName').value.trim() || 'Έγγραφο').then((ok) => { if (ok) { state.readOnly = false; updateTitleFlags(); } });
+  commands.saveCopyGo = () => saveWithFormat($('#saType').value, $('#saName').value.trim() || 'Έγγραφο', { copy: true });
   /* ================= Drag & drop ================= */
   document.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
   document.addEventListener('drop', async (e) => {

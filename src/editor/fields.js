@@ -13,10 +13,11 @@ export const DocField = Node.create({
   renderHTML({ HTMLAttributes }) { return ['span', { 'data-field': HTMLAttributes.kind, class: 'doc-field' }, String(fieldCtx.values()[HTMLAttributes.kind] ?? '')]; },
   addNodeView() {
     return ({ node, editor }) => {
-      const dom = document.createElement('span'); dom.className = 'doc-field'; dom.title = 'Πεδίο';
+      const dom = document.createElement('span'); dom.className = 'doc-field'; dom.title = 'Πεδίο'; dom.setAttribute('data-field', node.attrs.kind);
       const r = () => { dom.textContent = String(fieldCtx.values()[node.attrs.kind] ?? ''); };
       r(); const u = () => setTimeout(r, 200); editor.on('update', u);
-      return { dom, destroy: () => editor.off('update', u), ignoreMutation: () => true };
+      const t = ({ transaction }) => { if (transaction.getMeta('fieldsRefresh')) r(); }; editor.on('transaction', t);
+      return { dom, destroy: () => { editor.off('update', u); editor.off('transaction', t); }, ignoreMutation: () => true };
     };
   },
 });
