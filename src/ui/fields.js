@@ -59,6 +59,7 @@ function buildCtx() {
     numpages: pageCount(), numwords: editor.storage.characterCount?.words() ?? 0, numchars: editor.storage.characterCount?.characters() ?? 0,
     seq: {}, pageAt: pageAtFactory(), included,
     bookmarkPos: (name) => bookmarks[name] ?? null,
+    listNumberAt: (name) => { const p = bookmarks[name]; if (p == null) return null; const $p = doc.resolve(p); for (let d = $p.depth; d > 0; d--) { if ($p.node(d).type.name === 'listItem' && $p.node(d - 1).type.name === 'orderedList') return String(($p.node(d - 1).attrs.start || 1) + $p.index(d - 1)); if ($p.node(d).type.name === 'heading') { let n = 0; const lvl = $p.node(d).attrs.level; doc.forEach((x, off) => { if (off <= $p.before(d) && x.type.name === 'heading' && x.attrs.level === lvl) n++; }); return String(n); } } return null; },
     bookmarkText: (name) => { const p = bookmarks[name]; if (p == null) return null; const $p = doc.resolve(p); return $p.parent.textBetween($p.parentOffset, $p.parent.content.size, ' ').trim(); },
     footnoteAt: (p) => footnotes.filter((f) => f <= p).length || 1,
     headingCount: (p, lvl) => headings.filter((h) => h.pos < p && h.level <= lvl).length,

@@ -121,7 +121,7 @@ export async function loadFile(f) {
           if (mt.sources?.length) state.page.sources = mt.sources;
           if (mt.docState && typeof mt.docState === 'object') {
             const ds = mt.docState;
-            for (const k of ['setup', 'notes', 'sources', 'captionLabels', 'captionFmt', 'indexCfg', 'themeDefs', 'listDefs', 'docVars', 'sens', 'autoLinks', 'noSpell', 'pageNum', 'lineNumCfg', 'colsCfg', 'hyphenCfg']) if (ds[k] != null) state.page[k] = ds[k];
+            for (const k of ['setup', 'notes', 'sources', 'captionLabels', 'captionFmt', 'indexCfg', 'themeDefs', 'listDefs', 'docVars', 'sens', 'autoLinks', 'noSpell', 'pageNum', 'lineNumCfg', 'colsCfg', 'hyphenCfg', 'restrict', 'paperW', 'paperH']) if (ds[k] != null) state.page[k] = ds[k];
             if (ds.design) state.page.design = { ...state.page.design, ...ds.design };
             if (ds.styles) state.page.styles = { ...(state.page.styles || {}), ...ds.styles };
             if (Array.isArray(ds.objs) && ds.objs.length) {
@@ -215,7 +215,7 @@ export async function serialize(name, formatId) {
   const { htmlDocToDocx } = await import('../io/docx-export.js');
   const blob = await htmlDocToDocx(editor.getJSON(), pageForExport());
   const { patchDocx } = await import('../io/docprops.js');
-  const DOC_KEYS = ['design', 'setup', 'notes', 'sources', 'captionLabels', 'captionFmt', 'indexCfg', 'themeDefs', 'listDefs', 'docVars', 'styles', 'sens', 'autoLinks', 'noSpell', 'pageNum', 'lineNumCfg', 'colsCfg', 'hyphenCfg', 'paperW', 'paperH'];
+  const DOC_KEYS = ['design', 'setup', 'notes', 'sources', 'captionLabels', 'captionFmt', 'indexCfg', 'themeDefs', 'listDefs', 'docVars', 'styles', 'sens', 'autoLinks', 'noSpell', 'pageNum', 'lineNumCfg', 'colsCfg', 'hyphenCfg', 'paperW', 'paperH', 'restrict'];
   const docState = Object.fromEntries(DOC_KEYS.filter((k) => state.page[k] != null).map((k) => [k, state.page[k]]));
   // επεξεργάσιμα δεδομένα αντικειμένων (γραφήματα, σχήματα, εικονίδια, SmartArt, εφέ εικόνας) ανά σειρά εικόνας
   const objs = []; let oi = 0; editor.state.doc.descendants((n) => { if (n.type.name === 'image') { const a = n.attrs; if (a.chart || a.shape || a.icon || a.smartart || a.fx || a.ink || a.decorative) objs.push({ i: oi, chart: a.chart, shape: a.shape, icon: a.icon, smartart: a.smartart, fx: a.fx, ink: a.ink, decorative: a.decorative }); oi++; } return true; });

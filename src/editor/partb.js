@@ -51,6 +51,7 @@ export const PartBAttrs = Extension.create({
         stylisticSet: attr('stylisticSet', (el) => el.getAttribute('data-ss'), (a) => (a.stylisticSet ? { 'data-ss': a.stylisticSet, style: `font-feature-settings:"ss${String(a.stylisticSet).padStart(2, '0')}" 1` } : {})),
         textOutline: attr('textOutline', (el) => el.getAttribute('data-outline-text'), (a) => (a.textOutline ? { 'data-outline-text': a.textOutline, style: `-webkit-text-stroke:${a.textOutline}` } : {})),
         textShadow: attr('textShadow', (el) => el.getAttribute('data-tshadow'), (a) => (a.textShadow ? { 'data-tshadow': a.textShadow, style: `text-shadow:${a.textShadow}` } : {})),
+        editable: attr('editable', (el) => (el.hasAttribute('data-editable') ? true : null), (a) => (a.editable ? { 'data-editable': '', contenteditable: 'true' } : {})),
         reflection: attr('reflection', (el) => (el.hasAttribute('data-reflect') ? true : null), (a) => (a.reflection ? { 'data-reflect': '', style: '-webkit-box-reflect:below -4px linear-gradient(transparent 40%, rgba(255,255,255,.45))' } : {})),
       } },
     ];

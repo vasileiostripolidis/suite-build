@@ -272,7 +272,15 @@ function compute(f, c) {
     case 'AUTONUMLGL': c.autonum = (c.autonum || 0) + 1; return c.autonum + '.';
     case 'AUTONUMOUT': c.autonum = (c.autonum || 0) + 1; return roman(c.autonum) + '.';
     case 'LISTNUM': { const id = a0 || 'NumberDefault'; c.listnum = c.listnum || {}; c.listnum[id] = f.sw['\\s'] != null ? +f.sw['\\s'] : (c.listnum[id] || 0) + 1; return c.listnum[id] + ')'; }
-    case 'REF': return c.bookmarkText(a0) ?? c.vars?.[a0] ?? 'Σφάλμα! Δεν έχει οριστεί σελιδοδείκτης.';
+    case 'REF': {
+      const bp = c.bookmarkPos?.(a0); const rel = f.sw['\\p'] != null && bp != null && c.pos != null ? (bp < c.pos ? 'παραπάνω' : 'παρακάτω') : null;
+      if (f.sw['\\p'] != null && f.args.length <= 1 && !f.sw['\\n'] && !f.sw['\\r'] && !f.sw['\\w']) return rel ?? '';
+      let t = c.bookmarkText(a0) ?? c.vars?.[a0];
+      if (t == null) return 'Σφάλμα! Δεν έχει οριστεί σελιδοδείκτης.';
+      if (f.sw['\\n'] != null || f.sw['\\r'] != null || f.sw['\\w'] != null) { const ln = c.listNumberAt?.(a0); if (ln != null) t = ln; else { const m = String(t).match(/^\s*([\dIVXivx]+[.)]?|[α-ωa-z][.)])/); t = m ? m[1].replace(/[.)]$/, '') : t; } }
+      if (f.sw['\\l'] != null) { const m = String(t).match(/^(.*?\d+)/); t = m ? m[1] : t; }
+      return rel ? `${t} ${rel}` : t;
+    }
     case 'PAGEREF': { const p = c.bookmarkPos(a0); return p == null ? 'Σφάλμα! Δεν έχει οριστεί σελιδοδείκτης.' : c.pageAt(p); }
     case 'NOTEREF': { const p = c.bookmarkPos(a0); return p == null ? 'Σφάλμα! Δεν έχει οριστεί σελιδοδείκτης.' : c.footnoteAt(p); }
     case 'STYLEREF': return c.styleRef(a0, c.pos, !!f.sw['\\l']) ?? 'Σφάλμα! Δεν υπάρχει κείμενο με το καθορισμένο στυλ στο έγγραφο.';
