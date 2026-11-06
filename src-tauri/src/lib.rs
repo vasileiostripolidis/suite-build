@@ -67,6 +67,33 @@ async fn list_fonts() -> Vec<String> {
     names
 }
 
+/// Ξεκινά την υπαγόρευση των Windows (Win+H) στο σημείο του κέρσορα.
+#[tauri::command]
+fn start_dictation() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+            SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VK_LWIN,
+        };
+        let key = |vk: u16, up: bool| INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: if up { KEYEVENTF_KEYUP } else { 0 }, time: 0, dwExtraInfo: 0 },
+            },
+        };
+        let inputs = [key(VK_LWIN, false), key(0x48, false), key(0x48, true), key(VK_LWIN, true)];
+        let sent = unsafe { SendInput(inputs.len() as u32, inputs.as_ptr(), std::mem::size_of::<INPUT>() as i32) };
+        if sent == 0 {
+            return Err("Δεν ήταν δυνατή η έναρξη της υπαγόρευσης.".into());
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        Err("Η υπαγόρευση υποστηρίζεται μόνο στα Windows.".into())
+    }
+}
+
 /// Το αρχείο με το οποίο ανοίχτηκε η εφαρμογή (διπλό κλικ σε .docx).
 #[tauri::command]
 fn startup_file() -> Option<String> {
@@ -95,7 +122,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts])
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation])
         .run(tauri::generate_context!())
         .expect("error while running Grafida");
 }

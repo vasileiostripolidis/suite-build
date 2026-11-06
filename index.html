@@ -41,6 +41,7 @@
     <button class="tab" data-tab="design">Σχεδίαση</button>
     <button class="tab" data-tab="layout">Διάταξη</button>
     <button class="tab" data-tab="references">Αναφορές</button>
+    <button class="tab" data-tab="mailings">Στοιχεία αλληλογραφίας</button>
     <button class="tab" data-tab="review">Αναθεώρηση</button>
     <button class="tab" data-tab="view">Προβολή</button>
     <button class="tab contextual" data-tab="table" id="tableTab" hidden>Σχεδίαση πίνακα</button>
@@ -54,6 +55,7 @@
         <button data-mode="view"><i data-lucide="eye"></i><div><b>Προβολή</b><small>Ανάγνωση χωρίς αλλαγές</small></div></button>
       </div>
     </div>
+    <button class="comments-btn claude-btn" data-cmd="claudePane"><i data-lucide="sparkles"></i>Claude</button>
     <button class="comments-btn" data-cmd="toggleComments"><i data-lucide="message-square"></i>Σχόλια</button>
   </nav>
 
@@ -64,7 +66,7 @@
       <div class="group">
         <div class="row">
           <div class="dropdown">
-            <button class="btn big" data-cmd="paste" title="Επικόλληση (Ctrl+V)"><i data-lucide="clipboard-paste"></i><span>Επικόλληση</span></button>
+            <button class="btn big xl" data-cmd="paste" title="Επικόλληση (Ctrl+V)"><i data-lucide="clipboard-paste"></i><span>Επικόλληση</span></button>
           </div>
           <div class="col">
             <button class="btn lbl" data-cmd="cut" title="Αποκοπή (Ctrl+X)"><i data-lucide="scissors"></i><span>Αποκοπή</span></button>
@@ -80,7 +82,7 @@
           <div class="dropdown font-picker">
             <input id="fontFamily" class="select font-family" value="Calibri" title="Γραμματοσειρά" autocomplete="off" spellcheck="false" />
             <button class="fp-caret" data-cmd="fontMenu" tabindex="-1"><i data-lucide="chevron-down" class="mini"></i></button>
-            <div class="menu font-menu" id="fontMenu"></div>
+            <div class="menu font-menu" id="fontMenu"><div class="fm-search"><i data-lucide="search"></i><input id="fontSearch" placeholder="Αναζήτηση γραμματοσειράς…" autocomplete="off" spellcheck="false" /></div><div id="fontList"></div></div>
           </div>
           <div class="dropdown">
             <input id="fontSize" class="select font-size" value="11" title="Μέγεθος γραμματοσειράς" autocomplete="off" />
@@ -238,9 +240,15 @@
       </div>
       <div class="group">
         <div class="row">
-          <button class="btn big" data-cmd="readAloud"><i data-lucide="volume-2"></i><span>Ανάγνωση φωναχτά</span></button>
+          <button class="btn big xl" data-cmd="dictate" title="Υπαγόρευση (Win+H)"><i data-lucide="mic"></i><span>Υπαγόρευση</span></button>
         </div>
         <label>Φωνή</label>
+      </div>
+      <div class="group">
+        <div class="row">
+          <button class="btn big xl claude-big" data-cmd="claudePane" title="Ζήτησε από το Claude να γράψει, να διορθώσει ή να αλλάξει το έγγραφο"><i data-lucide="sparkles"></i><span>Claude</span></button>
+        </div>
+        <label>Βοηθός</label>
       </div>
     </div>
 
@@ -286,6 +294,7 @@
             <button class="btn big" data-cmd="iconsMenu"><i data-lucide="smile"></i><span>Εικονίδια</span></button>
             <div class="menu icons-menu" id="iconsMenu"></div>
           </div>
+          <button class="btn big" data-cmd="smartArt"><i data-lucide="network"></i><span>SmartArt</span></button>
           <button class="btn big" data-cmd="chart"><i data-lucide="chart-column"></i><span>Γράφημα</span></button>
         </div>
         <label>Απεικονίσεις</label>
@@ -320,6 +329,10 @@
               <button data-textbox="sidebar-right">Πλευρική στήλη δεξιά</button>
               <button data-textbox="sidebar-left">Πλευρική στήλη αριστερά</button>
             </div>
+          </div>
+          <div class="dropdown">
+            <button class="btn big" data-cmd="quickPartsMenu"><i data-lucide="blocks"></i><span>Γρήγορα τμήματα</span></button>
+            <div class="menu list-menu qp-menu" id="quickPartsMenu"></div>
           </div>
           <div class="dropdown">
             <button class="btn big" data-cmd="wordArtMenu"><i data-lucide="sparkles"></i><span>Καλλιτεχνικό κείμενο</span></button>
@@ -365,14 +378,22 @@
     <div class="panel" data-panel="design">
       <div class="group">
         <div class="row">
-          <div class="themes" id="themesGallery"></div>
+          <div class="dropdown">
+            <button class="btn big xl" data-cmd="docThemesMenu"><i data-lucide="palette"></i><span>Θέματα</span></button>
+            <div class="menu doc-themes-menu" id="docThemesMenu"></div>
+          </div>
+          <div class="themes" id="styleSetsGallery"></div>
         </div>
-        <label>Θέματα εγγράφου</label>
+        <label>Μορφοποίηση εγγράφου</label>
       </div>
       <div class="group">
         <div class="row">
           <div class="dropdown">
-            <button class="btn big" data-cmd="themeFontsMenu"><i data-lucide="type"></i><span>Γραμματοσειρές</span></button>
+            <button class="btn big" data-cmd="colorsMenu"><i data-lucide="swatch-book"></i><span>Χρώματα</span></button>
+            <div class="menu list-menu colors-menu" id="colorsMenu"></div>
+          </div>
+          <div class="dropdown">
+            <button class="btn big" data-cmd="themeFontsMenu"><i data-lucide="case-sensitive"></i><span>Γραμματοσειρές</span></button>
             <div class="menu list-menu" id="themeFontsMenu">
               <button data-tfont="Calibri|Calibri Light"><b style="font-family:'Calibri Light'">Office</b> <small>Calibri</small></button>
               <button data-tfont="Aptos|Aptos Display"><b style="font-family:'Aptos Display'">Σύγχρονο</b> <small>Aptos</small></button>
@@ -394,8 +415,9 @@
               <button data-pspace="16|2">Διπλό</button>
             </div>
           </div>
+          <button class="btn big" data-cmd="setDefaultDesign"><i data-lucide="check-check"></i><span>Ορισμός ως προεπιλογής</span></button>
         </div>
-        <label>Μορφοποίηση εγγράφου</label>
+        <label>Χρώματα &amp; γραμματοσειρές</label>
       </div>
       <div class="group">
         <div class="row">
@@ -438,7 +460,7 @@
       <div class="group">
         <div class="row">
           <div class="dropdown">
-            <button class="btn big" data-cmd="marginsMenu"><i data-lucide="square"></i><span>Περιθώρια</span></button>
+            <button class="btn big" data-cmd="marginsMenu"><svg class="lucide custom-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="2.5" width="16" height="19" rx="1.5"/><path d="M4 6.5h16M4 17.5h16M8 2.5v19M16 2.5v19" stroke-dasharray="1.6 1.6" opacity=".7"/></svg><span>Περιθώρια</span></button>
             <div class="menu list-menu" id="marginsMenu">
               <button data-margins="normal"><b>Κανονικά</b><small>Πάνω/κάτω/αριστερά/δεξιά: 2,54 cm</small></button>
               <button data-margins="narrow"><b>Στενά</b><small>1,27 cm</small></button>
@@ -449,7 +471,7 @@
             </div>
           </div>
           <div class="dropdown">
-            <button class="btn big" data-cmd="orientMenu"><i data-lucide="rectangle-horizontal"></i><span>Προσανατολισμός</span></button>
+            <button class="btn big" data-cmd="orientMenu"><svg class="lucide custom-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="2.5" width="11" height="15" rx="1.5"/><rect x="8.5" y="11" width="13" height="10" rx="1.5" fill="var(--surface)"/><path d="M17 5.5a4 4 0 0 1 3 3.5M20 9l.3-2.2M20 9l-2.1-.6" stroke-linecap="round"/></svg><span>Προσανατολισμός</span></button>
             <div class="menu list-menu" id="orientMenu">
               <button data-orient="portrait">▯ Κατακόρυφος</button>
               <button data-orient="landscape">▭ Οριζόντιος</button>
@@ -512,7 +534,15 @@
     <div class="panel" data-panel="references">
       <div class="group">
         <div class="row">
-          <button class="btn big" data-cmd="toc"><i data-lucide="list-tree"></i><span>Πίνακας περιεχομένων</span></button>
+          <div class="dropdown">
+            <button class="btn big xl" data-cmd="tocMenu"><i data-lucide="list-tree"></i><span>Πίνακας περιεχομένων</span></button>
+            <div class="menu list-menu" id="tocMenu">
+              <button data-cmd="toc"><b>Αυτόματος πίνακας</b><small>Επικεφαλίδες 1–3 με αριθμούς σελίδων</small></button>
+              <button data-cmd="tocSimple"><b>Απλός πίνακας</b><small>Μόνο Επικεφαλίδες 1–2</small></button>
+              <div class="menu-sep"></div>
+              <button data-cmd="removeToc">Κατάργηση πίνακα περιεχομένων</button>
+            </div>
+          </div>
           <div class="col">
             <button class="btn lbl" data-cmd="addTextLevel"><i data-lucide="heading"></i><span>Προσθήκη κειμένου</span></button>
             <button class="btn lbl" data-cmd="updateToc"><i data-lucide="refresh-cw"></i><span>Ενημέρωση πίνακα</span></button>
@@ -522,30 +552,149 @@
       </div>
       <div class="group">
         <div class="row">
-          <button class="btn big" data-cmd="footnote"><i data-lucide="superscript"></i><span>Υποσημείωση</span></button>
+          <button class="btn big xl" data-cmd="footnote"><i data-lucide="superscript"></i><span>Εισαγωγή υποσημείωσης</span></button>
           <div class="col">
-            <button class="btn lbl" data-cmd="endnote"><i data-lucide="letter-text"></i><span>Σημείωση τέλους</span></button>
-            <button class="btn lbl" data-cmd="nextFootnote"><i data-lucide="chevron-right"></i><span>Επόμενη υποσημείωση</span></button>
+            <button class="btn lbl" data-cmd="endnote"><i data-lucide="letter-text"></i><span>Εισαγωγή σημείωσης τέλους</span></button>
+            <div class="dropdown">
+              <button class="btn lbl" data-cmd="fnNavMenu"><i data-lucide="chevrons-right"></i><span>Επόμενη υποσημείωση</span><i data-lucide="chevron-down" class="mini"></i></button>
+              <div class="menu list-menu" id="fnNavMenu">
+                <button data-cmd="nextFootnote">Επόμενη υποσημείωση</button>
+                <button data-cmd="prevFootnote">Προηγούμενη υποσημείωση</button>
+              </div>
+            </div>
+            <button class="btn lbl" data-cmd="showNotes"><i data-lucide="text-quote"></i><span>Εμφάνιση σημειώσεων</span></button>
           </div>
         </div>
         <label>Υποσημειώσεις</label>
       </div>
       <div class="group">
         <div class="row">
-          <button class="btn big" data-cmd="citation"><i data-lucide="quote"></i><span>Εισαγωγή παραπομπής</span></button>
+          <div class="dropdown">
+            <button class="btn big xl" data-cmd="citationMenu"><i data-lucide="quote"></i><span>Εισαγωγή αναφοράς</span></button>
+            <div class="menu list-menu cite-menu" id="citationMenu"></div>
+          </div>
           <div class="col">
-            <button class="btn lbl" data-cmd="manageSources"><i data-lucide="book-open"></i><span>Διαχείριση πηγών</span></button>
-            <button class="btn lbl" data-cmd="bibliography"><i data-lucide="book-open-text"></i><span>Βιβλιογραφία</span></button>
+            <button class="btn lbl" data-cmd="manageSources"><i data-lucide="library"></i><span>Διαχείριση πηγών</span></button>
+            <label class="inline-field">Στυλ: <select id="citeStyle" class="select sm-select"><option value="apa">APA</option><option value="mla">MLA</option><option value="chicago">Chicago</option><option value="harvard">Harvard</option><option value="ieee">IEEE</option></select></label>
+            <div class="dropdown">
+              <button class="btn lbl" data-cmd="bibMenu"><i data-lucide="book-open-text"></i><span>Βιβλιογραφία</span><i data-lucide="chevron-down" class="mini"></i></button>
+              <div class="menu list-menu" id="bibMenu">
+                <button data-bib="Βιβλιογραφία"><b>Βιβλιογραφία</b></button>
+                <button data-bib="Αναφορές"><b>Αναφορές</b></button>
+                <button data-bib="Έργα που αναφέρονται"><b>Έργα που αναφέρονται</b></button>
+              </div>
+            </div>
           </div>
         </div>
-        <label>Παραπομπές &amp; βιβλιογραφία</label>
+        <label>Αναφορές &amp; βιβλιογραφία</label>
       </div>
       <div class="group">
         <div class="row">
-          <button class="btn big" data-cmd="caption"><i data-lucide="captions"></i><span>Εισαγωγή λεζάντας</span></button>
-          <button class="btn big" data-cmd="tableOfFigures"><i data-lucide="images"></i><span>Πίνακας εικόνων</span></button>
+          <button class="btn big xl" data-cmd="caption"><i data-lucide="captions"></i><span>Εισαγωγή λεζάντας</span></button>
+          <div class="col">
+            <button class="btn lbl" data-cmd="tableOfFigures"><i data-lucide="images"></i><span>Εισαγωγή πίνακα εικόνων</span></button>
+            <button class="btn lbl" data-cmd="updateToc"><i data-lucide="refresh-cw"></i><span>Ενημέρωση πίνακα</span></button>
+            <button class="btn lbl" data-cmd="crossRef"><i data-lucide="arrow-right-left"></i><span>Παραπομπή</span></button>
+          </div>
         </div>
         <label>Λεζάντες</label>
+      </div>
+      <div class="group">
+        <div class="row">
+          <button class="btn big" data-cmd="markEntry"><i data-lucide="book-a"></i><span>Σήμανση καταχώρισης</span></button>
+          <div class="col">
+            <button class="btn lbl" data-cmd="insertIndex"><i data-lucide="list-collapse"></i><span>Εισαγωγή ευρετηρίου</span></button>
+            <button class="btn lbl" data-cmd="updateToc"><i data-lucide="refresh-cw"></i><span>Ενημέρωση ευρετηρίου</span></button>
+          </div>
+        </div>
+        <label>Ευρετήριο</label>
+      </div>
+      <div class="group">
+        <div class="row">
+          <button class="btn big" data-cmd="markAuthority"><i data-lucide="book-check"></i><span>Σήμανση πηγής</span></button>
+          <div class="col">
+            <button class="btn lbl" data-cmd="insertAuthorities"><i data-lucide="scroll-text"></i><span>Εισαγωγή πίνακα πηγών</span></button>
+          </div>
+        </div>
+        <label>Πίνακας πηγών</label>
+      </div>
+    </div>
+
+    <!-- ================= ΣΤΟΙΧΕΙΑ ΑΛΛΗΛΟΓΡΑΦΙΑΣ ================= -->
+    <div class="panel" data-panel="mailings">
+      <div class="group">
+        <div class="row">
+          <button class="btn big xl" data-cmd="envelopes"><i data-lucide="mail"></i><span>Φάκελοι</span></button>
+          <button class="btn big xl" data-cmd="labels"><i data-lucide="tag"></i><span>Ετικέτες</span></button>
+        </div>
+        <label>Δημιουργία</label>
+      </div>
+      <div class="group">
+        <div class="row">
+          <div class="dropdown">
+            <button class="btn big" data-cmd="mergeStartMenu"><i data-lucide="mails"></i><span>Έναρξη συγχώνευσης</span></button>
+            <div class="menu list-menu" id="mergeStartMenu">
+              <button data-merge-type="letters">Επιστολές</button>
+              <button data-merge-type="emails">Μηνύματα ηλεκτρονικού ταχυδρομείου</button>
+              <button data-merge-type="envelopes">Φάκελοι…</button>
+              <button data-merge-type="labels">Ετικέτες…</button>
+              <button data-merge-type="directory">Κατάλογος</button>
+              <div class="menu-sep"></div>
+              <button data-merge-type="normal">Κανονικό έγγραφο</button>
+            </div>
+          </div>
+          <div class="dropdown">
+            <button class="btn big" data-cmd="recipientsMenu"><i data-lucide="users"></i><span>Επιλογή παραληπτών</span></button>
+            <div class="menu list-menu" id="recipientsMenu">
+              <button data-cmd="typeRecipients"><b>Πληκτρολόγηση νέας λίστας…</b></button>
+              <button data-cmd="importRecipients"><b>Χρήση υπάρχουσας λίστας…</b><small>Αρχείο .csv (π.χ. από Excel: Αποθήκευση ως CSV UTF-8)</small></button>
+            </div>
+          </div>
+          <button class="btn big" data-cmd="editRecipients"><i data-lucide="user-plus"></i><span>Επεξεργασία λίστας</span></button>
+        </div>
+        <label>Έναρξη συγχώνευσης αλληλογραφίας</label>
+      </div>
+      <div class="group">
+        <div class="row">
+          <button class="btn big" data-cmd="highlightFields" id="hlFieldsBtn"><i data-lucide="highlighter"></i><span>Επισήμανση πεδίων</span></button>
+          <div class="col">
+            <button class="btn lbl" data-cmd="addressBlock"><i data-lucide="map-pin"></i><span>Μπλοκ διεύθυνσης</span></button>
+            <button class="btn lbl" data-cmd="greetingLine"><i data-lucide="hand"></i><span>Γραμμή χαιρετισμού</span></button>
+            <div class="dropdown">
+              <button class="btn lbl" data-cmd="mergeFieldMenu"><i data-lucide="braces"></i><span>Εισαγωγή πεδίου</span><i data-lucide="chevron-down" class="mini"></i></button>
+              <div class="menu list-menu" id="mergeFieldMenu"></div>
+            </div>
+          </div>
+        </div>
+        <label>Σύνταξη &amp; εισαγωγή πεδίων</label>
+      </div>
+      <div class="group">
+        <div class="row">
+          <button class="btn big" data-cmd="previewResults" id="previewBtn"><i data-lucide="eye"></i><span>Προεπισκόπηση αποτελεσμάτων</span></button>
+          <div class="col">
+            <div class="row rec-nav">
+              <button class="btn sm" data-cmd="recFirst" title="Πρώτη"><i data-lucide="chevrons-left"></i></button>
+              <button class="btn sm" data-cmd="recPrev" title="Προηγούμενη"><i data-lucide="chevron-left"></i></button>
+              <input id="recNum" class="select rec-num" value="1" />
+              <button class="btn sm" data-cmd="recNext" title="Επόμενη"><i data-lucide="chevron-right"></i></button>
+              <button class="btn sm" data-cmd="recLast" title="Τελευταία"><i data-lucide="chevrons-right"></i></button>
+            </div>
+            <span class="rec-info" id="recInfo">Χωρίς παραλήπτες</span>
+          </div>
+        </div>
+        <label>Προεπισκόπηση αποτελεσμάτων</label>
+      </div>
+      <div class="group">
+        <div class="row">
+          <div class="dropdown">
+            <button class="btn big xl" data-cmd="finishMenu"><i data-lucide="merge"></i><span>Ολοκλήρωση &amp; συγχώνευση</span></button>
+            <div class="menu list-menu" id="finishMenu">
+              <button data-cmd="mergeToDoc"><b>Επεξεργασία μεμονωμένων εγγράφων…</b><small>Νέο έγγραφο με όλους τους παραλήπτες</small></button>
+              <button data-cmd="mergePrint"><b>Εκτύπωση εγγράφων…</b></button>
+            </div>
+          </div>
+        </div>
+        <label>Ολοκλήρωση</label>
       </div>
     </div>
 
@@ -554,12 +703,13 @@
       <div class="group">
         <div class="row">
           <button class="btn big" data-cmd="spell"><i data-lucide="spell-check"></i><span>Ορθογραφία &amp; γραμματική</span></button>
+          <button class="btn big" data-cmd="thesaurus"><i data-lucide="book-a"></i><span>Θησαυρός</span></button>
           <button class="btn big" data-cmd="wordCount"><i data-lucide="hash"></i><span>Μέτρηση λέξεων</span></button>
         </div>
         <label>Γλωσσικός έλεγχος</label>
       </div>
       <div class="group">
-        <div class="row"><button class="btn big" data-cmd="readAloud"><i data-lucide="volume-2"></i><span>Ανάγνωση φωναχτά</span></button></div>
+        <div class="row"><button class="btn big xl" data-cmd="readAloud"><i data-lucide="volume-2"></i><span>Ανάγνωση φωναχτά</span></button></div>
         <label>Ομιλία</label>
       </div>
       <div class="group">
@@ -569,7 +719,18 @@
       <div class="group">
         <div class="row">
           <div class="dropdown">
-            <button class="btn big" data-cmd="langMenu"><i data-lucide="languages"></i><span>Γλώσσα</span></button>
+            <button class="btn big" data-cmd="translateMenu"><i data-lucide="languages"></i><span>Μετάφραση</span></button>
+            <div class="menu list-menu" id="translateMenu">
+              <div class="menu-h">Μετάφραση επιλογής</div>
+              <button data-translate="sel|English">στα Αγγλικά</button><button data-translate="sel|Ελληνικά">στα Ελληνικά</button>
+              <button data-translate="sel|Deutsch">στα Γερμανικά</button><button data-translate="sel|Français">στα Γαλλικά</button>
+              <div class="menu-h">Μετάφραση εγγράφου (σε νέο έγγραφο)</div>
+              <button data-translate="doc|English">στα Αγγλικά</button><button data-translate="doc|Ελληνικά">στα Ελληνικά</button>
+              <button data-translate="doc|custom">σε άλλη γλώσσα…</button>
+            </div>
+          </div>
+          <div class="dropdown">
+            <button class="btn big" data-cmd="langMenu"><i data-lucide="globe"></i><span>Γλώσσα</span></button>
             <div class="menu list-menu" id="langMenu">
               <button data-lang="el">Ελληνικά</button><button data-lang="en">English</button><button data-lang="de">Deutsch</button>
               <button data-lang="fr">Français</button><button data-lang="es">Español</button><button data-lang="it">Italiano</button>
@@ -586,7 +747,10 @@
             <button class="btn lbl" data-cmd="prevComment"><i data-lucide="chevron-left"></i><span>Προηγούμενο</span></button>
             <button class="btn lbl" data-cmd="nextComment"><i data-lucide="chevron-right"></i><span>Επόμενο</span></button>
           </div>
-          <button class="btn big" data-cmd="toggleComments"><i data-lucide="messages-square"></i><span>Εμφάνιση σχολίων</span></button>
+          <div class="col">
+            <button class="btn lbl" data-cmd="deleteAllComments"><i data-lucide="list-x"></i><span>Διαγραφή όλων</span></button>
+            <button class="btn lbl" data-cmd="toggleComments"><i data-lucide="messages-square"></i><span>Εμφάνιση σχολίων</span></button>
+          </div>
         </div>
         <label>Σχόλια</label>
       </div>
@@ -596,8 +760,20 @@
           <label class="field"><span>Εμφάνιση για αναθεώρηση</span>
             <select id="markupView" class="select">
               <option value="all">Όλες οι σημάνσεις</option>
+              <option value="simple">Απλή σήμανση</option>
               <option value="final">Χωρίς σημάνσεις</option>
             </select></label>
+          <div class="col">
+            <div class="dropdown">
+              <button class="btn lbl" data-cmd="markupMenu"><i data-lucide="eye"></i><span>Εμφάνιση σημάνσεων</span><i data-lucide="chevron-down" class="mini"></i></button>
+              <div class="menu list-menu checks-menu" id="markupMenu">
+                <label><input type="checkbox" id="mkComments" checked> Σχόλια</label>
+                <label><input type="checkbox" id="mkIns" checked> Εισαγωγές και διαγραφές</label>
+                <label><input type="checkbox" id="mkHl" checked> Επισήμανση πεδίων και σελιδοδεικτών</label>
+              </div>
+            </div>
+            <button class="btn lbl" data-cmd="reviewPane"><i data-lucide="panel-right"></i><span>Παράθυρο αναθεώρησης</span></button>
+          </div>
         </div>
         <label>Παρακολούθηση</label>
       </div>
@@ -619,7 +795,15 @@
         <label>Αλλαγές</label>
       </div>
       <div class="group">
-        <div class="row"><button class="btn big" data-cmd="compare"><i data-lucide="git-compare"></i><span>Σύγκριση</span></button></div>
+        <div class="row">
+          <div class="dropdown">
+            <button class="btn big xl" data-cmd="compareMenu"><i data-lucide="git-compare"></i><span>Σύγκριση</span></button>
+            <div class="menu list-menu" id="compareMenu">
+              <button data-cmd="compare"><b>Σύγκριση…</b><small>Σύγκριση δύο εκδόσεων ενός εγγράφου</small></button>
+              <button data-cmd="combine"><b>Συνδυασμός…</b><small>Προσθήκη των αλλαγών άλλου εγγράφου στο τρέχον</small></button>
+            </div>
+          </div>
+        </div>
         <label>Σύγκριση</label>
       </div>
       <div class="group">
@@ -635,10 +819,33 @@
           <button class="btn big" data-cmd="readMode"><i data-lucide="book-open-text"></i><span>Λειτουργία ανάγνωσης</span></button>
           <button class="btn big on" data-cmd="printLayout" data-view="print"><i data-lucide="file-text"></i><span>Διάταξη εκτύπωσης</span></button>
           <button class="btn big" data-cmd="webLayout" data-view="web"><i data-lucide="globe"></i><span>Διάταξη web</span></button>
-          <button class="btn big" data-cmd="focus"><i data-lucide="maximize-2"></i><span>Εστίαση</span></button>
+          <div class="col">
+            <button class="btn lbl" data-cmd="outlineView" data-view="outline"><i data-lucide="list-tree"></i><span>Διάρθρωση</span></button>
+            <button class="btn lbl" data-cmd="draftView" data-view="draft"><i data-lucide="file-code-2"></i><span>Πρόχειρο</span></button>
+          </div>
         </div>
         <label>Προβολές</label>
       </div>
+      <div class="group">
+        <div class="row">
+          <button class="btn big" data-cmd="focus"><i data-lucide="maximize-2"></i><span>Εστίαση</span></button>
+          <div class="dropdown">
+            <button class="btn big" data-cmd="immersiveMenu"><i data-lucide="glasses"></i><span>Συμπαγής ανάγνωση</span></button>
+            <div class="menu list-menu checks-menu" id="immersiveMenu">
+              <div class="menu-h">Πλάτος στήλης</div>
+              <button data-im-width="narrow">Πολύ στενό</button><button data-im-width="medium">Στενό</button><button data-im-width="">Μέτριο (κανονικό)</button>
+              <div class="menu-h">Χρώμα σελίδας</div>
+              <button data-im-color="sepia">Σέπια</button><button data-im-color="dark">Σκούρο</button><button data-im-color="">Κανένα</button>
+              <div class="menu-h">Απόσταση κειμένου</div>
+              <button data-im-space="1">Αυξημένη απόσταση</button><button data-im-space="">Κανονική απόσταση</button>
+              <div class="menu-h">Εστίαση γραμμής</div>
+              <button data-im-line="1">Εστίαση στη γραμμή του κέρσορα</button><button data-im-line="">Χωρίς εστίαση γραμμής</button>
+            </div>
+          </div>
+        </div>
+        <label>Συμπαγής</label>
+      </div>
+
       <div class="group">
         <div class="col checks">
           <label><input type="checkbox" id="chkRuler" checked /> Χάρακας</label>
@@ -661,6 +868,13 @@
       <div class="group">
         <div class="row"><button class="btn big" data-cmd="theme"><i data-lucide="moon"></i><span>Σκούρο θέμα</span></button></div>
         <label>Θέμα</label>
+      </div>
+      <div class="group">
+        <div class="row">
+          <button class="btn big" data-cmd="newWindow"><i data-lucide="square-stack"></i><span>Νέο παράθυρο</span></button>
+          <button class="btn big" data-cmd="macros"><i data-lucide="code"></i><span>Μακροεντολές</span></button>
+        </div>
+        <label>Παράθυρο</label>
       </div>
     </div>
 
@@ -773,10 +987,58 @@
 
     <main class="canvas" id="canvas">
       <div class="ruler-wrap" id="rulerWrap"><canvas id="ruler" height="22"></canvas></div>
-      <div class="zoomer" id="zoomer">
-        <div class="page" id="page"><div id="editor"></div></div>
+      <div class="doc-row">
+        <div class="vruler-wrap" id="vrulerWrap"><canvas id="vruler" width="22"></canvas></div>
+        <div class="zoomer" id="zoomer">
+          <div class="page" id="page"><div id="editor"></div></div>
+        </div>
       </div>
     </main>
+
+    <aside class="side review-pane" id="reviewPane" hidden>
+      <div class="side-h">Αναθεώρηση <button class="btn sm" data-cmd="reviewPane"><i data-lucide="x"></i></button></div>
+      <div id="reviewSummary" class="review-summary"></div>
+      <div id="reviewList" class="comment-list"></div>
+    </aside>
+
+    <aside class="side claude-pane" id="claudePane" hidden>
+      <div class="side-h"><span class="claude-h"><i data-lucide="sparkles"></i> Claude</span> <button class="btn sm" data-cmd="claudePane"><i data-lucide="x"></i></button></div>
+      <div class="claude-setup" id="claudeSetup" hidden>
+        <p>Για να δουλέψει ο βοηθός χρειάζεται ένα <b>κλειδί API</b> από την Anthropic.</p>
+        <ol>
+          <li>Άνοιξε το <b>console.anthropic.com</b> και συνδέσου.</li>
+          <li>Πήγαινε <b>API Keys → Create Key</b> και αντέγραψε το κλειδί.</li>
+          <li>Επικόλλησέ το εδώ:</li>
+        </ol>
+        <input type="password" id="claudeKeyQuick" class="select" placeholder="sk-ant-…" style="width:100%" />
+        <button class="pill primary" data-cmd="saveClaudeKey" style="margin-top:8px">Αποθήκευση κλειδιού</button>
+        <p class="muted small">Το κλειδί αποθηκεύεται μόνο στον υπολογιστή σου. Η χρέωση γίνεται από την Anthropic ανάλογα με τη χρήση.</p>
+      </div>
+      <div class="claude-chat" id="claudeChat">
+        <div class="claude-msgs" id="claudeMsgs">
+          <div class="cmsg bot">Γεια! Μπορώ να γράψω, να διορθώσω, να συνοψίσω, να μεταφράσω ή να αλλάξω τη μορφή του εγγράφου σου. Γράψε τι θέλεις ή διάλεξε κάτι από κάτω.</div>
+        </div>
+        <div class="claude-chips">
+          <button data-ai="Διόρθωσε ορθογραφικά και γραμματικά λάθη χωρίς να αλλάξεις το ύφος.">Διόρθωση λαθών</button>
+          <button data-ai="Βελτίωσε τη διατύπωση ώστε να είναι πιο καθαρή και επαγγελματική.">Βελτίωση γραφής</button>
+          <button data-ai="Κάνε το κείμενο πιο σύντομο κρατώντας τα σημαντικά.">Συντόμευση</button>
+          <button data-ai="Κάνε το ύφος πιο επίσημο.">Πιο επίσημο</button>
+          <button data-ai="Γράψε μια σύντομη περίληψη σε κουκκίδες.">Περίληψη</button>
+          <button data-ai="Συνέχισε να γράφεις από το σημείο του κέρσορα με το ίδιο ύφος, 1–2 παράγραφοι.">Συνέχεια κειμένου</button>
+          <button data-ai="Οργάνωσε το έγγραφο με επικεφαλίδες και καλή δομή.">Δομή με επικεφαλίδες</button>
+          <button data-ai="Μετάφρασε στα Αγγλικά.">Μετάφραση EN</button>
+        </div>
+        <div class="claude-input">
+          <select id="claudeScope" class="select">
+            <option value="auto">Αυτόματα (επιλογή ή έγγραφο)</option>
+            <option value="selection">Μόνο το επιλεγμένο κείμενο</option>
+            <option value="document">Ολόκληρο το έγγραφο</option>
+          </select>
+          <textarea id="claudePrompt" placeholder="π.χ. «Γράψε μια επιστολή παραίτησης» ή «Κάνε τις επικεφαλίδες κεφαλαία»" rows="3"></textarea>
+          <button class="pill primary" data-cmd="claudeSend" id="claudeSendBtn"><i data-lucide="send"></i> Αποστολή</button>
+        </div>
+      </div>
+    </aside>
 
     <aside class="side comments-pane" id="commentsPane" hidden>
       <div class="side-h">Σχόλια <button class="btn sm" data-cmd="toggleComments"><i data-lucide="x"></i></button></div>
@@ -853,40 +1115,80 @@
       </div>
       <div class="bs-page" data-bs-page="settings" hidden>
         <h1>Επιλογές</h1>
-        <div class="setting">
-          <div><b>Όνομα χρήστη</b><small>Εμφανίζεται στα σχόλια και στις παρακολουθούμενες αλλαγές.</small></div>
-          <input id="userName" class="select" style="width:220px" />
-        </div>
-        <div class="setting">
-          <div><b>Έλεγχος για ενημερώσεις</b><small>Πόσο συχνά να ψάχνει η Γραφίδα για νέα έκδοση.</small></div>
-          <select id="updFreq" class="select">
-            <option value="monthly">Κάθε 1η του μήνα (προεπιλογή)</option>
-            <option value="weekly">Κάθε εβδομάδα</option>
-            <option value="daily">Κάθε μέρα</option>
-            <option value="launch">Σε κάθε άνοιγμα</option>
-            <option value="manual">Μόνο χειροκίνητα</option>
-          </select>
-        </div>
-        <div class="setting">
-          <div><b>Αυτόματη εγκατάσταση ενημερώσεων</b><small>Η ενημέρωση κατεβαίνει στο παρασκήνιο και εγκαθίσταται όταν κλείσεις το πρόγραμμα.</small></div>
-          <label class="switch"><input type="checkbox" id="updAuto" checked /><span></span></label>
-        </div>
-        <div class="setting">
-          <div><b>Τελευταίος έλεγχος</b><small id="updLast">—</small></div>
-          <button class="pill primary" data-cmd="checkUpdates"><i data-lucide="refresh-cw"></i> Έλεγχος τώρα</button>
-        </div>
-        <div class="setting">
-          <div><b>Αυτόματη αποθήκευση</b><small>Αποθηκεύει αυτόματα κάθε 30″ όταν το αρχείο έχει ήδη όνομα.</small></div>
-          <label class="switch"><input type="checkbox" id="autoSave" checked /><span></span></label>
-        </div>
-        <div class="setting">
-          <div><b>Ορθογραφικός έλεγχος κατά την πληκτρολόγηση</b><small>Υπογράμμιση λαθών καθώς γράφεις.</small></div>
-          <label class="switch"><input type="checkbox" id="spellSetting" checked /><span></span></label>
-        </div>
-        <div class="setting">
-          <div><b>Προεπιλεγμένη γραμματοσειρά</b><small>Για νέα έγγραφα.</small></div>
-          <input id="defaultFont" class="select" style="width:220px" list="defaultFontList" />
-          <datalist id="defaultFontList"></datalist>
+        <div class="opt-layout">
+          <nav class="opt-nav" id="optNav">
+            <button data-opt="general" class="on">Γενικά</button>
+            <button data-opt="display">Εμφάνιση</button>
+            <button data-opt="proofing">Γλωσσικός έλεγχος</button>
+            <button data-opt="save">Αποθήκευση</button>
+            <button data-opt="advanced">Για προχωρημένους</button>
+            <button data-opt="claude">Claude (βοηθός AI)</button>
+            <button data-opt="updates">Ενημερώσεις</button>
+            <button data-opt="trust">Κέντρο αξιοπιστίας</button>
+          </nav>
+          <div class="opt-body">
+            <section data-opt-page="general">
+              <h3>Προσωποποίηση</h3>
+              <div class="setting"><div><b>Όνομα χρήστη</b><small>Εμφανίζεται στα σχόλια και στις παρακολουθούμενες αλλαγές.</small></div><input id="userName" class="select" style="width:220px" /></div>
+              <div class="setting"><div><b>Αρχικά</b></div><input id="userInitials" class="select" style="width:80px" maxlength="4" /></div>
+              <div class="setting"><div><b>Θέμα εφαρμογής</b></div><select id="appTheme" class="select"><option value="light">Φωτεινό</option><option value="dark">Σκούρο</option><option value="system">Όπως το σύστημα</option></select></div>
+              <h3>Επιλογές διασύνδεσης χρήστη</h3>
+              <div class="setting"><div><b>Εμφάνιση μίνι γραμμής εργαλείων κατά την επιλογή</b><small>Μικρή γραμμή με τις βασικές εντολές πάνω από το επιλεγμένο κείμενο.</small></div><label class="switch"><input type="checkbox" id="optMiniBar" checked /><span></span></label></div>
+              <div class="setting"><div><b>Εμφάνιση της αρχικής οθόνης κατά την εκκίνηση</b></div><label class="switch"><input type="checkbox" id="optStartScreen" /><span></span></label></div>
+            </section>
+            <section data-opt-page="display" hidden>
+              <h3>Εμφάνιση πάντα αυτών των σημαδιών μορφοποίησης στην οθόνη</h3>
+              <div class="setting"><div><b>Σημάδια παραγράφου (¶)</b></div><label class="switch"><input type="checkbox" id="optMarks" /><span></span></label></div>
+              <div class="setting"><div><b>Κρυφό κείμενο</b></div><label class="switch"><input type="checkbox" id="optHidden" checked /><span></span></label></div>
+              <h3>Επιλογές εκτύπωσης</h3>
+              <div class="setting"><div><b>Εκτύπωση χρωμάτων και εικόνων φόντου</b></div><label class="switch"><input type="checkbox" id="optPrintBg" checked /><span></span></label></div>
+              <div class="setting"><div><b>Εκτύπωση κρυφού κειμένου</b></div><label class="switch"><input type="checkbox" id="optPrintHidden" /><span></span></label></div>
+            </section>
+            <section data-opt-page="proofing" hidden>
+              <h3>Κατά τη διόρθωση της ορθογραφίας</h3>
+              <div class="setting"><div><b>Έλεγχος ορθογραφίας κατά την πληκτρολόγηση</b><small>Χρησιμοποιεί τα λεξικά των Windows.</small></div><label class="switch"><input type="checkbox" id="spellSetting" checked /><span></span></label></div>
+              <h3>Επιλογές αυτόματης διόρθωσης</h3>
+              <div class="setting"><div><b>Κεφαλαίο το πρώτο γράμμα των προτάσεων</b></div><label class="switch"><input type="checkbox" id="acCaps" checked /><span></span></label></div>
+              <div class="setting"><div><b>Έξυπνα εισαγωγικά</b><small>Τα " " γίνονται « » στα ελληνικά και “ ” στα αγγλικά.</small></div><label class="switch"><input type="checkbox" id="acQuotes" checked /><span></span></label></div>
+              <div class="setting"><div><b>Παύλες και σύμβολα</b><small>-- → –, --- → —, (c) → ©, (r) → ®, (tm) → ™, ... → …, -> → →</small></div><label class="switch"><input type="checkbox" id="acSymbols" checked /><span></span></label></div>
+              <div class="setting col-setting"><div><b>Αντικατάσταση κειμένου κατά την πληκτρολόγηση</b><small>Μία ανά γραμμή: <code>συντόμευση = κείμενο</code></small></div><textarea id="acList" class="ac-list" rows="5"></textarea></div>
+            </section>
+            <section data-opt-page="save" hidden>
+              <h3>Αποθήκευση εγγράφων</h3>
+              <div class="setting"><div><b>Αυτόματη αποθήκευση</b><small>Για αρχεία που έχουν ήδη όνομα.</small></div><label class="switch"><input type="checkbox" id="autoSave" checked /><span></span></label></div>
+              <div class="setting"><div><b>Συχνότητα αυτόματης αποθήκευσης</b></div><select id="autoSaveSec" class="select"><option value="15">Κάθε 15 δευτερόλεπτα</option><option value="30">Κάθε 30 δευτερόλεπτα</option><option value="60">Κάθε λεπτό</option><option value="300">Κάθε 5 λεπτά</option></select></div>
+              <div class="setting"><div><b>Προεπιλεγμένη μορφή αρχείου</b></div><select id="defaultFormat" class="select"><option value="docx">Έγγραφο Word (.docx)</option><option value="md">Markdown (.md)</option><option value="html">Ιστοσελίδα (.html)</option><option value="txt">Κείμενο (.txt)</option></select></div>
+              <div class="setting"><div><b>Αντίγραφο ανάκτησης</b><small>Κρατά αντίγραφο των μη αποθηκευμένων αλλαγών για επαναφορά μετά από απότομο κλείσιμο.</small></div><label class="switch"><input type="checkbox" id="optRecovery" checked /><span></span></label></div>
+            </section>
+            <section data-opt-page="advanced" hidden>
+              <h3>Επιλογές επεξεργασίας</h3>
+              <div class="setting"><div><b>Προεπιλεγμένη γραμματοσειρά νέων εγγράφων</b></div><input id="defaultFont" class="select" style="width:220px" list="defaultFontList" /><datalist id="defaultFontList"></datalist></div>
+              <div class="setting"><div><b>Προεπιλεγμένο μέγεθος</b></div><input id="defaultSize" class="select" style="width:80px" type="number" min="6" max="72" step="0.5" /></div>
+              <div class="setting"><div><b>Μονάδα μέτρησης</b></div><select id="optUnit" class="select"><option value="cm">Εκατοστά</option><option value="in">Ίντσες</option><option value="mm">Χιλιοστά</option></select></div>
+              <div class="setting"><div><b>Πλήθος πρόσφατων εγγράφων</b></div><input id="optRecentN" class="select" style="width:80px" type="number" min="0" max="50" /></div>
+              <div class="setting"><div><b>Ctrl + κλικ για άνοιγμα συνδέσμου</b></div><label class="switch"><input type="checkbox" id="optCtrlClick" checked /><span></span></label></div>
+            </section>
+            <section data-opt-page="claude" hidden>
+              <h3>Claude, ο βοηθός σου</h3>
+              <div class="setting"><div><b>Κλειδί API της Anthropic</b><small>Από το console.anthropic.com → API Keys. Αποθηκεύεται μόνο σε αυτόν τον υπολογιστή.</small></div><input id="claudeKey" class="select" type="password" placeholder="sk-ant-…" style="width:260px" /></div>
+              <div class="setting"><div><b>Μοντέλο</b><small>Το Sonnet είναι η καλύτερη ισορροπία ταχύτητας και ποιότητας.</small></div><select id="claudeModel" class="select"><option value="claude-sonnet-5-5">Claude Sonnet 5.5</option><option value="claude-opus-5-5">Claude Opus 5.5 (το πιο ικανό)</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (το πιο γρήγορο)</option></select></div>
+              <div class="setting"><div><b>Οι αλλαγές του Claude ως παρακολουθούμενες αλλαγές</b><small>Για να τις αποδεχτείς ή να τις απορρίψεις μία-μία.</small></div><label class="switch"><input type="checkbox" id="claudeTrack" /><span></span></label></div>
+              <div class="setting"><div><b>Δοκιμή σύνδεσης</b></div><button class="pill" data-cmd="claudeTest">Δοκιμή</button></div>
+            </section>
+            <section data-opt-page="updates" hidden>
+              <h3>Ενημερώσεις της Γραφίδας</h3>
+              <div class="setting"><div><b>Έλεγχος για ενημερώσεις</b><small>Πόσο συχνά να ψάχνει η Γραφίδα για νέα έκδοση.</small></div>
+                <select id="updFreq" class="select"><option value="monthly">Κάθε 1η του μήνα (προεπιλογή)</option><option value="weekly">Κάθε εβδομάδα</option><option value="daily">Κάθε μέρα</option><option value="launch">Σε κάθε άνοιγμα</option><option value="manual">Μόνο χειροκίνητα</option></select></div>
+              <div class="setting"><div><b>Αυτόματη εγκατάσταση ενημερώσεων</b><small>Η ενημέρωση κατεβαίνει στο παρασκήνιο και εγκαθίσταται όταν κλείσεις το πρόγραμμα.</small></div><label class="switch"><input type="checkbox" id="updAuto" checked /><span></span></label></div>
+              <div class="setting"><div><b>Τελευταίος έλεγχος</b><small id="updLast">—</small></div><button class="pill primary" data-cmd="checkUpdates"><i data-lucide="refresh-cw"></i> Έλεγχος τώρα</button></div>
+            </section>
+            <section data-opt-page="trust" hidden>
+              <h3>Ασφάλεια</h3>
+              <div class="setting"><div><b>Μακροεντολές</b><small>Οι μακροεντολές VBA δεν εκτελούνται ποτέ. Τα αρχεία .docm ανοίγουν με ασφάλεια χωρίς τον κώδικά τους.</small></div><span class="badge-ok">Πάντα απενεργοποιημένες</span></div>
+              <div class="setting"><div><b>Εικόνες από το διαδίκτυο</b><small>Φόρτωση εικόνων που βρίσκονται σε εξωτερικούς διακομιστές.</small></div><label class="switch"><input type="checkbox" id="optRemoteImg" checked /><span></span></label></div>
+              <div class="setting"><div><b>Εκκαθάριση πρόσφατων εγγράφων και αντιγράφων ανάκτησης</b></div><button class="pill danger" data-cmd="clearPrivate">Εκκαθάριση</button></div>
+            </section>
+          </div>
         </div>
       </div>
       <div class="bs-page" data-bs-page="about" hidden>
@@ -912,6 +1214,19 @@
     </div>
   </div>
 
+  <div class="mini-toolbar" id="miniBar" hidden>
+    <button data-cmd="bold" title="Έντονα"><i data-lucide="bold"></i></button>
+    <button data-cmd="italic" title="Πλάγια"><i data-lucide="italic"></i></button>
+    <button data-cmd="underline" title="Υπογράμμιση"><i data-lucide="underline"></i></button>
+    <button data-cmd="applyHighlight" title="Επισήμανση"><i data-lucide="highlighter"></i></button>
+    <button data-cmd="applyColor" title="Χρώμα"><i data-lucide="baseline"></i></button>
+    <button data-cmd="growFont" title="Μεγαλύτερο"><span class="txt-ico">A<sup>▲</sup></span></button>
+    <button data-cmd="shrinkFont" title="Μικρότερο"><span class="txt-ico">A<sup>▼</sup></span></button>
+    <span class="mb-sep"></span>
+    <button data-cmd="addComment" title="Σχόλιο"><i data-lucide="message-square-plus"></i></button>
+    <button data-cmd="link" title="Σύνδεσμος"><i data-lucide="link"></i></button>
+    <button data-cmd="claudeOnSelection" title="Ρώτα το Claude"><i data-lucide="sparkles"></i></button>
+  </div>
   <div class="toasts" id="toasts"></div>
   <dialog id="dlg"><form method="dialog" class="dlg"><h3 id="dlgTitle"></h3><div id="dlgBody"></div><div class="dlg-actions" id="dlgActions"></div></form></dialog>
   <div class="watermark-print" id="wmPrint" aria-hidden="true"></div>

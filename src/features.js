@@ -317,10 +317,11 @@ export const TableOfContents = Node.create({
   group: 'block',
   atom: true,
   selectable: true,
+  addAttributes() { return { maxLevel: { default: 3, parseHTML: (el) => +el.getAttribute('data-max') || 3 } }; },
   parseHTML() { return [{ tag: 'div[data-toc]' }]; },
-  renderHTML() { return ['div', { 'data-toc': '', class: 'toc' }]; },
+  renderHTML({ HTMLAttributes }) { return ['div', { 'data-toc': '', 'data-max': HTMLAttributes.maxLevel, class: 'toc' }]; },
   addNodeView() {
-    return ({ editor }) => {
+    return ({ editor, node }) => {
       const dom = document.createElement('div');
       dom.className = 'toc';
       dom.setAttribute('data-toc', '');
@@ -328,7 +329,7 @@ export const TableOfContents = Node.create({
       const render = () => {
         const items = [];
         editor.state.doc.descendants((n, pos) => {
-          if (n.type.name === 'heading' && n.attrs.level <= 3 && n.textContent.trim()) items.push({ level: n.attrs.level, text: n.textContent, pos });
+          if (n.type.name === 'heading' && n.attrs.level <= (node.attrs.maxLevel || 3) && n.textContent.trim()) items.push({ level: n.attrs.level, text: n.textContent, pos });
         });
         dom.innerHTML = '<div class="toc-title">Πίνακας περιεχομένων</div>' + (items.length
           ? items.map((i) => `<a class="toc-l${i.level}" data-pos="${i.pos}"><span class="t"></span><span class="dots"></span><span class="pg"></span></a>`).join('')

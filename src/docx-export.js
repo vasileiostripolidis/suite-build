@@ -6,7 +6,7 @@ import {
   Header, Footer, PageNumber, SectionType, TabStopType, UnderlineType, ColumnBreak, Bookmark, InternalHyperlink,
 } from 'docx';
 import { latexToOmml } from './latex-omml.js';
-import { latexToText, citationText, bibEntry, collectSources, CAPTION_LABEL } from './features2.js';
+import { latexToText, citationText, bibEntry, collectSources, CAPTION_LABEL, citeCfg } from './features2.js';
 
 const HEADINGS = [null, HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6];
 const ALIGN = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED };
@@ -58,15 +58,18 @@ async function imageData(src) {
 
 export async function htmlDocToDocx(json, page) {
   const contentWidthPx = page.contentWidthPx; // πλάτος κειμένου σε px (96dpi)
-  const theme = page.theme || { h1: '#2F2A8A', h2: '#2F2A8A', h3: '#3D3A5C', accent: '#5B45E0' };
-  const accentHex = toHex(theme.accent) || '5B45E0';
+  const theme = page.theme || { h1: '#2F2A8A', h2: '#2F2A8A', h3: '#3D3A5C', accent: '#1F6FEB' };
+  const accentHex = toHex(theme.accent) || '1F6FEB';
   const design = page.design || {};
   const capCount = {};
   const figures = [];
   (function walk(n) { if (n.type === 'paragraph' && n.attrs?.caption === 'figure') figures.push((n.content || []).map((c) => c.text || '').join('')); (n.content || []).forEach(walk); })(json);
   const sources = [];
   (function walk(n) { if (n.type === 'citation') { const k = JSON.stringify(n.attrs); if (!sources.some((x) => JSON.stringify(x) === k)) sources.push(n.attrs); } (n.content || []).forEach(walk); })(json);
-  sources.sort((a, b) => (a.author || '').localeCompare(b.author || '', 'el'));
+  if (design.citeStyle !== 'ieee') sources.sort((a, b) => (a.author || a.placeholder || '').localeCompare(b.author || b.placeholder || '', 'el'));
+  citeCfg.style = design.citeStyle || 'apa';
+  const indexTerms = [];
+  (function walk(n) { if (n.type === 'indexEntry') indexTerms.push(n.attrs); (n.content || []).forEach(walk); })(json);
   let listInstance = 0;
   let revId = 1;
   const commentIds = new Map(); // id → αριθμός
@@ -95,7 +98,10 @@ export async function htmlDocToDocx(json, page) {
         continue;
       }
       if (n.type === 'equation') { out.push(latexToOmml(n.attrs.latex)); continue; }
-      if (n.type === 'citation') { out.push(new TextRun({ text: citationText(n.attrs), ...extra })); continue; }
+      if (n.type === 'citation') { out.push(new TextRun({ text: citationText(n.attrs, sources.findIndex((x) => x.author === n.attrs.author && x.title === n.attrs.title && x.year === n.attrs.year) + 1), ...extra })); continue; }
+      if (n.type === 'indexEntry') continue;
+      if (n.type === 'mergeField') { out.push(new TextRun({ text: `«${n.attrs.name}»`, ...extra })); continue; }
+      if (n.type === 'docField') { out.push(new TextRun({ text: String((page.fieldValues || {})[n.attrs.kind] ?? ''), ...extra })); continue; }
       if (n.type === 'bookmark') { out.push(new Bookmark({ id: 'bm-' + n.attrs.name, children: [] })); continue; }
       if (n.type !== 'text') continue;
       // σχόλια: αρχή / τέλος περιοχής
@@ -234,9 +240,14 @@ export async function htmlDocToDocx(json, page) {
         return out;
       }
       case 'bibliography': {
-        const out = [new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun('Βιβλιογραφία')] })];
-        for (const src of sources) out.push(new Paragraph({ indent: { left: 720, hanging: 720 }, children: [new TextRun(bibEntry(src))] }));
+        const out = [new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(node.attrs?.title || 'Βιβλιογραφία')] })];
+        sources.forEach((src, i) => out.push(new Paragraph({ indent: { left: 720, hanging: 720 }, children: [new TextRun(bibEntry(src, i + 1))] })));
         return out;
+      }
+      case 'indexList': case 'authoritiesList': {
+        const kind = node.type === 'indexList' ? 'index' : 'authority';
+        const terms = [...new Set(indexTerms.filter((t) => t.kind === kind).map((t) => t.term))].sort((a, b) => a.localeCompare(b, 'el'));
+        return [new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(node.attrs?.title || (kind === 'index' ? 'Ευρετήριο' : 'Πίνακας πηγών'))] }), ...terms.map((t) => new Paragraph({ children: [new TextRun(t)] }))];
       }
       case 'tableOfFigures': {
         const out = [new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun('Πίνακας εικόνων')] })];
@@ -309,7 +320,7 @@ export async function htmlDocToDocx(json, page) {
               shading: c.attrs?.background ? { type: ShadingType.CLEAR, color: 'auto', fill: toHex(c.attrs.background) }
                 : (ri === 0 && ['header', 'banded'].includes(tstyle)) ? { type: ShadingType.CLEAR, color: 'auto', fill: accentHex }
                   : (ri === 0 && tstyle === 'dark') ? { type: ShadingType.CLEAR, color: 'auto', fill: '1F2937' }
-                    : (ri > 0 && ri % 2 === 0 && ['banded', 'dark'].includes(tstyle)) ? { type: ShadingType.CLEAR, color: 'auto', fill: tstyle === 'dark' ? 'F3F4F6' : 'EDE9FE' }
+                    : (ri > 0 && ri % 2 === 0 && ['banded', 'dark'].includes(tstyle)) ? { type: ShadingType.CLEAR, color: 'auto', fill: tstyle === 'dark' ? 'F3F4F6' : 'DBEAFE' }
                       : c.type === 'tableHeader' ? { type: ShadingType.CLEAR, color: 'auto', fill: 'ECEBFF' } : undefined,
               borders: tstyle === 'plain' ? noBorders : tstyle === 'minimal' ? { top: nb, left: nb, right: nb, bottom: { style: BorderStyle.SINGLE, size: ri === 0 ? 12 : 4, color: ri === 0 ? '374151' : 'D1D5DB' } } : undefined,
             }));
@@ -386,7 +397,7 @@ export async function htmlDocToDocx(json, page) {
     ...(design.pageColor ? { background: { color: toHex(design.pageColor) } } : {}),
     styles: {
       default: {
-        document: { run: { font: design.bodyFont || 'Calibri', size: 22 }, paragraph: { spacing: { after: Math.round(parseFloat((design.pspace || '8|1.15').split('|')[0]) * 20), line: Math.round(parseFloat((design.pspace || '8|1.15').split('|')[1]) * 240), lineRule: LineRuleType.AUTO } } },
+        document: { run: { font: design.bodyFont || 'Calibri', size: Math.round((design.bodySize || 11) * 2) }, paragraph: { spacing: { after: Math.round(parseFloat((design.pspace || '8|1.15').split('|')[0]) * 20), line: Math.round(parseFloat((design.pspace || '8|1.15').split('|')[1]) * 240), lineRule: LineRuleType.AUTO } } },
         heading1: { run: { size: 32, bold: true, color: toHex(theme.h1), ...(design.headFont ? { font: design.headFont } : {}) }, paragraph: { spacing: { before: 240, after: 80 } } },
         heading2: { run: { size: 26, bold: true, color: toHex(theme.h2), ...(design.headFont ? { font: design.headFont } : {}) }, paragraph: { spacing: { before: 200, after: 80 } } },
         heading3: { run: { size: 24, bold: true, color: toHex(theme.h3), ...(design.headFont ? { font: design.headFont } : {}) }, paragraph: { spacing: { before: 160, after: 60 } } },

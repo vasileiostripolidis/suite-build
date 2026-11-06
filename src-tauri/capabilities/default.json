@@ -3,7 +3,8 @@
   "identifier": "default",
   "description": "Δικαιώματα του κύριου παραθύρου",
   "windows": [
-    "main"
+    "main",
+    "doc-*"
   ],
   "permissions": [
     "core:default",
@@ -19,6 +20,8 @@
     "core:window:allow-toggle-maximize",
     "core:window:allow-close",
     "core:window:allow-start-dragging",
-    "core:window:allow-is-maximized"
+    "core:window:allow-is-maximized",
+    "core:webview:allow-create-webview-window",
+    "core:window:allow-create"
   ]
 }
