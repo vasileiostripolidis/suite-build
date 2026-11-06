@@ -31,10 +31,13 @@ export function applyPage() {
   if (!ps) { ps = document.createElement('style'); ps.id = 'printPageStyle'; document.head.appendChild(ps); }
   const mm = (d.m / 96) * 25.4;
   const css = (t) => '"' + String(t || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').split(/(\{page\}|\{total\})/).map((p) => (p === '{page}' ? '" counter(page) "' : p === '{total}' ? '" counter(pages) "' : p)).join('') + '"';
-  const box = (pos, t) => (t ? `@${pos} { content: ${css(t)}; font: 9pt Calibri, sans-serif; color: #777; }` : '');
+  // Όλα τα πλαίσια περιθωρίου ορίζονται πάντα (έστω κενά): έτσι ο εκτυπωτής δεν προσθέτει δικές του κεφαλίδες
+  // (ημερομηνία, τίτλο παραθύρου, διεύθυνση, αριθμό σελίδας).
+  const box = (pos, t) => `@${pos} { content: ${css(t)}; font: 9pt Calibri, sans-serif; color: #777; }`;
   const { header: h, footer: f } = state.page;
   ps.textContent = `@media print { @page { size: ${d.w * 0.2646}mm ${d.h * 0.2646}mm; margin: ${mm}mm;
-    ${box('top-left', h.left)} ${box('top-right', h.right)} ${box('bottom-left', f.left)} ${box('bottom-right', f.right)} } }`;
+    ${box('top-left', h.left)} ${box('top-center', '')} ${box('top-right', h.right)}
+    ${box('bottom-left', f.left)} ${box('bottom-center', '')} ${box('bottom-right', f.right)} } }`;
   drawRuler();
   applyDesign();
   setTimeout(() => { setZoom(state.zoom); layoutPageBreaks(editor); refreshStatus(); }, 50);

@@ -1,6 +1,6 @@
 [package]
 name = "grafida"
-version = "1.2.1"
+version = "1.2.2"
 description = "Γραφίδα — ελαφρύς επεξεργαστής κειμένου"
 edition = "2021"
 
@@ -20,6 +20,7 @@ tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 fontdb = { version = "0.24.0", default-features = false, features = ["fs", "memmap"] }
+tauri-plugin-opener = "2"
 
 # Μικρό και γρήγορο εκτελέσιμο
 [profile.release]

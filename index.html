@@ -1006,7 +1006,7 @@
       <div class="claude-setup" id="claudeSetup" hidden>
         <p>Για να δουλέψει ο βοηθός χρειάζεται ένα <b>κλειδί API</b> από την Anthropic.</p>
         <ol>
-          <li>Άνοιξε το <b>console.anthropic.com</b> και συνδέσου.</li>
+          <li>Πάτα <a href="#" data-cmd="claudeGetKey"><b>Απόκτηση κλειδιού</b></a> και συνδέσου με τον λογαριασμό σου στην Anthropic.</li>
           <li>Πήγαινε <b>API Keys → Create Key</b> και αντέγραψε το κλειδί.</li>
           <li>Επικόλλησέ το εδώ:</li>
         </ol>
@@ -1173,6 +1173,7 @@
               <div class="setting"><div><b>Κλειδί API της Anthropic</b><small>Από το console.anthropic.com → API Keys. Αποθηκεύεται μόνο σε αυτόν τον υπολογιστή.</small></div><input id="claudeKey" class="select" type="password" placeholder="sk-ant-…" style="width:260px" /></div>
               <div class="setting"><div><b>Μοντέλο</b><small>Το Sonnet είναι η καλύτερη ισορροπία ταχύτητας και ποιότητας.</small></div><select id="claudeModel" class="select"><option value="claude-sonnet-5-5">Claude Sonnet 5.5</option><option value="claude-opus-5-5">Claude Opus 5.5 (το πιο ικανό)</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (το πιο γρήγορο)</option></select></div>
               <div class="setting"><div><b>Οι αλλαγές του Claude ως παρακολουθούμενες αλλαγές</b><small>Για να τις αποδεχτείς ή να τις απορρίψεις μία-μία.</small></div><label class="switch"><input type="checkbox" id="claudeTrack" /><span></span></label></div>
+              <div class="setting"><div><b>Απόκτηση κλειδιού</b><small>Ανοίγει τη σελίδα κλειδιών της Anthropic στον browser σου.</small></div><button class="pill" data-cmd="claudeGetKey">Άνοιγμα</button></div>
               <div class="setting"><div><b>Δοκιμή σύνδεσης</b></div><button class="pill" data-cmd="claudeTest">Δοκιμή</button></div>
             </section>
             <section data-opt-page="updates" hidden>

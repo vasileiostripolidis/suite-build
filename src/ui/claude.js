@@ -4,6 +4,7 @@ import { $, $$, commands, escHtml, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { toast } from '../app/ui.js';
 import { layoutPageBreaks } from '../editor/layout.js';
+import * as P from '../core/platform.js';
 
 /* ---------- Claude ---------- */
 const claude = { history: [] };
@@ -82,5 +83,6 @@ export function init() {
   commands.claudeSend = () => claudeSend();
   $('#claudePrompt').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); claudeSend(); } });
   $$('.claude-chips [data-ai]').forEach((b) => b.addEventListener('click', () => claudeSend(b.dataset.ai)));
+  commands.claudeGetKey = () => P.openUrl('https://console.anthropic.com/settings/keys');
   commands.claudeTest = async () => { try { await callClaude('Απάντησε μόνο με: ΟΚ', [{ role: 'user', content: 'Δοκιμή' }], 20); toast('✓ Η σύνδεση με το Claude λειτουργεί.'); } catch (e) { toast(escHtml(e.message), null, true); } };
 }

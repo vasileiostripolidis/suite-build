@@ -106,6 +106,13 @@ export async function setWindowTitle(t) {
   document.title = t;
 }
 
+/** Ανοίγει μια διεύθυνση στον προεπιλεγμένο browser του υπολογιστή. */
+export async function openUrl(url) {
+  if (!/^(https?:|mailto:|tel:)/i.test(url)) return;
+  if (isDesktop) { const { openUrl: open } = await import('@tauri-apps/plugin-opener'); return open(url); }
+  window.open(url, '_blank', 'noopener');
+}
+
 export async function appVersion() {
   if (!isDesktop) return 'web';
   const { app } = await T();

@@ -6,6 +6,7 @@ import { closeBackstage, newDoc, openDoc, save } from './file.js';
 import { closeFind, openFind } from './find.js';
 import { applyStyle, loadFonts } from './home.js';
 import { setView } from './view.js';
+import * as P from '../core/platform.js';
 
 
 
@@ -43,7 +44,7 @@ export function init() {
     e.preventDefault();
     const href = a.getAttribute('href');
     if (href.startsWith('#')) document.getElementById(href.slice(1))?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    else window.open(href, '_blank', 'noopener');
+    else P.openUrl(href);
   });
   /* ---------- Επιπλέον συντομεύσεις ---------- */
   document.addEventListener('keydown', (e) => {

@@ -88,10 +88,10 @@ button, input, select { font: inherit; color: inherit; }
 .search-pill .lucide { width: 15px; height: 15px; }
 .top-right { display: flex; align-items: center; gap: 2px; height: 100%; }
 .winctl { display: flex; height: 100%; margin-left: 6px; }
-.winctl button { width: 46px; height: 100%; border: 0; background: none; color: #fff; display: grid; place-items: center; cursor: pointer; }
+.winctl button { width: 52px; height: 100%; border: 0; background: none; color: #fff; display: grid; place-items: center; cursor: pointer; }
 .winctl button:hover { background: rgba(255,255,255,.15); }
 .winctl button.close:hover { background: #e81123; }
-.winctl svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.1; }
+.winctl svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 
 /* ---------- tabs (σε στυλ επεξεργαστή κειμένου) ---------- */
 .tabs { display: flex; align-items: flex-end; gap: 0; padding: 4px 14px 0; flex: none; height: 38px; }
@@ -794,9 +794,10 @@ dialog { max-width: 620px; }
 #fontList button:hover, #fontList button.kb { background: var(--hover); }
 #fontList .menu-h { position: sticky; top: -4px; background: var(--surface); z-index: 1; }
 /* κατακόρυφος χάρακας */
-.doc-row { display: flex; justify-content: center; align-items: flex-start; gap: 8px; }
+.doc-row { position: relative; display: flex; justify-content: center; align-items: flex-start; padding: 0 34px; }
 .doc-row .zoomer { margin-left: 0; margin-right: 0; }
-.vruler-wrap { position: sticky; left: 0; margin-top: 6px; flex: none; z-index: 3; }
+/* ο κατακόρυφος χάρακας μένει στην αριστερή άκρη του παραθύρου, όχι κολλημένος στη σελίδα */
+.vruler-wrap { position: absolute; left: 6px; top: 6px; z-index: 3; }
 .vruler-wrap canvas { display: block; border-radius: 4px; }
 .web-layout .vruler-wrap, .read-mode .vruler-wrap, .focus-mode .vruler-wrap, .outline-view .vruler-wrap, .draft-view .vruler-wrap { display: none; }
 /* βοηθός Claude */
@@ -948,3 +949,8 @@ dialog { max-width: 620px; }
 .ribbon.c3 .btn.big span { display: none; }
 .ribbon.c3 .btn.big { min-width: 40px; height: 66px; }
 .ribbon.c3 .themes .theme-card:nth-child(n+5) { display: none; }
+
+/* η κορδέλα απλώνεται σε όλο το πλάτος της οθόνης (οι ομάδες μοιράζονται τον χώρο, τα κουμπιά δεν τεντώνονται) */
+.panel.active > .group { flex: 1 0 auto; align-items: center; }
+.panel.active > .group > * { max-width: 100%; }
+@media print { .ProseMirror .is-empty::before, .ProseMirror .is-editor-empty::before { content: none !important; } }
