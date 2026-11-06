@@ -21,9 +21,9 @@ function pasteItem(it, mode = 'keep') {
   if (mode === 'text' || !it.html) return insertPlain(it.text);
   ch().insertContent(mode === 'merge' ? mergeHtml(it.html) : it.html).run();
 }
-function insertPlain(t) { ch().insertContent(t.split(/\r?\n/).map((l) => ({ type: 'paragraph', content: l ? [{ type: 'text', text: l }] : [] }))).run(); }
+export function insertPlain(t) { ch().insertContent(t.split(/\r?\n/).map((l) => ({ type: 'paragraph', content: l ? [{ type: 'text', text: l }] : [] }))).run(); }
 /** «Συγχώνευση μορφοποίησης»: κρατά δομή και έντονα/πλάγια, πετά γραμματοσειρές, χρώματα, μεγέθη. */
-function mergeHtml(html) {
+export function mergeHtml(html) {
   const d = document.createElement('div'); d.innerHTML = html;
   d.querySelectorAll('[style]').forEach((e) => e.removeAttribute('style'));
   d.querySelectorAll('font,span').forEach((e) => e.replaceWith(...e.childNodes));
@@ -61,7 +61,7 @@ async function pasteSpecial() {
   else if (as === 'link') { const u = c.text.trim(); ch().insertContent({ type: 'text', text: u, marks: [{ type: 'link', attrs: { href: u } }] }).run(); }
   else if (as === 'pic') ch().setImage({ src: textToImage(c.text) }).run();
 }
-function textToImage(text) {
+export function textToImage(text) {
   const lines = text.split(/\r?\n/).slice(0, 60); const cv = document.createElement('canvas'); const x = cv.getContext('2d');
   x.font = '15px Calibri, Arial, sans-serif'; const w = Math.min(1400, Math.max(40, ...lines.map((l) => x.measureText(l).width)) + 16);
   cv.width = w; cv.height = lines.length * 20 + 12; x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#000'; x.font = '15px Calibri, Arial, sans-serif';

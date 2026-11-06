@@ -81,11 +81,21 @@ async function pasteFromClipboard() {
 }
 export function setFontSize(pt) { if (pt && pt >= 1 && pt <= 400) ch().setFontSize(pt + 'pt').run(); }
 // Πινέλο μορφοποίησης
-export function togglePainter() {
-  if (state.painter) { state.painter = null; document.body.classList.remove('painter-on'); refreshToolbar(); return; }
+const PARA_KEYS = ['textAlign', 'lineHeight', 'indent', 'indentRight', 'firstLine', 'spaceBefore', 'spaceAfter', 'shading', 'lineRule', 'contextual', 'pBorder', 'dir'];
+export function copyFormat() {
   const marks = editor.state.selection.$from.marks().filter((m) => !['link', 'comment', 'insertion', 'deletion'].includes(m.type.name));
   const para = editor.state.selection.$from.parent;
-  state.painter = { marks: marks.map((m) => ({ type: m.type.name, attrs: m.attrs })), textAlign: para.attrs.textAlign, lineHeight: para.attrs.lineHeight };
+  return { marks: marks.map((m) => ({ type: m.type.name, attrs: m.attrs })), para: Object.fromEntries(PARA_KEYS.filter((k) => k in para.attrs).map((k) => [k, para.attrs[k]])), paraType: para.type.name };
+}
+export function pasteFormat(p, wholePara = false) {
+  let c = editor.chain().focus();
+  if (!editor.state.selection.empty || !wholePara) { c = c.unsetAllMarks(); for (const m of p.marks) c = c.setMark(m.type, m.attrs); }
+  for (const t of ['paragraph', 'heading']) c = c.updateAttributes(t, p.para);
+  c.run();
+}
+export function togglePainter(sticky = false) {
+  if (state.painter) { state.painter = null; document.body.classList.remove('painter-on'); refreshToolbar(); return; }
+  state.painter = { ...copyFormat(), sticky };
   document.body.classList.add('painter-on');
   refreshToolbar();
   toast('Επίλεξε το κείμενο όπου θέλεις να εφαρμοστεί η μορφοποίηση.');
@@ -120,11 +130,8 @@ export function init() {
     setTimeout(() => {
       if (editor.state.selection.empty) return;
       const p = state.painter;
-      let c = editor.chain().focus().unsetAllMarks();
-      for (const m of p.marks) c = c.setMark(m.type, m.attrs);
-      if (p.textAlign) c = c.setTextAlign(p.textAlign);
-      c.run();
-      state.painter = null; document.body.classList.remove('painter-on'); refreshToolbar();
+      pasteFormat(p);
+      if (!p.sticky) { state.painter = null; document.body.classList.remove('painter-on'); refreshToolbar(); }
     }, 0);
   });
   Object.assign(commands, {
@@ -132,7 +139,7 @@ export function init() {
     undo: () => ch().undo().run(), redo: () => ch().redo().run(),
     cut: () => { editor.commands.focus(); document.execCommand('cut'); },
     copy: () => { editor.commands.focus(); document.execCommand('copy'); },
-    paste: pasteFromClipboard, painter: togglePainter,
+    paste: pasteFromClipboard, painter: () => togglePainter(false),
     bold: () => ch().toggleBold().run(), italic: () => ch().toggleItalic().run(),
     underline: () => ch().toggleUnderline().run(), strike: () => ch().toggleStrike().run(),
     subscript: () => ch().unsetSuperscript().toggleSubscript().run(), superscript: () => ch().unsetSubscript().toggleSuperscript().run(),

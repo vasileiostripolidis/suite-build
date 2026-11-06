@@ -127,7 +127,7 @@ export const CharFormat = Extension.create({
         underlineStyle: {
           default: null,
           parseHTML: (el) => el.getAttribute('data-underline'),
-          renderHTML: (a) => (a.underlineStyle ? { 'data-underline': a.underlineStyle, style: `text-decoration-line:underline;text-decoration-style:${a.underlineStyle === 'thick' ? 'solid' : a.underlineStyle};${a.underlineStyle === 'thick' ? 'text-decoration-thickness:2.5px;' : ''}` } : {}),
+          renderHTML: (a) => (a.underlineStyle ? { 'data-underline': a.underlineStyle, style: `text-decoration-line:underline;text-decoration-style:${['thick', 'words', 'dotDash', 'dotDotDash', 'longDash'].includes(a.underlineStyle) ? ({ dotDash: 'dashed', dotDotDash: 'dotted', longDash: 'dashed' }[a.underlineStyle] || 'solid') : a.underlineStyle};${a.underlineStyle === 'thick' ? 'text-decoration-thickness:2.5px;' : ''}` } : {}),
         },
         doubleStrike: {
           default: null,

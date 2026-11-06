@@ -19,6 +19,11 @@ export const BUILTIN = {
   subtitle: { name: 'Υπότιτλος', type: 'linked', quick: true, basedOn: 'p', next: 'p' },
   h3: { name: 'Επικεφαλίδα 3', type: 'linked', quick: true, basedOn: 'p', next: 'p', alias: 'H3' },
   h4: { name: 'Επικεφαλίδα 4', type: 'linked', quick: false, basedOn: 'p', next: 'p' },
+  h5: { name: 'Επικεφαλίδα 5', type: 'linked', quick: false, basedOn: 'p', next: 'p', font: { color: '#1f4e79' } },
+  h6: { name: 'Επικεφαλίδα 6', type: 'linked', quick: false, basedOn: 'p', next: 'p', font: { italic: true, color: '#1f4e79' } },
+  h7: { name: 'Επικεφαλίδα 7', type: 'linked', quick: false, basedOn: 'p', next: 'p', font: { italic: true, color: '#1f3864' }, para: { before: 2, after: 0 } },
+  h8: { name: 'Επικεφαλίδα 8', type: 'linked', quick: false, basedOn: 'p', next: 'p', font: { size: 10.5, color: '#272727' }, para: { before: 2, after: 0 } },
+  h9: { name: 'Επικεφαλίδα 9', type: 'linked', quick: false, basedOn: 'p', next: 'p', font: { size: 10.5, italic: true, color: '#272727' }, para: { before: 2, after: 0 } },
   quote: { name: 'Απόσπασμα', type: 'linked', quick: true, basedOn: 'p' },
   intense: { name: 'Έντονο απόσπασμα', type: 'linked', quick: true, basedOn: 'p' },
   listpara: { name: 'Παράγραφος λίστας', type: 'paragraph', quick: true, basedOn: 'p' },
@@ -44,7 +49,7 @@ export function allStyles() {
 const hidden = () => store.get('hiddenQuick', []);
 
 /* ---------- CSS από τους ορισμούς ---------- */
-const SEL = { p: '.ProseMirror p:not([data-pstyle]):not(.doc-title-style)', h1: '.ProseMirror h1', h2: '.ProseMirror h2', h3: '.ProseMirror h3', h4: '.ProseMirror h4', title: '.ProseMirror p.doc-title-style', code: '.ProseMirror pre' };
+const SEL = { p: '.ProseMirror p:not([data-pstyle]):not(.doc-title-style)', h1: '.ProseMirror h1', h2: '.ProseMirror h2', h3: '.ProseMirror h3', h4: '.ProseMirror h4', h5: '.ProseMirror h5', h6: '.ProseMirror h6', title: '.ProseMirror p.doc-title-style', code: '.ProseMirror pre' };
 function cssFor(s) {
   const f = s.font || {}; const p = s.para || {}; const c = [];
   if (f.family) c.push(`font-family:"${f.family}",sans-serif`); if (f.size) c.push(`font-size:${f.size}pt`);
@@ -97,7 +102,8 @@ export function applyStyleById(id) {
   if (s.type === 'list') return applyListStyle(s);
   const c = ch();
   if (id === 'code') return c.toggleCodeBlock().run();
-  if (/^h\d$/.test(id)) return c.setHeading({ level: +id[1] }).run();
+  if (/^h[1-6]$/.test(id)) return c.setHeading({ level: +id[1] }).run();
+  if (/^h[7-9]$/.test(id)) return c.setParagraph().updateAttributes('paragraph', { pstyle: id, outlineLvl: +id[1], titleStyle: false }).run();
   c.setParagraph().updateAttributes('paragraph', { titleStyle: id === 'title', pstyle: ['p', 'title'].includes(id) ? null : id }).run();
 }
 function applyListStyle(s) {

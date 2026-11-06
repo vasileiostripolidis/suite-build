@@ -62,7 +62,7 @@ export function applyPage() {
   let ps = document.getElementById('printPageStyle');
   if (!ps) { ps = document.createElement('style'); ps.id = 'printPageStyle'; document.head.appendChild(ps); }
   const mm = (px) => ((px / 96) * 25.4).toFixed(2) + 'mm';
-  const css = (t) => '"' + String(t || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').split(/(\{page\}|\{total\})/).map((p) => (p === '{page}' ? '" counter(page) "' : p === '{total}' ? '" counter(pages) "' : p)).join('') + '"';
+  const css = (t) => '"' + String(t || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').split(/(\{page\}|\{total\})/).map((p) => (p === '{page}' ? `" counter(page${{ lowerRoman: ', lower-roman', upperRoman: ', upper-roman', lowerLetter: ', lower-alpha', upperLetter: ', upper-alpha' }[state.page.pageNum?.fmt] || ''}) "` : p === '{total}' ? '" counter(pages) "' : p)).join('') + '"';
   // Όλα τα πλαίσια περιθωρίου ορίζονται πάντα (έστω κενά): έτσι ο εκτυπωτής δεν προσθέτει δικές του κεφαλίδες
   // (ημερομηνία, τίτλο παραθύρου, διεύθυνση, αριθμό σελίδας).
   const box = (pos, t) => `@${pos} { content: ${css(t)}; font: 9pt Calibri, sans-serif; color: #777; }`;

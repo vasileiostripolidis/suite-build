@@ -184,7 +184,12 @@ export async function htmlDocToDocx(json, page) {
             if (a.fontSize) o.size = toHalfPoints(a.fontSize);
             if (a.fontFamily) o.font = firstFont(a.fontFamily);
             if (a.backgroundColor) o.shading = { type: ShadingType.CLEAR, color: 'auto', fill: toHex(a.backgroundColor) };
-            if (a.underlineStyle) o.underline = { type: { double: UnderlineType.DOUBLE, thick: UnderlineType.THICK, dotted: UnderlineType.DOTTED, dashed: UnderlineType.DASH, wavy: UnderlineType.WAVE }[a.underlineStyle] || UnderlineType.SINGLE };
+            if (a.underlineStyle) o.underline = { type: { double: UnderlineType.DOUBLE, thick: UnderlineType.THICK, dotted: UnderlineType.DOTTED, dashed: UnderlineType.DASH, wavy: UnderlineType.WAVE, dotDash: UnderlineType.DOTDASH, dotDotDash: UnderlineType.DOTDOTDASH, longDash: UnderlineType.DASHLONG, words: UnderlineType.WORDS }[a.underlineStyle] || UnderlineType.SINGLE, ...(a.underlineColor ? { color: toHex(a.underlineColor) } : {}) };
+            else if (a.underlineColor && o.underline) o.underline = { ...o.underline, color: toHex(a.underlineColor) };
+            if (a.charScale && a.charScale !== 100) o.scale = a.charScale;
+            if (a.kerning) o.kern = 16;
+            if (a.position) o.position = `${a.position}pt`;
+            if (a.gradient && !a.color) o.color = toHex(String(a.gradient).split(',')[0].trim());
             if (a.doubleStrike) { o.doubleStrike = true; o.strike = false; }
             if (a.fontVariant === 'small-caps') o.smallCaps = true;
             if (a.textTransform === 'uppercase') o.allCaps = true;
@@ -226,7 +231,9 @@ export async function htmlDocToDocx(json, page) {
     const o = { ...extra };
     if (a.textAlign && ALIGN[a.textAlign]) o.alignment = ALIGN[a.textAlign];
     const sp = {};
-    if (a.lineHeight) { const lh = parseFloat(a.lineHeight); if (lh) { sp.line = Math.round(lh * 240); sp.lineRule = LineRuleType.AUTO; } }
+    if (a.lineHeight) { const lh = parseFloat(a.lineHeight); if (lh && /pt$/.test(String(a.lineHeight))) { sp.line = Math.round(lh * 20); sp.lineRule = a.lineRule === 'atLeast' ? LineRuleType.AT_LEAST : LineRuleType.EXACT; } else if (lh) { sp.line = Math.round(lh * 240); sp.lineRule = LineRuleType.AUTO; } }
+    if (a.outlineLvl) o.outlineLevel = a.outlineLvl - 1;
+    if (a.contextual) o.contextualSpacing = true;
     if (a.spaceBefore != null) sp.before = Math.round(a.spaceBefore * 20);
     if (a.spaceAfter != null) sp.after = Math.round(a.spaceAfter * 20);
     if (Object.keys(sp).length) o.spacing = { ...(o.spacing || {}), ...sp };
@@ -538,7 +545,7 @@ export async function htmlDocToDocx(json, page) {
         ...(i > 0 ? { type: { nextPage: SectionType.NEXT_PAGE, evenPage: SectionType.EVEN_PAGE, oddPage: SectionType.ODD_PAGE }[sec.type] || SectionType.CONTINUOUS } : {}),
         page: {
           size: (() => { const land = sec.sect.orientation ? sec.sect.orientation === 'landscape' : page.landscape; const sw = Math.min(page.wTw, page.hTw); const sh = Math.max(page.wTw, page.hTw); return { width: sw, height: sh, orientation: land ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT }; })(),
-          ...(sec.sect.pgStart ? { pageNumbers: { start: sec.sect.pgStart } } : {}),
+          ...(sec.sect.pgStart || (i === 0 && page.pageNum && (page.pageNum.start > 1 || page.pageNum.fmt))) ? { pageNumbers: { ...(sec.sect.pgStart || (i === 0 && page.pageNum?.start > 1) ? { start: sec.sect.pgStart || page.pageNum.start } : {}), ...(page.pageNum?.fmt ? { formatType: { lowerRoman: 'lowerRoman', upperRoman: 'upperRoman', lowerLetter: 'lowerLetter', upperLetter: 'upperLetter', dash: 'numberInDash' }[page.pageNum.fmt] || 'decimal' } : {}) } } : {},
           margin: { top: (page.margins?.t ?? page.marginTw) - (page.gutterT || 0), bottom: page.margins?.b ?? page.marginTw, left: (page.margins?.l ?? page.marginTw) - (page.gutterL || 0), right: page.margins?.r ?? page.marginTw, header: su.headerDist != null ? Math.round(su.headerDist * 567) : 708, footer: su.footerDist != null ? Math.round(su.footerDist * 567) : 708, gutter: page.gutter || 0 },
           ...(pageBorders ? { borders: { ...pageBorders } } : {}),
         },

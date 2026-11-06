@@ -38,6 +38,8 @@ import { init as initDraw17 } from './ui/draw17.js';
 import { init as initFormats18 } from './ui/formats18.js';
 import { init as initCustomize19 } from './ui/customize19.js';
 import { init as initSec20 } from './ui/sec20.js';
+import { init as initPartB1 } from './ui/partB1.js';
+import { init as initPartB2 } from './ui/partB2.js';
 import { highlightActiveComment, refreshSidesSoon } from './ui/panes.js';
 import { renderReviewPaneSoon } from './ui/review.js';
 import * as P from './core/platform.js';
@@ -106,6 +108,8 @@ initDraw17();
 initFormats18();
 initCustomize19();
 initSec20();
+initPartB1();
+initPartB2();
 
 if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands, pdfTools: () => import('./ui/print.js').then((m) => m.pdfTools), pdfLib: () => import('pdf-lib'), docx: async () => ({ ...(await import('./io/docx-export.js')), ...(await import('./io/docx-import.js')) }), pageForExport: () => import('./ui/file.js').then((m) => m.pageForExport?.()) };
 /* ================= Startup ================= */

@@ -27,6 +27,7 @@ import { ExtraFormat, Ruby } from '../editor/extras.js';
 import { TabStops } from '../editor/tabstops.js';
 import { OnlineVideo, FileObject } from '../editor/media.js';
 import { ContentControl } from '../editor/contentcontrol.js';
+import { PartBAttrs } from '../editor/partb.js';
 import { Sheet } from '../editor/sheet.js';
 import { OutlineFold, Syllables } from '../editor/viewext.js';
 
@@ -57,7 +58,7 @@ export const editor = new Editor({
     PageBreak, ParagraphFormat, Search,
     Insertion, Deletion, TrackChanges, FormatChange, Comment, Footnote, Columns, TableOfContents,
     CharFormat, ParagraphExtra, Equation, TextBox, ColumnBreak, Bookmark, Citation, Bibliography, TableOfFigures, TableExtra,
-    IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect, PageLayoutAttr, ExtraFormat, Ruby, TabStops, OnlineVideo, FileObject, Sheet, OutlineFold, Syllables, ContentControl, ProofingAttrs,
+    IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect, PageLayoutAttr, ExtraFormat, Ruby, TabStops, OnlineVideo, FileObject, Sheet, OutlineFold, Syllables, ContentControl, ProofingAttrs, PartBAttrs,
   ],
   content: '<p></p>',
   autofocus: true,
