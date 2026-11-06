@@ -135,41 +135,100 @@ function pageForExport() {
   const d = pageDims();
   return { wTw: d.wTw, hTw: d.hTw, landscape: d.land, marginTw: d.m * 15, contentWidthPx: d.w - 2 * d.m, header: state.page.header, footer: state.page.footer, design: state.page.design, theme: THEMES[state.page.design?.theme] || THEMES.grafida, props: state.page.props, fieldValues: fieldCtx.values() };
 }
-export async function serialize(name) {
+/** Οι τύποι του «Αποθήκευση ως», με τη σειρά του Word. `read`: η εφαρμογή μπορεί να τον ξανανοίξει. */
+export const SAVE_FORMATS = [
+  { id: 'docx', ext: 'docx', name: 'Έγγραφο Word (*.docx)', desc: 'Η κανονική μορφή του Word. Κρατά όλη τη μορφοποίηση.', read: true },
+  { id: 'docm', ext: 'docm', name: 'Έγγραφο Word με δυνατότητα μακροεντολών (*.docm)', desc: 'Όπως το .docx, για έγγραφα με μακροεντολές (το DOC δεν εκτελεί μακροεντολές).', read: true },
+  { id: 'dotx', ext: 'dotx', name: 'Πρότυπο Word (*.dotx)', desc: 'Πρότυπο για νέα έγγραφα.', read: true },
+  { id: 'dotm', ext: 'dotm', name: 'Πρότυπο Word με δυνατότητα μακροεντολών (*.dotm)', desc: 'Πρότυπο με μακροεντολές.', read: true },
+  { id: 'pdf', ext: 'pdf', name: 'PDF (*.pdf)', desc: 'Για αποστολή και εκτύπωση· φαίνεται ίδιο σε κάθε υπολογιστή.' },
+  { id: 'mht', ext: 'mht', name: 'Ιστοσελίδα μονού αρχείου (*.mht; *.mhtml)', desc: 'Η σελίδα και οι εικόνες της σε ένα αρχείο.' },
+  { id: 'html', ext: 'htm', name: 'Ιστοσελίδα (*.htm; *.html)', desc: 'Για δημοσίευση στο διαδίκτυο.', read: true },
+  { id: 'htmlf', ext: 'htm', name: 'Ιστοσελίδα, φιλτραρισμένη (*.htm; *.html)', desc: 'Καθαρή HTML, χωρίς σχόλια, αλλαγές και ειδικές πληροφορίες της εφαρμογής.', read: true },
+  { id: 'rtf', ext: 'rtf', name: 'Μορφή εμπλουτισμένου κειμένου (*.rtf)', desc: 'Ανοίγει σχεδόν σε κάθε επεξεργαστή κειμένου (WordPad, παλιές εκδόσεις Word).' },
+  { id: 'txt', ext: 'txt', name: 'Απλό κείμενο (*.txt)', desc: 'Μόνο το κείμενο, χωρίς μορφοποίηση (UTF-8).', read: true },
+  { id: 'xml', ext: 'xml', name: 'Έγγραφο XML του Word (*.xml)', desc: 'Όλο το έγγραφο Word σε ένα αρχείο XML.' },
+  { id: 'odt', ext: 'odt', name: 'Κείμενο OpenDocument (*.odt)', desc: 'Για LibreOffice, OpenOffice και Google Docs.' },
+  { id: 'md', ext: 'md', name: 'Markdown (*.md)', desc: 'Απλό κείμενο με σήμανση μορφοποίησης.', read: true },
+];
+const fmtByExt = (ext) => SAVE_FORMATS.find((f) => f.ext === ext || (ext === 'html' && f.id === 'html') || (ext === 'mhtml' && f.id === 'mht'));
+
+export async function serialize(name, formatId) {
   const ext = name.split('.').pop().toLowerCase();
-  if (ext === 'txt') return new TextEncoder().encode(editor.getText({ blockSeparator: '\n' }));
-  if (ext === 'md') return new TextEncoder().encode(jsonToMd(editor.getJSON()));
-  if (ext === 'html' || ext === 'htm') {
-    const title = escHtml(name.replace(/\.[^.]+$/, ''));
-    return new TextEncoder().encode(`<!DOCTYPE html>\n<html lang="el"><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;max-width:800px;margin:40px auto;line-height:1.4}table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 8px}img{max-width:100%}ins{color:#0f7b3f}del{color:#c62828}.comment-mark{background:#fff3c4}</style></head><body>${editor.getHTML()}</body></html>`);
-  }
+  const id = formatId || fmtByExt(ext)?.id || 'docx';
+  const title = name.replace(/\.[^.]+$/, '');
+  const F = () => import('../io/formats.js');
+  if (id === 'txt') return new TextEncoder().encode(editor.getText({ blockSeparator: '\n' }));
+  if (id === 'md') return new TextEncoder().encode(jsonToMd(editor.getJSON()));
+  if (id === 'html' || id === 'htmlf') return new TextEncoder().encode((await F()).htmlPage(editor.getHTML(), title, id === 'htmlf'));
+  if (id === 'mht') { const f = await F(); return f.htmlToMht(f.htmlPage(editor.getHTML(), title)); }
+  if (id === 'rtf') return (await F()).jsonToRtf(editor.getJSON(), pageForExport());
+  if (id === 'odt') return (await F()).jsonToOdt(editor.getJSON(), pageForExport());
   const { htmlDocToDocx } = await import('../io/docx-export.js');
   const blob = await htmlDocToDocx(editor.getJSON(), pageForExport());
-  return new Uint8Array(await blob.arrayBuffer());
+  const docx = new Uint8Array(await blob.arrayBuffer());
+  if (id === 'xml') return (await F()).docxToFlatXml(docx);
+  if (['docm', 'dotx', 'dotm'].includes(id)) return (await F()).docxAs(docx, id);
+  return docx;
 }
-const SAVE_FILTERS = [{ name: 'Έγγραφο Word (.docx)', extensions: ['docx'] }, { name: 'Κείμενο (.txt)', extensions: ['txt'] }, { name: 'Ιστοσελίδα (.html)', extensions: ['html'] }, { name: 'Markdown (.md)', extensions: ['md'] }];
-export async function save(as = false) {
-  let name = state.path ? P.baseName(state.path) : state.name;
-  const fmt = store.get('defaultFormat', 'docx');
-  if (state.name === 'Χωρίς τίτλο') name = 'Έγγραφο.' + fmt;
-  if (!/\.(docx|txt|html?|md)$/i.test(name)) name = name.replace(/\.[^.]*$/, '') + '.' + fmt;
+
+/** PDF: στην εφαρμογή Windows γράφεται κατευθείαν σε αρχείο· στον browser μέσω εκτύπωσης. */
+async function savePdf(path, name) {
+  if (!P.isDesktop) { printNow(); toast('Διάλεξε «Αποθήκευση ως PDF» στο παράθυρο εκτύπωσης.'); return null; }
+  closeBackstage();
+  await new Promise((r) => setTimeout(r, 200));
+  const { invoke } = await import('@tauri-apps/api/core');
+  await invoke('print_to_pdf', { path });
+  return path || name;
+}
+
+/** Αποθήκευση με επιλεγμένο τύπο (Αποθήκευση ως). */
+export async function saveWithFormat(formatId, baseName) {
+  const f = SAVE_FORMATS.find((x) => x.id === formatId) || SAVE_FORMATS[0];
+  const name = `${(baseName || 'Έγγραφο').replace(/[\\/:*?"<>|]/g, '_')}.${f.ext}`;
   try {
-    let path = as || !state.path ? null : state.path;
-    if (!path && P.isDesktop) {
-      const ext = name.split('.').pop().toLowerCase();
-      const filters = [...SAVE_FILTERS.filter((f) => f.extensions.includes(ext)), ...SAVE_FILTERS.filter((f) => !f.extensions.includes(ext))];
-      path = await (await import('@tauri-apps/plugin-dialog')).save({ defaultPath: name, filters });
+    let path = null;
+    if (P.isDesktop) {
+      path = await (await import('@tauri-apps/plugin-dialog')).save({ defaultPath: name, filters: [{ name: f.name.replace(/\s*\(.*\)$/, ''), extensions: f.id === 'mht' ? ['mht', 'mhtml'] : f.ext === 'htm' ? ['htm', 'html'] : [f.ext] }] });
       if (!path) return false;
-      if (!/\.(docx|txt|html?|md)$/i.test(path)) path += '.' + ext;
+      if (!/\.[a-z0-9]{2,5}$/i.test(P.baseName(path))) path += '.' + f.ext;
     }
-    const target = path ? P.baseName(path) : name;
-    const bytes = await serialize(target);
-    const saved = await P.saveFile(bytes, { path, suggestedName: target });
+    let saved;
+    if (f.id === 'pdf') { saved = await savePdf(path, name); if (!saved) return false; }
+    else saved = await P.saveFile(await serialize(path ? P.baseName(path) : name, f.id), { path, suggestedName: name });
     if (!saved) return false;
-    setDocName(P.baseName(saved), P.isDesktop ? saved : null);
+    if (f.read) {
+      // όπως στο Word: το έγγραφο συνεχίζει με το νέο όνομα
+      setDocName(P.baseName(saved), P.isDesktop ? saved : null);
+      setDirty(false); clearDraft();
+      if (P.isDesktop) addRecent({ name: P.baseName(saved), path: saved });
+    } else toast(`Αποθηκεύτηκε ως ${escHtml(f.name.replace(/\s*\(.*\)$/, ''))}: ${escHtml(P.baseName(saved))}`);
+    closeBackstage();
+    return true;
+  } catch (e) {
+    console.error(e);
+    toast('Η αποθήκευση απέτυχε: ' + escHtml(e.message || e), null, true);
+    return false;
+  }
+}
+
+const NATIVE = /\.(docx|docm|dotx|dotm|txt|html?|md)$/i;
+export async function save(as = false) {
+  if (as) { openBackstage('saveas'); return false; }
+  if (!state.path) {
+    const fmt = store.get('defaultFormat', 'docx');
+    if (!P.isDesktop) return saveWithFormat(fmt === 'html' ? 'html' : fmt, state.name === 'Χωρίς τίτλο' ? 'Έγγραφο' : state.name.replace(/\.[^.]+$/, ''));
+    return saveWithFormat(fmt, state.name === 'Χωρίς τίτλο' ? 'Έγγραφο' : state.name.replace(/\.[^.]+$/, ''));
+  }
+  if (!NATIVE.test(state.path)) return saveWithFormat('docx', P.baseName(state.path).replace(/\.[^.]+$/, ''));
+  try {
+    const bytes = await serialize(P.baseName(state.path));
+    const saved = await P.saveFile(bytes, { path: state.path, suggestedName: P.baseName(state.path) });
+    if (!saved) return false;
+    setDocName(P.baseName(saved), saved);
     setDirty(false);
     clearDraft();
-    if (P.isDesktop) addRecent({ name: P.baseName(saved), path: saved });
+    addRecent({ name: P.baseName(saved), path: saved });
     return true;
   } catch (e) {
     console.error(e);
@@ -247,6 +306,17 @@ export function openBackstage(page = 'home') {
   }
   if (page === 'info') renderInfo();
   if (page === 'print') setTimeout(renderPreview, 30);
+  if (page === 'saveas') renderSaveAs();
+}
+function renderSaveAs() {
+  const sel = $('#saType');
+  if (!sel.options.length) sel.innerHTML = SAVE_FORMATS.map((f) => `<option value="${f.id}">${escHtml(f.name)}</option>`).join('');
+  const ext = (state.path || state.name).split('.').pop().toLowerCase();
+  sel.value = fmtByExt(ext)?.id || store.get('defaultFormat', 'docx');
+  $('#saName').value = state.name === 'Χωρίς τίτλο' ? 'Έγγραφο' : state.name.replace(/\.[^.]+$/, '');
+  $('#saDesc').textContent = SAVE_FORMATS.find((f) => f.id === sel.value)?.desc || '';
+  $('#saFolder').textContent = state.path ? state.path.replace(/[\\/][^\\/]+$/, '') : (P.isDesktop ? 'Θα επιλέξεις φάκελο στο επόμενο βήμα' : 'Λήψεις του browser');
+  setTimeout(() => { $('#saName').focus(); $('#saName').select(); }, 30);
 }
 export function closeBackstage() { $('#backstage').hidden = true; }
 /* ================= Updates UI ================= */
@@ -273,17 +343,7 @@ function renderInfo() {
   $$('#infoGrid [data-prop]').forEach((i) => i.addEventListener('change', () => { p[i.dataset.prop] = i.value; setDirty(true); }));
 }
 export async function exportAs(ext) {
-  if (ext === 'pdf') return printNow();
-  const base = state.name.replace(/\.[^.]+$/, '') || 'Έγγραφο';
-  const name = `${base}.${ext}`;
-  const bytes = await serialize(name);
-  let path = null;
-  if (P.isDesktop) {
-    path = await (await import('@tauri-apps/plugin-dialog')).save({ defaultPath: name, filters: SAVE_FILTERS.filter((f) => f.extensions.includes(ext)) });
-    if (!path) return;
-  }
-  const saved = await P.saveFile(bytes, { path, suggestedName: name });
-  if (saved) toast(`Η εξαγωγή ολοκληρώθηκε: ${escHtml(P.baseName(saved))}`);
+  return saveWithFormat(ext === 'html' ? 'html' : ext, state.name.replace(/\.[^.]+$/, '') || 'Έγγραφο');
 }
 export function refreshUser() {
   const u = store.get('user', 'Χρήστης');
@@ -293,6 +353,9 @@ export function refreshUser() {
 
 /** Συνδέει τα στοιχεία της διεπαφής (καλείται μία φορά στην εκκίνηση). */
 export function init() {
+  $('#saType').addEventListener('change', (e) => { $('#saDesc').textContent = SAVE_FORMATS.find((f) => f.id === e.target.value)?.desc || ''; });
+  $('#saName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commands.saveAsGo(); } });
+  commands.saveAsGo = () => saveWithFormat($('#saType').value, $('#saName').value.trim() || 'Έγγραφο');
   /* ================= Drag & drop ================= */
   document.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
   document.addEventListener('drop', async (e) => {

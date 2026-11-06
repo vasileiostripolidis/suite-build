@@ -118,6 +118,50 @@ fn print_system(window: tauri::WebviewWindow) -> Result<(), String> {
     }
 }
 
+/// Αποθηκεύει το έγγραφο ως PDF (ίδια εμφάνιση με την εκτύπωση), χωρίς παράθυρο εκτύπωσης.
+#[tauri::command]
+async fn print_to_pdf(window: tauri::WebviewWindow, path: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+        let tx_err = tx.clone();
+        window
+            .with_webview(move |wv| unsafe {
+                use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2PrintSettings, ICoreWebView2_7};
+                use webview2_com::PrintToPdfCompletedHandler;
+                use windows::core::{Interface, PCWSTR};
+                let run = || -> windows::core::Result<()> {
+                    let core = wv.controller().CoreWebView2()?;
+                    let w7: ICoreWebView2_7 = core.cast()?;
+                    let handler = PrintToPdfCompletedHandler::create(Box::new(move |res: windows::core::Result<()>, ok: bool| {
+                        let _ = tx.send(match res {
+                            Ok(()) if ok => Ok(()),
+                            Ok(()) => Err("Δεν ήταν δυνατή η δημιουργία του PDF.".into()),
+                            Err(e) => Err(e.to_string()),
+                        });
+                        Ok(())
+                    }));
+                    let wide: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
+                    w7.PrintToPdf(PCWSTR(wide.as_ptr()), None::<&ICoreWebView2PrintSettings>, &handler)
+                };
+                if let Err(e) = run() {
+                    let _ = tx_err.send(Err(e.to_string()));
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        tauri::async_runtime::spawn_blocking(move || {
+            rx.recv_timeout(std::time::Duration::from_secs(180)).map_err(|e| e.to_string())?
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (window, path);
+        Err("not supported".into())
+    }
+}
+
 /// Το πρώτο όρισμα της γραμμής εντολών που είναι υπαρκτό αρχείο.
 fn file_arg<I: IntoIterator<Item = String>>(args: I) -> Option<String> {
     args.into_iter().skip(1).find(|a| !a.starts_with('-') && std::path::Path::new(a).is_file())
@@ -146,7 +190,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system])
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf])
         .run(tauri::generate_context!())
         .expect("error while running DOC");
 }

@@ -995,3 +995,11 @@ dialog { max-width: 620px; }
 .style-set .ss-prev { height: 42px; overflow: hidden; font-size: 7.5px !important; line-height: 1.2 !important; padding: 3px 4px !important; }
 .style-set .ss-prev b { font-size: 10px !important; }
 .style-set small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; line-height: 1.2; font-size: 9.5px; }
+/* ---------- Αρχείο → Αποθήκευση ως ---------- */
+.sa-card { max-width: 620px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px 26px; box-shadow: var(--shadow-sm); }
+.sa-folder { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+.sa-folder .lucide { width: 18px; height: 18px; color: var(--accent); }
+.sa-l { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 5px; }
+.sa-input { width: 100%; height: 36px; font-size: 14px; }
+.sa-go { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; }
+.sa-go .lucide { width: 16px; height: 16px; }

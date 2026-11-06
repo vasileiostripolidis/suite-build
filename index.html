@@ -1076,7 +1076,7 @@
       <div class="bs-sep"></div>
       <button class="bs-item" data-bs="info"><i data-lucide="info"></i> Πληροφορίες</button>
       <button class="bs-item" data-cmd="save"><i data-lucide="save"></i> Αποθήκευση</button>
-      <button class="bs-item" data-cmd="saveAs"><i data-lucide="file-down"></i> Αποθήκευση ως</button>
+      <button class="bs-item" data-bs="saveas"><i data-lucide="file-down"></i> Αποθήκευση ως</button>
       <button class="bs-item" data-bs="print"><i data-lucide="printer"></i> Εκτύπωση</button>
       <button class="bs-item" data-bs="export"><i data-lucide="file-type-2"></i> Εξαγωγή</button>
       <button class="bs-item" data-cmd="closeDoc"><i data-lucide="x"></i> Κλείσιμο</button>
@@ -1102,6 +1102,18 @@
       <div class="bs-page" data-bs-page="info" hidden>
         <h1>Πληροφορίες</h1>
         <div class="info-grid" id="infoGrid"></div>
+      </div>
+      <div class="bs-page" data-bs-page="saveas" hidden>
+        <h1>Αποθήκευση ως</h1>
+        <div class="sa-card">
+          <div class="sa-folder"><i data-lucide="folder"></i><span id="saFolder"></span></div>
+          <label class="sa-l" for="saName">Όνομα αρχείου</label>
+          <input id="saName" class="select sa-input" type="text" spellcheck="false" />
+          <label class="sa-l" for="saType">Τύπος αρχείου</label>
+          <select id="saType" class="select sa-input"></select>
+          <p class="muted small" id="saDesc"></p>
+          <button class="pill primary sa-go" data-cmd="saveAsGo"><i data-lucide="save"></i> Αποθήκευση</button>
+        </div>
       </div>
       <div class="bs-page bs-print" data-bs-page="print" hidden>
         <div class="pr-side">
