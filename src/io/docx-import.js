@@ -237,9 +237,11 @@ export async function docxToHtml(arrayBuffer) {
         case 'highlight': { const v = wAttr(c, 'val'); if (HIGHLIGHT[v]) p.hl = HIGHLIGHT[v]; break; }
         case 'shd': { const v = wAttr(c, 'fill'); if (v && v !== 'auto' && v !== 'FFFFFF') p.hl = '#' + v; break; }
         case 'caps': p.caps = onOff(c); break;
+        case 'bdr': if (wAttr(c, 'val') && wAttr(c, 'val') !== 'none' && wAttr(c, 'val') !== 'nil') p.cbdr = true; break;
         case 'vanish': p.vanish = onOff(c); break;
         case 'rStyle': {
           if (/^hyperlink$/i.test(wAttr(c, 'val'))) break;
+          if (!/^(Normal|Heading\d|Title|Subtitle|DefaultParagraphFont|TableNormal|NoList|Quote|IntenseQuote|ListParagraph|NoSpacing|Hyperlink)$/i.test(wAttr(c, 'val')) && styles[wAttr(c, 'val')]?.type === 'character') p.cstyle = (/^u_/.test(wAttr(c, 'val')) ? '' : 'w_') + wAttr(c, 'val');
           for (const r of styleChainRPr(wAttr(c, 'val'))) Object.assign(p, runProps(r, {}));
           break;
         }
@@ -252,7 +254,7 @@ export async function docxToHtml(arrayBuffer) {
   let trackCtx = null; // {type:'ins'|'del', author, date}
   function wrapRun(text, p) {
     if (!text) return '';
-    let h = esc(text).replace(/\t/g, '&emsp;');
+    let h = esc(text);
     h = decorate(h);
     return styleRun(h, p);
   }
@@ -280,6 +282,8 @@ export async function docxToHtml(arrayBuffer) {
     if (p.ds) extra.push('data-dstrike="1"');
     if (p.vanish) extra.push('data-hidden="1"');
     if (p.fx) extra.push(`data-effect="${p.fx}"`);
+    if (p.cstyle) extra.push(`data-cstyle="${esc(p.cstyle)}"`);
+    if (p.cbdr) extra.push('data-cborder=""');
     if (css.length || extra.length) { h = `<span${css.length ? ` style="${css.join(';')}"` : ''}${extra.length ? ' ' + extra.join(' ') : ''}>${h}</span>`; css.length = 0; }
     if (css.length) h = `<span style="${css.join(';')}">${h}</span>`;
     if (p.hl) h = `<mark data-color="${p.hl}" style="background-color:${p.hl}">${h}</mark>`;
@@ -308,7 +312,7 @@ export async function docxToHtml(arrayBuffer) {
                 if (fn != null) out += `<sup data-footnote data-text="${esc(fn)}"></sup>`;
                 break;
               }
-              case 'tab': out += '&emsp;'; break;
+              case 'tab': out += decorate('\t'); break;
               case 'noBreakHyphen': out += '‑'; break;
               case 'sym': {
                 const code = parseInt(wAttr(c, 'char'), 16);
@@ -403,8 +407,24 @@ export async function docxToHtml(arrayBuffer) {
       if (wAttr(indEl, 'right') || wAttr(indEl, 'end')) indRight = +(wAttr(indEl, 'right') || wAttr(indEl, 'end')) / 20;
     }
     let align = null; let lineHeight = null; let indent = 0; let numId = null; let ilvl = 0; let pageBreakBefore = false;
+    const ext = { keepNext: false, keepLines: false, noWidow: false, bidi: false, distributed: false, tabs: null };
     for (const pp of pprChain) {
+      if (kid(pp, 'keepNext')) ext.keepNext = onOff(kid(pp, 'keepNext'));
+      if (kid(pp, 'keepLines')) ext.keepLines = onOff(kid(pp, 'keepLines'));
+      if (kid(pp, 'widowControl')) ext.noWidow = !onOff(kid(pp, 'widowControl'));
+      if (kid(pp, 'bidi')) ext.bidi = onOff(kid(pp, 'bidi'));
+      const tb = kid(pp, 'tabs');
+      if (tb) {
+        const m = new Map((ext.tabs || []).map((t) => [t.pos, t]));
+        for (const t of kids(tb, 'tab')) {
+          const pos = Math.round(+(wAttr(t, 'pos') || 0) / 20); const v = wAttr(t, 'val');
+          if (v === 'clear') { m.delete(pos); continue; }
+          m.set(pos, { pos, type: { center: 'center', right: 'right', end: 'right', decimal: 'decimal', bar: 'bar' }[v] || 'left', leader: { dot: 'dots', middleDot: 'dots', hyphen: 'dashes', underscore: 'line', heavy: 'line' }[wAttr(t, 'leader')] || 'none' });
+        }
+        ext.tabs = [...m.values()].sort((a, b) => a.pos - b.pos);
+      }
       const jc = wAttr(kid(pp, 'jc'), 'val');
+      if (jc) ext.distributed = jc === 'distribute';
       if (jc) align = { both: 'justify', distribute: 'justify', center: 'center', right: 'right', end: 'right', left: 'left', start: 'left' }[jc] || null;
       const sp = kid(pp, 'spacing');
       if (sp && wAttr(sp, 'line') && (wAttr(sp, 'lineRule') || 'auto') === 'auto') lineHeight = (+wAttr(sp, 'line') / 240).toFixed(2).replace(/\.?0+$/, '');
@@ -429,6 +449,13 @@ export async function docxToHtml(arrayBuffer) {
     if (indRight) css.push(`margin-right:${indRight}pt`);
     if (pShd) { attrs.push(`data-shading="${pShd}"`); }
     if (pBorder) attrs.push(`data-border="${pBorder}"`);
+    if (ext.keepNext && !st.level) attrs.push('data-keep-next=""');
+    if (ext.keepLines) attrs.push('data-keep-lines=""');
+    if (ext.noWidow) attrs.push('data-no-widow=""');
+    if (ext.bidi) attrs.push('dir="rtl"');
+    if (ext.distributed) attrs.push('data-distributed=""');
+    if (ext.tabs?.length) attrs.push(`data-tabs="${esc(JSON.stringify(ext.tabs))}"`);
+    if (styleId && st.type === 'paragraph' && !st.level && !st.title && !/^(Normal|Heading\d|Title|Subtitle|DefaultParagraphFont|TableNormal|NoList|Quote|IntenseQuote|ListParagraph|NoSpacing|Hyperlink)$/i.test(styleId)) attrs.push(`data-pstyle="${/^u_/.test(styleId) ? '' : 'w_'}${esc(styleId)}"`);
     if (spaceAfter != null && spaceAfter !== 8) css.push(`margin-bottom:${spaceAfter}pt`);
     if (css.length) attrs.push(`style="${css.join(';')}"`);
     let tag = 'p';
@@ -572,6 +599,7 @@ export async function docxToHtml(arrayBuffer) {
       pageBorder: kid(sect, 'pgBorders') ? (wAttr(kid(kid(sect, 'pgBorders'), 'top'), 'val') === 'double' ? 'double' : (+wAttr(kid(kid(sect, 'pgBorders'), 'top'), 'sz') || 4) >= 18 ? 'thick' : 'thin') : '',
       pageColor: (() => { const bg = doc.getElementsByTagNameNS(W, 'background')[0]; const c = bg && wAttr(bg, 'color'); return c && c !== 'auto' && c.toUpperCase() !== 'FFFFFF' ? '#' + c : ''; })(),
       meta: await readDocProps(zip),
+      stylesXml,
       header: await headerFooter(sect, 'header'),
       footer: await headerFooter(sect, 'footer'),
     };

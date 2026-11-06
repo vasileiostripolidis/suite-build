@@ -18,7 +18,7 @@ import { setMode } from './review.js';
 export function init() {
   /* ---------- Μενού κορδέλας ---------- */
   Object.assign(commands, {
-    ulMenu: () => toggleMenu('#ulMenu'), fxMenu: () => toggleMenu('#fxMenu'), bulletMenu: () => toggleMenu('#bulletMenu'),
+    ulMenu: () => toggleMenu('#ulMenu'), findMenu: () => toggleMenu('#findMenu'), selectMenu: () => toggleMenu('#selectMenu'), stylesMoreMenu: () => toggleMenu('#stylesMoreMenu'), fxMenu: () => toggleMenu('#fxMenu'), bulletMenu: () => toggleMenu('#bulletMenu'),
     numberMenu: () => toggleMenu('#numberMenu'), shadeMenu: () => toggleMenu('#shadeMenu'), borderMenu: () => toggleMenu('#borderMenu'),
     coverMenu: () => toggleMenu('#coverMenu'), shapesMenu: () => toggleMenu('#shapesMenu'), iconsMenu: () => toggleMenu('#iconsMenu'),
     textBoxMenu: () => toggleMenu('#textBoxMenu'), wordArtMenu: () => toggleMenu('#wordArtMenu'), equationMenu: () => toggleMenu('#equationMenu'),
@@ -35,12 +35,12 @@ export function init() {
     bullet: (v) => {
       if (v === 'none') { if (editor.isActive('bulletList')) ch().toggleBulletList().run(); return; }
       if (!editor.isActive('bulletList')) ch().toggleBulletList().run();
-      ch().updateAttributes('bulletList', { listStyle: v === 'disc' ? null : v }).run();
+      ch().updateAttributes('bulletList', { listStyle: v === 'disc' ? null : v, bullet: null, bulletImg: null }).run();
     },
     number: (v) => {
       if (v === 'none') { if (editor.isActive('orderedList')) ch().toggleOrderedList().run(); return; }
       if (!editor.isActive('orderedList')) ch().toggleOrderedList().run();
-      ch().updateAttributes('orderedList', { numStyle: v === '1' ? null : v }).run();
+      ch().updateAttributes('orderedList', { numStyle: v === '1' ? null : v, numFmt: null, multilevel: null, numPre: null, numPost: null }).run();
     },
     border: (v) => ch().setParagraphSpacing({ border: v || null }).run(),
     cover: (v) => insertCover(v),

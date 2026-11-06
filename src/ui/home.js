@@ -5,6 +5,7 @@ import { closeMenus, dialog, positionMenu, selectTab, setDirty, toast, toggleMen
 import { setFontSize } from './commands.js';
 import { applyDesign } from './design.js';
 import { applyHeaderFooter, pageDims } from './page.js';
+import { applyStyleById, currentStyleId } from './styles.js';
 import * as P from '../core/platform.js';
 
 const SYMBOLS = '€£¥©®™°±×÷≠≈≤≥∞√∑∏∫πΩαβγδλμσφ→←↑↓↔⇒⇔•·…–—«»“”‘’§¶†‡‰½¼¾¹²³✓✗★☆♥♦♣♠☎✉☺';
@@ -47,7 +48,6 @@ export function refreshToolbar() {
   toolbarQueued = true;
   requestAnimationFrame(() => { toolbarQueued = false; updateToolbarNow(); });
 }
-let styleCards = null;
 function updateToolbarNow() {
   const on = (cmd, v) => cmdButtons(cmd).forEach((b) => b.classList.toggle('on', !!v));
   ['bold', 'italic', 'underline', 'strike', 'subscript', 'superscript', 'bulletList', 'orderedList', 'taskList', 'blockquote'].forEach((m) => on(m, editor.isActive(m)));
@@ -61,7 +61,7 @@ function updateToolbarNow() {
   const pa = editor.getAttributes('paragraph');
   const styleNow = editor.isActive('heading') ? 'h' + editor.getAttributes('heading').level : editor.isActive('codeBlock') ? 'code'
     : pa.titleStyle ? 'title' : pa.pstyle ? pa.pstyle : 'p';
-  (styleCards ||= $$('.style-card')).forEach((c) => c.classList.toggle('on', c.dataset.style === styleNow));
+  const sNow = currentStyleId(); $$('.style-card').forEach((c) => c.classList.toggle('on', c.dataset.style === sNow || (c.dataset.style === styleNow && !ts.cstyle)));
   // αριθμητικά πεδία παραγράφου (Διάταξη)
   const blk = editor.isActive('heading') ? editor.getAttributes('heading') : pa;
   const setNum = (id, v) => { const el = $(id); if (el && document.activeElement !== el) el.value = v; };
@@ -102,26 +102,7 @@ export function refreshPages() {
   });
 }
 /* ---------- Συλλογή στυλ ---------- */
-const STYLES = [
-  { id: 'p', name: 'Κανονικό', css: 'font-size:13px' },
-  { id: 'nospacing', name: 'Χωρίς διάστιχο', css: 'font-size:13px' },
-  { id: 'h1', name: 'Επικεφαλίδα 1', css: 'font-size:14px;font-weight:650;color:var(--accent-ink)' },
-  { id: 'h2', name: 'Επικεφαλίδα 2', css: 'font-size:13px;font-weight:650;color:var(--accent-ink)' },
-  { id: 'title', name: 'Τίτλος', css: 'font-size:17px;font-weight:300' },
-  { id: 'subtitle', name: 'Υπότιτλος', css: 'font-size:12.5px;color:var(--muted)' },
-  { id: 'h3', name: 'Επικεφαλίδα 3', css: 'font-size:12.5px;font-weight:600' },
-  { id: 'h4', name: 'Επικεφαλίδα 4', css: 'font-size:12px;font-weight:600;font-style:italic' },
-  { id: 'quote', name: 'Απόσπασμα', css: 'font-size:12.5px;font-style:italic' },
-  { id: 'intense', name: 'Έντονο απόσπασμα', css: 'font-size:12.5px;font-style:italic;color:var(--accent-ink)' },
-  { id: 'listpara', name: 'Παράγραφος λίστας', css: 'font-size:12.5px' },
-  { id: 'code', name: 'Κώδικας', css: 'font-family:Consolas,monospace;font-size:12px' },
-];
-export function applyStyle(id) {
-  const c = ch();
-  if (id === 'code') return c.toggleCodeBlock().run();
-  if (/^h\d$/.test(id)) return c.setHeading({ level: +id[1] }).run();
-  c.setParagraph().updateAttributes('paragraph', { titleStyle: id === 'title', pstyle: ['p', 'title'].includes(id) ? null : id }).run();
-}
+export function applyStyle(id) { applyStyleById(id); }
 /* ---------- Γραμματοσειρές του συστήματος ---------- */
 let allFonts = [...FONTS];
 export async function loadFonts() {
@@ -198,8 +179,6 @@ export function init() {
     p.querySelector('input[type=color]').addEventListener('change', (e) => useColor(p.dataset.target, e.target.value));
   });
   $('#canvas').addEventListener('scroll', refreshPages, { passive: true });
-  $('#stylesGallery').innerHTML = STYLES.map((x) => `<button class="style-card" data-style="${x.id}"><b style="${x.css}">${x.name}</b></button>`).join('');
-  $('#stylesGallery').addEventListener('click', (e) => { const b = e.target.closest('[data-style]'); if (b) applyStyle(b.dataset.style); });
   commands.stylesUp = () => { $('#stylesGallery').scrollTop -= 76; };
   commands.stylesDown = () => { $('#stylesGallery').scrollTop += 76; };
   ffi.addEventListener('focus', () => { ffi.select(); openFontMenu(); });
@@ -240,7 +219,7 @@ export function init() {
         ${chk('fdHidden', 'Κρυφό', ts.hidden)}
       </div>
       <label>Προεπισκόπηση</label><div class="preview" id="fdPrev">DOC · AaBbΓγΔδ</div>`,
-    [{ label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }], (d) => {
+    [{ label: 'Ορισμός ως προεπιλογής', value: 'default' }, { label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }], (d) => {
       d.querySelector('#fdStyle').value = String((cur.italic ? 1 : 0) + (cur.bold ? 2 : 0));
       d.querySelector('#fdUl').value = ulNow;
       const upd = () => {
@@ -255,6 +234,7 @@ export function init() {
       };
       d.querySelectorAll('input,select').forEach((i) => i.addEventListener('input', upd)); upd();
     });
+    if (r === 'default') return commands.setDefaultFont($('#fdFont').value.trim() || 'Calibri', +$('#fdSize').value || 11);
     if (r !== 'ok') return;
     const st = +$('#fdStyle').value; const ul = $('#fdUl').value;
     let c = ch().setFontFamily($('#fdFont').value.trim() || 'Calibri').setFontSize(+$('#fdSize').value + 'pt').setColor($('#fdColor').value);
@@ -272,10 +252,12 @@ export function init() {
   commands.paragraphDialog = async () => {
     const a = editor.isActive('heading') ? editor.getAttributes('heading') : editor.getAttributes('paragraph');
     const special = a.firstLine > 0 ? 'first' : a.firstLine < 0 ? 'hanging' : '';
+    const chk = (id, label, on) => `<label class="tg"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}> ${label}</label>`;
     const r = await dialog('Παράγραφος', `
-      <div class="grid2">
-        <div><label>Στοίχιση</label><select id="pdAlign"><option value="left">Αριστερά</option><option value="center">Στο κέντρο</option><option value="right">Δεξιά</option><option value="justify">Πλήρης</option></select></div>
-        <div></div>
+      <div class="tabs-row"><button type="button" class="on" data-pt="1">Εσοχές και διαστήματα</button><button type="button" data-pt="2">Αλλαγές γραμμών και σελίδων</button></div>
+      <div data-ptp="1"><div class="grid2">
+        <div><label>Στοίχιση</label><select id="pdAlign"><option value="left">Αριστερά</option><option value="center">Στο κέντρο</option><option value="right">Δεξιά</option><option value="justify">Πλήρης</option><option value="distributed">Κατανεμημένη</option></select></div>
+        <div><label>Κατεύθυνση</label><select id="pdDir"><option value="">Από αριστερά προς τα δεξιά</option><option value="rtl">Από δεξιά προς τα αριστερά</option></select></div>
         <div><label>Εσοχή αριστερά (cm)</label><input type="number" id="pdLeft" step="0.1" min="0" value="${ptToCm((a.indent || 0) * 36).toFixed(2)}"></div>
         <div><label>Εσοχή δεξιά (cm)</label><input type="number" id="pdRight" step="0.1" min="0" value="${ptToCm(a.indentRight || 0).toFixed(2)}"></div>
         <div><label>Ειδική</label><select id="pdSpecial"><option value="">(καμία)</option><option value="first">Πρώτη γραμμή</option><option value="hanging">Προεξοχή</option></select></div>
@@ -284,15 +266,27 @@ export function init() {
         <div><label>Διάστημα μετά (pt)</label><input type="number" id="pdAfter" step="1" min="0" value="${a.spaceAfter ?? 8}"></div>
         <div><label>Διάστιχο</label><select id="pdLh"><option value="1">Μονό</option><option value="1.15">1,15</option><option value="1.5">1,5 γραμμές</option><option value="2">Διπλό</option><option value="2.5">2,5</option><option value="3">Τριπλό</option></select></div>
         <div></div>
-      </div>`, [{ label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }], (d) => {
-      d.querySelector('#pdAlign').value = a.textAlign || 'left'; d.querySelector('#pdSpecial').value = special; d.querySelector('#pdLh').value = a.lineHeight || '1.15';
+      </div></div>
+      <div data-ptp="2" hidden><label>Σελιδοποίηση</label><div class="checks2">
+        ${chk('pdWidow', 'Έλεγχος μεμονωμένων γραμμών', a.noWidow !== true)}${chk('pdKeepNext', 'Διατήρηση με επόμενη', a.keepNext)}
+        ${chk('pdKeepLines', 'Διατήρηση γραμμών μαζί', a.keepLines)}${chk('pdBreak', 'Αλλαγή σελίδας πριν', a.pageBreakBefore)}</div>
+        <p class="muted small">Ισχύουν στην εκτύπωση, στο PDF και στο .docx.</p>
+        <div class="ms-row"><button type="button" class="pill sm" id="pdTabs">Στηλοθέτες…</button></div></div>`,
+    [{ label: 'Ορισμός ως προεπιλογής', value: 'default' }, { label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }], (d) => {
+      d.querySelector('#pdAlign').value = a.distributed ? 'distributed' : a.textAlign || 'left'; d.querySelector('#pdSpecial').value = special; d.querySelector('#pdLh').value = a.lineHeight || '1.15'; d.querySelector('#pdDir').value = a.dir || '';
+      d.querySelectorAll('[data-pt]').forEach((b) => b.addEventListener('click', () => { d.querySelectorAll('[data-pt]').forEach((x) => x.classList.toggle('on', x === b)); d.querySelectorAll('[data-ptp]').forEach((p) => { p.hidden = p.dataset.ptp !== b.dataset.pt; }); }));
+      d.querySelector('#pdTabs').addEventListener('click', () => d.close('tabs'));
     });
-    if (r !== 'ok') return;
-    const by = cmToPt(+$('#pdBy').value); const sp = $('#pdSpecial').value;
-    ch().setTextAlign($('#pdAlign').value).setParagraphSpacing({
+    if (r === 'default') return commands.setDefaultParagraph(+$('#pdAfter').value, $('#pdLh').value);
+    if (r !== 'ok' && r !== 'tabs') return;
+    const by = cmToPt(+$('#pdBy').value); const sp = $('#pdSpecial').value; const al = $('#pdAlign').value;
+    ch().setTextAlign(al === 'distributed' ? 'justify' : al).setParagraphSpacing({
       indent: cmToPt(+$('#pdLeft').value) / 36, indentRight: cmToPt(+$('#pdRight').value) || null,
       firstLine: sp === 'first' ? by : sp === 'hanging' ? -by : null, spaceBefore: +$('#pdBefore').value, spaceAfter: +$('#pdAfter').value, lineHeight: $('#pdLh').value,
+      distributed: al === 'distributed' || null, dir: $('#pdDir').value || null,
+      noWidow: $('#pdWidow').checked ? null : true, keepNext: $('#pdKeepNext').checked || null, keepLines: $('#pdKeepLines').checked || null, pageBreakBefore: $('#pdBreak').checked || null,
     }).run();
+    if (r === 'tabs') commands.tabsDialog();
   };
   for (const [id, fn] of [['#indLeft', (v) => ({ indent: cmToPt(v) / 36 })], ['#indRight', (v) => ({ indentRight: cmToPt(v) || null })], ['#spBefore', (v) => ({ spaceBefore: v })], ['#spAfter', (v) => ({ spaceAfter: v })]]) {
     $(id).addEventListener('change', (e) => { const v = parseFloat(String(e.target.value).replace(',', '.')) || 0; ch().setParagraphSpacing(fn(v)).run(); });

@@ -6,6 +6,7 @@ import { icons } from '../core/icons.js';
 import { layoutPageBreaks } from '../editor/layout.js';
 import { applyDesign } from './design.js';
 import { drawRuler, drawVRuler } from './ruler.js';
+import { refreshAll as refreshStyles } from './styles.js';
 export { drawRuler, drawVRuler };
 import { pageCount, refreshPages, refreshStatus } from './home.js';
 
@@ -65,6 +66,7 @@ export function applyPage() {
     ${box('bottom-left', f.left)} ${box('bottom-center', '')} ${box('bottom-right', f.right)} } }`;
   drawRuler();
   applyDesign();
+  refreshStyles();
   setTimeout(() => { setZoom(state.zoom); layoutPageBreaks(editor); refreshStatus(); }, 50);
 }
 export function setZoom(z) {

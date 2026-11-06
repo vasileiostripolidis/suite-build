@@ -3,7 +3,7 @@ import {
   Document, Packer, Paragraph, TextRun, ImageRun, ExternalHyperlink, Table, TableRow, TableCell,
   WidthType, AlignmentType, HeadingLevel, LevelFormat, PageBreak, ShadingType, BorderStyle, PageOrientation, LineRuleType,
   InsertedTextRun, DeletedTextRun, CommentRangeStart, CommentRangeEnd, CommentReference, FootnoteReferenceRun,
-  Header, Footer, PageNumber, SectionType, TabStopType, UnderlineType, ColumnBreak, Bookmark, InternalHyperlink,
+  Header, Footer, PageNumber, SectionType, TabStopType, UnderlineType, ColumnBreak, Bookmark, InternalHyperlink, LeaderType,
 } from 'docx';
 import { latexToOmml } from './latex-omml.js';
 import { citationText, bibEntry, collectSources, CAPTION_LABEL, citeCfg } from '../editor/references.js';
@@ -56,7 +56,37 @@ async function imageData(src) {
   return { data: buf, type, w: bmp?.width || 400, h: bmp?.height || 300 };
 }
 
+const NUMFMT = { decimal: LevelFormat.DECIMAL, 'decimal-leading-zero': LevelFormat.DECIMAL_ZERO, 'lower-alpha': LevelFormat.LOWER_LETTER, 'upper-alpha': LevelFormat.UPPER_LETTER, 'lower-greek': LevelFormat.LOWER_LETTER, 'lower-roman': LevelFormat.LOWER_ROMAN, 'upper-roman': LevelFormat.UPPER_ROMAN, 'greek-ordinal': LevelFormat.ORDINAL, 'greek-words': LevelFormat.CARDINAL_TEXT, 'english-words': LevelFormat.CARDINAL_TEXT };
+const docxStyleId = (id) => (id.startsWith('w_') ? id.slice(2) : id).replace(/[^A-Za-z0-9_-]/g, '') || 'Style';
+/** Δικά μας στυλ (παραγράφου/συνδεδεμένα/χαρακτήρα) → ορισμοί styles.xml */
+function customStyleDefs(styles = {}) {
+  const out = [];
+  for (const [id, s] of Object.entries(styles)) {
+    if (!s || !s.name || !['paragraph', 'linked', 'character'].includes(s.type || 'paragraph')) continue;
+    if (/^(p|nospacing|h[1-6]|title|subtitle|quote|intense|listpara|code|strong|emphasis|subtleEmph|intenseEmph|subtleRef|intenseRef|bookTitle)$/.test(id)) continue;
+    const f = s.font || {}; const p = s.para || {};
+    const run = {};
+    if (f.family) run.font = f.family; if (f.size) run.size = Math.round(f.size * 2); if (f.bold != null) run.bold = !!f.bold; if (f.italic != null) run.italics = !!f.italic;
+    if (f.underline) run.underline = {}; if (f.color) run.color = toHex(f.color); if (f.caps) run.allCaps = true; if (f.smallCaps) run.smallCaps = true;
+    if (f.spacing) run.characterSpacing = Math.round(f.spacing * 20);
+    const paragraph = {};
+    if (p.align && ALIGN[p.align]) paragraph.alignment = ALIGN[p.align];
+    const sp = {}; if (p.before != null) sp.before = Math.round(p.before * 20); if (p.after != null) sp.after = Math.round(p.after * 20); if (p.lh) { sp.line = Math.round(p.lh * 240); sp.lineRule = LineRuleType.AUTO; }
+    if (Object.keys(sp).length) paragraph.spacing = sp;
+    if (p.left || p.right || p.first) paragraph.indent = { left: p.left ? Math.round(p.left * 20) : undefined, right: p.right ? Math.round(p.right * 20) : undefined, firstLine: p.first > 0 ? Math.round(p.first * 20) : undefined, hanging: p.first < 0 ? Math.round(-p.first * 20) : undefined };
+    if (p.keepNext || s.keepNext) paragraph.keepNext = true;
+    const def = { id: docxStyleId(id), name: s.name, quickFormat: s.quick !== false, run, type: s.type === 'character' ? 'character' : 'paragraph' };
+    if (s.type !== 'character') { def.paragraph = paragraph; def.basedOn = s.basedOn && !/^p$/.test(s.basedOn) && styles[s.basedOn] ? docxStyleId(s.basedOn) : 'Normal'; if (s.next && s.next !== id && styles[s.next]) def.next = docxStyleId(s.next); }
+    out.push(def);
+  }
+  return out;
+}
+
 export async function htmlDocToDocx(json, page) {
+  const customDefs = customStyleDefs(page?.styles);
+  const customLists = new Map();
+  const customList = (spec) => { const k = JSON.stringify(spec); if (!customLists.has(k)) customLists.set(k, { ref: 'lst' + customLists.size, spec }); return customLists.get(k).ref; };
+  const customStyleIds = new Set(Object.keys(page?.styles || {}).filter((id) => customDefs.some((d) => d.id === docxStyleId(id))));
   const contentWidthPx = page.contentWidthPx; // πλάτος κειμένου σε px (96dpi)
   const theme = page.theme || { h1: '#2F2A8A', h2: '#2F2A8A', h3: '#3D3A5C', accent: '#1F6FEB' };
   const accentHex = toHex(theme.accent) || '1F6FEB';
@@ -144,6 +174,9 @@ export async function htmlDocToDocx(json, page) {
             if (a.textEffect === 'emboss') o.emboss = true;
             if (a.textEffect === 'outline') o.outline = true;
             if (a.textEffect === 'gradient' && !a.color) o.color = '7C3AED';
+            if (a.cstyle && customStyleIds.has(a.cstyle)) o.style = docxStyleId(a.cstyle);
+            if (a.charBorder) o.border = { style: BorderStyle.SINGLE, size: 4, color: '000000', space: 0 };
+            if (a.charShading) o.shading = { type: ShadingType.CLEAR, color: 'auto', fill: 'D9D9D9' };
             break;
           }
           case 'link': link = m.attrs?.href; break;
@@ -192,6 +225,14 @@ export async function htmlDocToDocx(json, page) {
     if (a.pstyle === 'nospacing') o.spacing = { ...(o.spacing || {}), after: 0, line: 240, lineRule: LineRuleType.AUTO };
     if (a.pstyle === 'quote' || a.pstyle === 'intense') { o.alignment = AlignmentType.CENTER; o.indent = { left: 864, right: 864 }; }
     if (a.pstyle === 'listpara') o.indent = { left: 720 };
+    if (a.pstyle && customStyleIds.has(a.pstyle)) o.style = docxStyleId(a.pstyle);
+    if (a.keepNext) o.keepNext = true;
+    if (a.keepLines) o.keepLines = true;
+    if (a.noWidow) o.widowControl = false;
+    if (a.pageBreakBefore) o.pageBreakBefore = true;
+    if (a.dir === 'rtl') o.bidirectional = true;
+    if (a.distributed) o.alignment = AlignmentType.DISTRIBUTE;
+    if (a.tabs?.length) o.tabStops = a.tabs.map((t) => ({ position: Math.round(t.pos * 20), type: { left: TabStopType.LEFT, center: TabStopType.CENTER, right: TabStopType.RIGHT, decimal: TabStopType.DECIMAL, bar: TabStopType.BAR }[t.type] || TabStopType.LEFT, leader: { dots: LeaderType.DOT, dashes: LeaderType.HYPHEN, line: LeaderType.UNDERSCORE }[t.leader] }));
     return o;
   }
 
@@ -265,7 +306,10 @@ export async function htmlDocToDocx(json, page) {
         return out;
       }
       case 'bulletList': case 'orderedList': {
-        const ref = node.type === 'bulletList' ? ('bullets' + (node.attrs?.listStyle ? '-' + node.attrs.listStyle : '')) : ('numbers' + (node.attrs?.numStyle ? '-' + node.attrs.numStyle : ''));
+        const la = node.attrs || {};
+        let ref = node.type === 'bulletList' ? ('bullets' + (la.listStyle ? '-' + la.listStyle : '')) : ('numbers' + (la.numStyle ? '-' + la.numStyle : ''));
+        if (node.type === 'bulletList' && la.bullet) ref = customList({ kind: 'b', bullet: la.bullet, color: la.bulletColor });
+        if (node.type === 'orderedList' && (la.numFmt || la.numPre || la.numPost != null || la.multilevel || (la.start && la.start !== 1))) ref = customList({ kind: 'n', fmt: la.numFmt, pre: la.numPre || '', post: la.numPost ?? '.', ml: la.multilevel, start: la.start || 1 });
         const level = ctx.level ?? 0;
         const instance = node.type === 'orderedList' && level === 0 ? ++listInstance : (ctx.instance ?? 0);
         const out = [];
@@ -405,12 +449,23 @@ export async function htmlDocToDocx(json, page) {
         title: { run: { size: 56, ...(design.headFont ? { font: design.headFont } : {}) }, paragraph: { spacing: { after: 240 } } },
         hyperlink: { run: { color: '1A5FD0', underline: {} } },
       },
+      paragraphStyles: customDefs.filter((d) => d.type !== 'character'),
+      characterStyles: customDefs.filter((d) => d.type === 'character'),
     },
     numbering: {
       config: [
         { reference: 'bullets', levels: bulletChars.map((ch, i) => ({ level: i, format: LevelFormat.BULLET, text: ch, alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 720 * (i + 1), hanging: 360 } } } })) },
         { reference: 'numbers', levels: bulletChars.map((_, i) => ({ level: i, format: numFormats[i % 3], text: `%${i + 1}.`, alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 720 * (i + 1), hanging: 360 } } } })) },
         ...extraNumbering,
+        ...[...customLists.values()].map(({ ref, spec }) => ({ reference: ref, levels: Array.from({ length: 9 }, (_, i) => {
+          const ind = { paragraph: { indent: { left: 720 * (i + 1), hanging: 360 } } };
+          if (spec.kind === 'b') return { level: i, format: LevelFormat.BULLET, text: i === 0 ? spec.bullet : bulletChars[i], alignment: AlignmentType.LEFT, style: { ...ind, ...(spec.color && i === 0 ? { run: { color: toHex(spec.color) } } : {}) } };
+          const f = i === 0 ? (NUMFMT[spec.fmt] || LevelFormat.DECIMAL) : spec.ml === 'outline' ? [LevelFormat.UPPER_ROMAN, LevelFormat.UPPER_LETTER, LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN][i % 5] : spec.ml ? LevelFormat.DECIMAL : numFormats[i % 3];
+          let text = `%${i + 1}.`;
+          if (spec.ml === 'decimal' || spec.ml === 'legal' || spec.ml === 'chapter' || spec.ml === 'article') text = Array.from({ length: i + 1 }, (_, j) => `%${j + 1}`).join('.') + (spec.ml === 'decimal' ? '.' : '');
+          if (i === 0) text = (spec.ml === 'chapter' ? 'Κεφάλαιο ' : spec.ml === 'article' ? 'Άρθρο ' : spec.pre) + '%1' + (spec.ml === 'chapter' ? ':' : spec.ml ? (spec.ml === 'decimal' ? '.' : '') : spec.post);
+          return { level: i, format: spec.ml === 'outline' && i === 0 ? LevelFormat.UPPER_ROMAN : f, text, start: i === 0 ? spec.start || 1 : 1, alignment: AlignmentType.LEFT, style: ind };
+        }) })),
       ],
     },
     comments: { children: commentDefs },

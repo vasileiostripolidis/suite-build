@@ -65,8 +65,12 @@
     <div class="panel active" data-panel="home">
       <div class="group">
         <div class="row">
-          <div class="dropdown">
+          <div class="dropdown split-v">
             <button class="btn big xl" data-cmd="paste" title="Επικόλληση (Ctrl+V)"><i data-lucide="clipboard-paste"></i><span>Επικόλληση</span></button>
+            <button class="btn dd-arrow-v" data-cmd="pasteMenu" title="Επιλογές επικόλλησης"><i data-lucide="chevron-down" class="mini"></i></button>
+            <div class="menu list-menu" id="pasteMenu"><div class="menu-h">Επιλογές επικόλλησης</div>
+              <button data-cmd="pasteKeep"><i data-lucide="clipboard-paste"></i> Διατήρηση μορφοποίησης προέλευσης</button><button data-cmd="pasteMerge"><i data-lucide="clipboard-pen"></i> Συγχώνευση μορφοποίησης</button><button data-cmd="pastePicture"><i data-lucide="image"></i> Εικόνα</button><button data-cmd="pasteText"><i data-lucide="clipboard-type"></i> Διατήρηση μόνο του κειμένου</button>
+              <div class="menu-sep"></div><button data-cmd="pasteSpecial">Ειδική επικόλληση… <kbd>Ctrl+Alt+V</kbd></button><button data-cmd="setDefaultPaste">Ορισμός προεπιλεγμένης επικόλλησης…</button></div>
           </div>
           <div class="col">
             <button class="btn lbl" data-cmd="cut" title="Αποκοπή (Ctrl+X)"><i data-lucide="scissors"></i><span>Αποκοπή</span></button>
@@ -74,7 +78,7 @@
             <button class="btn lbl" data-cmd="painter" title="Πινέλο μορφοποίησης"><i data-lucide="paintbrush"></i><span>Πινέλο</span></button>
           </div>
         </div>
-        <label>Πρόχειρο <button class="launcher" data-cmd="pastePlain" title="Επικόλληση μόνο κειμένου (Ctrl+Shift+V)"><i data-lucide="type"></i></button></label>
+        <label>Πρόχειρο <button class="launcher" data-cmd="officeClipboard" title="Πρόχειρο Office (24 στοιχεία)"><i data-lucide="square-arrow-out-down-right"></i></button></label>
       </div>
 
       <div class="group">
@@ -160,6 +164,7 @@
                 <button data-bullet="check">✓</button><button data-bullet="arrow">➢</button><button data-bullet="dash">–</button>
                 <button data-bullet="diamond">◆</button><button data-bullet="star">★</button><button data-bullet="none">Κανένα</button>
               </div>
+              <div class="menu-sep"></div><button data-cmd="defineBullet">Ορισμός νέας κουκκίδας…</button><button data-cmd="listIndents">Προσαρμογή εσοχών λίστας…</button>
             </div>
           </div>
           <div class="dropdown split">
@@ -171,19 +176,31 @@
                 <button data-number="1">1.<br>2.<br>3.</button><button data-number="a">α.<br>β.<br>γ.</button><button data-number="A">Α.<br>Β.<br>Γ.</button>
                 <button data-number="i">i.<br>ii.<br>iii.</button><button data-number="I">I.<br>II.<br>III.</button><button data-number="none">Κανένα</button>
               </div>
+              <div class="menu-sep"></div><button data-cmd="defineNumber">Ορισμός νέας μορφής αρίθμησης…</button><button data-cmd="restartNumbering">Επανεκκίνηση στο 1</button><button data-cmd="continueNumbering">Συνέχεια αρίθμησης</button><button data-cmd="setNumberingValue">Ορισμός τιμής αρίθμησης…</button><button data-cmd="listIndents">Προσαρμογή εσοχών λίστας…</button>
             </div>
+          </div>
+          <div class="dropdown">
+            <button class="btn" data-cmd="multilevelMenu" title="Λίστα πολλαπλών επιπέδων"><i data-lucide="list-tree"></i><i data-lucide="chevron-down" class="mini"></i></button>
+            <div class="menu lib-menu" id="multilevelMenu"></div>
           </div>
           <button class="btn" data-cmd="taskList" title="Λίστα ελέγχου"><i data-lucide="list-checks"></i></button>
           <button class="btn" data-cmd="outdent" title="Μείωση εσοχής"><i data-lucide="indent-decrease"></i></button>
           <button class="btn" data-cmd="indent" title="Αύξηση εσοχής"><i data-lucide="indent-increase"></i></button>
           <button class="btn" data-cmd="sort" title="Ταξινόμηση (Α→Ω)"><i data-lucide="arrow-down-a-z"></i></button>
           <button class="btn" data-cmd="showMarks" title="Εμφάνιση/Απόκρυψη σημαδιών (Ctrl+*)"><i data-lucide="pilcrow"></i></button>
+          <div class="dropdown">
+            <button class="btn" data-cmd="asianMenu" title="Ασιατική διάταξη και ειδικοί χαρακτήρες"><i data-lucide="languages"></i><i data-lucide="chevron-down" class="mini"></i></button>
+            <div class="menu list-menu" id="asianMenu"><button data-cmd="phoneticGuide">Φωνητικός οδηγός…</button><button data-cmd="encloseChars">Περικλειόμενοι χαρακτήρες…</button><div class="menu-sep"></div><button data-cmd="asianCombine">Συνδυασμός χαρακτήρων</button><button data-cmd="asianTwoLines">Δύο σε μία</button><button data-cmd="asianFit">Προσαρμογή κειμένου…</button></div>
+          </div>
         </div>
         <div class="row">
           <button class="btn" data-cmd="alignLeft" title="Στοίχιση αριστερά (Ctrl+L)"><i data-lucide="align-left"></i></button>
           <button class="btn" data-cmd="alignCenter" title="Στοίχιση στο κέντρο (Ctrl+E)"><i data-lucide="align-center"></i></button>
           <button class="btn" data-cmd="alignRight" title="Στοίχιση δεξιά (Ctrl+R)"><i data-lucide="align-right"></i></button>
           <button class="btn" data-cmd="alignJustify" title="Πλήρης στοίχιση (Ctrl+J)"><i data-lucide="align-justify"></i></button>
+          <button class="btn" data-cmd="alignDistributed" title="Κατανεμημένη στοίχιση (Ctrl+Shift+J)"><i data-lucide="move-horizontal"></i></button>
+          <button class="btn" data-cmd="dirLtr" title="Κατεύθυνση κειμένου από αριστερά προς τα δεξιά"><i data-lucide="pilcrow-right"></i></button>
+          <button class="btn" data-cmd="dirRtl" title="Κατεύθυνση κειμένου από δεξιά προς τα αριστερά"><i data-lucide="pilcrow-left"></i></button>
           <div class="dropdown">
             <button class="btn" data-cmd="spacingMenu" title="Διάστιχο και διάστημα παραγράφων"><i data-lucide="arrow-up-down"></i><i data-lucide="chevron-down" class="mini"></i></button>
             <div class="menu list-menu" id="spacingMenu">
@@ -213,6 +230,9 @@
               <button data-border="">✕ Χωρίς περίγραμμα</button>
               <div class="menu-sep"></div>
               <button data-cmd="hr">― Οριζόντια γραμμή</button>
+              <button data-cmd="charBorder">▭ Περίγραμμα χαρακτήρων</button>
+              <button data-cmd="charShading">▤ Σκίαση χαρακτήρων</button>
+              <button data-cmd="tabsDialog">⇥ Στηλοθέτες…</button>
             </div>
           </div>
         </div>
@@ -225,6 +245,9 @@
           <div class="styles-nav">
             <button class="btn sm" data-cmd="stylesUp"><i data-lucide="chevron-up"></i></button>
             <button class="btn sm" data-cmd="stylesDown"><i data-lucide="chevron-down"></i></button>
+            <div class="dropdown right"><button class="btn sm" data-cmd="stylesMoreMenu" title="Περισσότερα στυλ"><i data-lucide="ellipsis"></i></button>
+              <div class="menu list-menu" id="stylesMoreMenu"><button data-cmd="newStyle"><i data-lucide="square-plus"></i> Δημιουργία στυλ…</button><button data-cmd="modifyCurrentStyle"><i data-lucide="pencil"></i> Τροποποίηση τρέχοντος στυλ…</button><button data-cmd="updateStyleToMatch"><i data-lucide="refresh-cw"></i> Ενημέρωση στυλ ώστε να ταιριάζει με την επιλογή</button><button data-cmd="clearFormat"><i data-lucide="remove-formatting"></i> Απαλοιφή μορφοποίησης</button><button data-cmd="applyStylesBox"><i data-lucide="type"></i> Εφαρμογή στυλ… <kbd>Ctrl+Shift+S</kbd></button>
+                <div class="menu-sep"></div><button data-cmd="stylesPane"><i data-lucide="panel-right"></i> Παράθυρο Στυλ <kbd>Ctrl+Alt+Shift+S</kbd></button><button data-cmd="styleInspector"><i data-lucide="scan-search"></i> Επιθεωρητής στυλ</button><button data-cmd="revealFormatting"><i data-lucide="eye"></i> Αποκάλυψη μορφοποίησης <kbd>Shift+F1</kbd></button><button data-cmd="manageStyles"><i data-lucide="settings-2"></i> Διαχείριση στυλ / Οργανωτής…</button><button data-cmd="toggleInconsistencies"><i data-lucide="spell-check"></i> Σήμανση ασυνεπειών μορφοποίησης</button><button data-cmd="styleSeparator"><i data-lucide="separator-vertical"></i> Διαχωριστικό στυλ <kbd>Ctrl+Alt+Enter</kbd></button></div></div>
           </div>
         </div>
         <label>Στυλ</label>
@@ -232,9 +255,11 @@
 
       <div class="group">
         <div class="col">
-          <button class="btn lbl" data-cmd="find"><i data-lucide="search"></i><span>Εύρεση</span></button>
-          <button class="btn lbl" data-cmd="replace"><i data-lucide="replace"></i><span>Αντικατάσταση</span></button>
-          <button class="btn lbl" data-cmd="selectAll"><i data-lucide="text-select"></i><span>Επιλογή όλων</span></button>
+          <div class="dropdown split-dd"><button class="btn lbl" data-cmd="find"><i data-lucide="search"></i><span>Εύρεση</span></button><button class="btn dd-arrow" data-cmd="findMenu" title="Επιλογές εύρεσης"><i data-lucide="chevron-down" class="mini"></i></button>
+            <div class="menu list-menu" id="findMenu"><button data-cmd="find"><i data-lucide="search"></i> Εύρεση</button><button data-cmd="findAdvanced"><i data-lucide="search-code"></i> Εύρεση για προχωρημένους…</button><button data-cmd="goTo"><i data-lucide="corner-down-right"></i> Μετάβαση… <kbd>Ctrl+G</kbd></button><button data-cmd="lastEdit"><i data-lucide="history"></i> Τελευταίο σημείο επεξεργασίας <kbd>Shift+F5</kbd></button></div></div>
+          <button class="btn lbl" data-cmd="replaceAdvanced"><i data-lucide="replace"></i><span>Αντικατάσταση</span></button>
+          <div class="dropdown split-dd"><button class="btn lbl" data-cmd="selectAll"><i data-lucide="text-select"></i><span>Επιλογή</span></button><button class="btn dd-arrow" data-cmd="selectMenu" title="Επιλογή"><i data-lucide="chevron-down" class="mini"></i></button>
+            <div class="menu list-menu" id="selectMenu"><button data-cmd="selectAll"><i data-lucide="text-select"></i> Επιλογή όλων</button><button data-cmd="selectSimilar"><i data-lucide="scan-text"></i> Επιλογή κειμένου με παρόμοια μορφοποίηση</button><button data-cmd="selectStyleInstances"><i data-lucide="list-filter"></i> Επιλογή όλων των εμφανίσεων του στυλ</button></div></div>
         </div>
         <label>Επεξεργασία</label>
       </div>
@@ -974,6 +999,7 @@
       <button class="pill" data-cmd="replaceAll">Αντικατάσταση όλων</button>
     </span>
     <label class="chk"><input type="checkbox" id="findCase" /> Ταίριασμα πεζών/κεφαλαίων</label>
+    <button class="pill sm" data-cmd="findAdvanced" title="Επιλογές, μπαλαντέρ, μορφοποίηση, ειδικοί χαρακτήρες">Περισσότερα…</button>
     <button class="btn" data-cmd="closeFind" title="Κλείσιμο (Esc)"><i data-lucide="x"></i></button>
   </div>
 

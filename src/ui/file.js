@@ -75,7 +75,9 @@ export function setDocContent(html) {
   html = filterRemoteImages(html);
   const tc = editor.storage.trackChanges.enabled;
   editor.storage.trackChanges.enabled = false;
-  editor.commands.setContent(html || '<p></p>', { emitUpdate: false });
+  // Τα δικά μας HTML (μία γραμμή) διατηρούν τα κενά/tab ώστε να μη χάνονται οι στηλοθέτες.
+  const keepWs = !!html && html.includes('\t') && !/>\s*\n\s*</.test(html);
+  editor.commands.setContent(html || '<p></p>', { emitUpdate: false, parseOptions: keepWs ? { preserveWhitespace: true } : undefined });
   editor.storage.trackChanges.enabled = tc;
   state.commentsClosedByUser = false;
   refreshSides();
@@ -99,6 +101,7 @@ export async function loadFile(f) {
         if (!mg) state.page.margins = 'normal';
         else if (preset) state.page.margins = preset[0];
         else { state.page.margins = 'custom'; state.page.custom = { t: px(mg.t), b: px(mg.b), l: px(mg.l), r: px(mg.r) }; }
+        if (page.stylesXml) { try { const { importStylesXml } = await import('./styles.js'); importStylesXml(page.stylesXml); } catch (e) { console.warn('styles import', e); } }
         if (page.header) state.page.header = page.header;
         if (page.footer) state.page.footer = page.footer;
         if (page.pageColor) state.page.design.pageColor = page.pageColor;
@@ -144,9 +147,9 @@ export async function loadFile(f) {
     toast(escHtml(e.message || 'Δεν ήταν δυνατό το άνοιγμα του αρχείου.') + '<br><small>Δοκίμασε Αρχείο → Άνοιγμα → «Άνοιγμα και επιδιόρθωση».</small>', null, true);
   }
 }
-function pageForExport() {
+export function pageForExport() {
   const d = pageDims();
-  return { wTw: d.wTw, hTw: d.hTw, landscape: d.land, marginTw: d.ml * 15, margins: { t: d.mt * 15, b: d.mb * 15, l: d.ml * 15, r: d.mr * 15 }, contentWidthPx: d.w - d.ml - d.mr, header: state.page.header, footer: state.page.footer, design: state.page.design, theme: THEMES[state.page.design?.theme] || THEMES.grafida, props: state.page.props, fieldValues: fieldCtx.values() };
+  return { wTw: d.wTw, hTw: d.hTw, landscape: d.land, marginTw: d.ml * 15, margins: { t: d.mt * 15, b: d.mb * 15, l: d.ml * 15, r: d.mr * 15 }, contentWidthPx: d.w - d.ml - d.mr, header: state.page.header, footer: state.page.footer, design: state.page.design, theme: THEMES[state.page.design?.theme] || THEMES.grafida, props: state.page.props, fieldValues: fieldCtx.values(), styles: state.page.styles };
 }
 /** Οι τύποι του «Αποθήκευση ως», με τη σειρά του Word. `read`: η εφαρμογή μπορεί να τον ξανανοίξει. */
 export const SAVE_FORMATS = [

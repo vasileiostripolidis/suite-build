@@ -35,7 +35,7 @@ export function init() {
     if (e.shiftKey && (e.key === '+' || e.code === 'Equal')) { e.preventDefault(); return commands.superscript(); }
     const map = {
       s: () => (e.shiftKey ? save(true) : save()), o: openDoc, n: () => newDoc(), p: commands.print,
-      f: () => openFind(false), h: () => openFind(true), k: insertLink,
+      f: () => openFind(false), h: () => commands.replaceAdvanced(), k: insertLink,
       l: commands.alignLeft, e: commands.alignCenter, r: commands.alignRight, j: commands.alignJustify,
       y: commands.redo, '=': commands.subscript, '0': commands.zoom100,
     };
@@ -58,6 +58,8 @@ export function init() {
     const k = e.key.toLowerCase();
     if (e.altKey && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); return applyStyle('h' + e.key); }
     if (e.shiftKey && k === 'n') { e.preventDefault(); e.stopPropagation(); return applyStyle('p'); }
+    if (e.altKey && !e.shiftKey && k === 'v') { e.preventDefault(); e.stopPropagation(); return commands.pasteSpecial(); }
+    if (e.shiftKey && !e.altKey && k === 'j') { e.preventDefault(); e.stopPropagation(); return commands.alignDistributed(); }
     if (e.shiftKey && k === 'v') { e.preventDefault(); e.stopPropagation(); return commands.pastePlain(); }
     if (!e.shiftKey && !e.altKey && k === 'd') { e.preventDefault(); return commands.fontDialog(); }
     if (k === ' ' && !e.shiftKey) { e.preventDefault(); return ch().unsetAllMarks().run(); }

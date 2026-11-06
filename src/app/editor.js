@@ -1,7 +1,7 @@
 // Δημιουργία του επεξεργαστή. Οι αντιδράσεις στα γεγονότα του ορίζονται από τα modules της διεπαφής μέσω του `hooks`.
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
-import { TextStyleKit } from '@tiptap/extension-text-style';
+import { TextStyleKit, TextStyle } from '@tiptap/extension-text-style';
 import TextAlign from '@tiptap/extension-text-align';
 import Highlight from '@tiptap/extension-highlight';
 import Image from '@tiptap/extension-image';
@@ -23,6 +23,8 @@ import { Equation, TextBox, Bookmark, imageExtension } from '../editor/objects.j
 import { Footnote, Citation, Bibliography, TableOfFigures, IndexEntry, IndexList, AuthoritiesList } from '../editor/references.js';
 import { DocField, MergeField } from '../editor/fields.js';
 import { AutoCorrect } from '../editor/autocorrect.js';
+import { ExtraFormat, Ruby } from '../editor/extras.js';
+import { TabStops } from '../editor/tabstops.js';
 
 /** update, selection, transaction, headerClick, footerClick */
 export const hooks = {};
@@ -31,7 +33,9 @@ export const editor = new Editor({
   element: $('#editor'),
   extensions: [
     StarterKit.configure({ link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: 'noopener', target: null } } }),
-    TextStyleKit.configure({ lineHeight: false }),
+    TextStyleKit.configure({ lineHeight: false, textStyle: false }),
+    // span χωρίς style αλλά με δικά μας data-* (στυλ χαρακτήρα, περίγραμμα, περίβλημα κ.λπ.) πρέπει επίσης να αναγνωρίζονται
+    TextStyle.extend({ parseHTML() { return [...(this.parent?.() || []), { tag: 'span[data-cstyle]' }, { tag: 'span[data-cborder]' }, { tag: 'span[data-cshade]' }, { tag: 'span[data-enclose]' }, { tag: 'span[data-two-lines]' }, { tag: 'span[data-combine]' }, { tag: 'span[data-fit]' }, { tag: 'span[data-underline]' }, { tag: 'span[data-dstrike]' }, { tag: 'span[data-hidden]' }, { tag: 'span[data-effect]' }]; } }),
     TextAlign.configure({ types: ['heading', 'paragraph'] }),
     Highlight.configure({ multicolor: true }),
     imageExtension(Image),
@@ -49,7 +53,7 @@ export const editor = new Editor({
     PageBreak, ParagraphFormat, Search,
     Insertion, Deletion, TrackChanges, Comment, Footnote, Columns, TableOfContents,
     CharFormat, ParagraphExtra, Equation, TextBox, ColumnBreak, Bookmark, Citation, Bibliography, TableOfFigures, TableExtra,
-    IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect, PageLayoutAttr,
+    IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect, PageLayoutAttr, ExtraFormat, Ruby, TabStops,
   ],
   content: '<p></p>',
   autofocus: true,

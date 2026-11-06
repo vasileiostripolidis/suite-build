@@ -14,6 +14,10 @@ import { init as initContextMenu } from './ui/contextmenu.js';
 import { init as initBackstage, whatsNew } from './ui/backstage.js';
 import { init as initProperties } from './ui/properties.js';
 import { init as initShare } from './ui/share.js';
+import { init as initFindDialog } from './ui/finddialog.js';
+import { init as initStyles } from './ui/styles.js';
+import { init as initLists } from './ui/lists.js';
+import { init as initClipboard } from './ui/clipboard.js';
 import { highlightActiveComment, refreshSidesSoon } from './ui/panes.js';
 import { renderReviewPaneSoon } from './ui/review.js';
 import * as P from './core/platform.js';
@@ -58,8 +62,12 @@ initContextMenu();
 initBackstage();
 initProperties();
 initShare();
+initFindDialog();
+initStyles();
+initLists();
+initClipboard();
 
-if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands, pdfTools: () => import('./ui/print.js').then((m) => m.pdfTools), pdfLib: () => import('pdf-lib') };
+if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands, pdfTools: () => import('./ui/print.js').then((m) => m.pdfTools), pdfLib: () => import('pdf-lib'), docx: async () => ({ ...(await import('./io/docx-export.js')), ...(await import('./io/docx-import.js')) }), pageForExport: () => import('./ui/file.js').then((m) => m.pageForExport?.()) };
 /* ================= Startup ================= */
 hooks.update = () => {
   noteChange(); setDirty(true);

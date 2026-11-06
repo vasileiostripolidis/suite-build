@@ -1163,3 +1163,129 @@ dialog { max-width: 620px; }
   body.print-field-codes .ProseMirror .doc-field::before { content: "{ " attr(data-field) " }"; font-size: 11pt; text-transform: uppercase; }
   body.print-field-codes .ProseMirror .merge-field::before { content: "{ MERGEFIELD " attr(data-merge) " }"; font-size: 11pt; }
 }
+/* ---------- Επιπλέον μορφοποίηση (Κεντρική) ---------- */
+.ProseMirror [data-distributed] { text-align: justify !important; text-align-last: justify; }
+.ProseMirror [data-run-in] { float: left; margin-right: .35em; margin-bottom: 0 !important; }
+.ProseMirror .char-border { outline: 1px solid currentColor; outline-offset: 1px; }
+.ProseMirror .char-shade { background-color: #d9d9d9; }
+:root.page-dark .ProseMirror .char-shade { background-color: #4a4a4a; }
+.ProseMirror .enclose-circle, .ProseMirror .enclose-square, .ProseMirror .enclose-triangle, .ProseMirror .enclose-diamond { display: inline-grid; place-items: center; min-width: 1.45em; height: 1.45em; border: 1px solid currentColor; line-height: 1; font-size: .8em; vertical-align: middle; margin: 0 1px; }
+.ProseMirror .enclose-circle { border-radius: 50%; } .ProseMirror .enclose-square { border-radius: 2px; }
+.ProseMirror .enclose-diamond { transform: rotate(45deg); } .ProseMirror .enclose-triangle { border-radius: 0 0 4px 4px; }
+.ProseMirror .two-lines { display: inline-block; max-width: 6em; font-size: .55em; line-height: 1.05; vertical-align: middle; word-break: break-all; white-space: normal; }
+.ProseMirror .two-lines::before { content: "("; } .ProseMirror .two-lines::after { content: ")"; }
+.ProseMirror .combine-chars { display: inline-block; max-width: 2.6em; font-size: .5em; line-height: 1; vertical-align: middle; word-break: break-all; white-space: normal; text-align: center; }
+.ProseMirror ruby rt { font-size: .5em; }
+/* κουκκίδες και αρίθμηση που ορίζει ο χρήστης */
+.ProseMirror ul[data-bullet] > li::marker { content: var(--bullet) "\00a0\00a0"; color: var(--bullet-color, currentColor); }
+.ProseMirror ul[data-bullet-color]:not([data-bullet]) > li::marker { color: var(--bullet-color); }
+.ProseMirror ol[data-numfmt] > li::marker, .ProseMirror ol[data-post] > li::marker { content: var(--num-pre, "") counter(list-item, var(--fmt, decimal)) var(--num-post, ".") "\00a0"; }
+.ProseMirror ol[data-numfmt="decimal-leading-zero"] { --fmt: decimal-leading-zero; }
+.ProseMirror ol[data-numfmt="lower-alpha"] { --fmt: lower-alpha; } .ProseMirror ol[data-numfmt="upper-alpha"] { --fmt: upper-alpha; }
+.ProseMirror ol[data-numfmt="lower-roman"] { --fmt: lower-roman; } .ProseMirror ol[data-numfmt="upper-roman"] { --fmt: upper-roman; }
+.ProseMirror ol[data-numfmt="lower-greek"] { --fmt: lower-greek; } .ProseMirror ol[data-numfmt="greek-ordinal"] { --fmt: greek-ordinal; } .ProseMirror ol[data-numfmt="greek-words"] { --fmt: greek-words; }
+.ProseMirror ol[data-numfmt="english-words"] { --fmt: english-words; }
+@counter-style greek-ordinal { system: extends decimal; suffix: ""; }
+@counter-style greek-words { system: fixed; symbols: "Ένα" "Δύο" "Τρία" "Τέσσερα" "Πέντε" "Έξι" "Επτά" "Οκτώ" "Εννέα" "Δέκα" "Έντεκα" "Δώδεκα" "Δεκατρία" "Δεκατέσσερα" "Δεκαπέντε" "Δεκαέξι" "Δεκαεπτά" "Δεκαοκτώ" "Δεκαεννέα" "Είκοσι"; suffix: ""; fallback: decimal; }
+@counter-style english-words { system: fixed; symbols: "One" "Two" "Three" "Four" "Five" "Six" "Seven" "Eight" "Nine" "Ten" "Eleven" "Twelve" "Thirteen" "Fourteen" "Fifteen" "Sixteen" "Seventeen" "Eighteen" "Nineteen" "Twenty"; suffix: ""; fallback: decimal; }
+.ProseMirror ol[data-numfmt="greek-ordinal"] > li::marker { content: var(--num-pre, "") counter(list-item) "ος" var(--num-post, "") "\00a0"; }
+.ProseMirror :is(ul, ol)[data-follow="space"] > li::marker { content: var(--num-pre, "") counter(list-item, var(--fmt, decimal)) var(--num-post, ".") " "; }
+.ProseMirror ul[data-follow="space"] > li::marker { content: var(--bullet, "•") " "; }
+.ProseMirror :is(ul, ol)[data-follow="none"] > li::marker { content: var(--num-pre, "") counter(list-item, var(--fmt, decimal)) var(--num-post, "."); }
+.ProseMirror ul[data-follow="none"] > li::marker { content: var(--bullet, "•"); }
+.ProseMirror :is(ul, ol)[data-numpos] { margin-left: var(--num-pos); }
+/* λίστες πολλαπλών επιπέδων (1 / 1.1 / 1.1.1) */
+.ProseMirror ol[data-ml] { counter-reset: ml; list-style: none; }
+.ProseMirror ol[data-ml] > li { counter-increment: ml; }
+.ProseMirror ol[data-ml] ol { counter-reset: ml; list-style: none; }
+.ProseMirror ol[data-ml] ol > li { counter-increment: ml; }
+.ProseMirror ol[data-ml="decimal"] li::marker { content: counters(ml, ".") ".\00a0"; }
+.ProseMirror ol[data-ml="legal"] li::marker { content: counters(ml, ".") "\00a0"; }
+.ProseMirror ol[data-ml="outline"] > li::marker { content: counter(ml, upper-roman) ".\00a0"; }
+.ProseMirror ol[data-ml="outline"] > li > ol > li::marker { content: counter(ml, upper-alpha) ".\00a0"; }
+.ProseMirror ol[data-ml="outline"] > li > ol > li > ol > li::marker { content: counter(ml, decimal) ".\00a0"; }
+.ProseMirror ol[data-ml="outline"] > li > ol > li > ol > li > ol > li::marker { content: counter(ml, lower-alpha) ")\00a0"; }
+.ProseMirror ol[data-ml="article"] > li::marker { content: "Άρθρο " counter(ml) "\00a0"; }
+.ProseMirror ol[data-ml="article"] > li > ol > li::marker { content: "Ενότητα " counters(ml, ".") "\00a0"; }
+.ProseMirror ol[data-ml="chapter"] > li::marker { content: "Κεφάλαιο " counter(ml) ":\00a0"; }
+.ProseMirror ol[data-ml="chapter"] > li > ol > li::marker { content: counters(ml, ".") "\00a0"; }
+/* αρίθμηση επικεφαλίδων (σύνδεση επιπέδων λίστας με τις Επικεφαλίδες) */
+.ProseMirror.heading-numbers { counter-reset: hn1; }
+.ProseMirror.heading-numbers h1 { counter-increment: hn1; counter-reset: hn2; }
+.ProseMirror.heading-numbers h2 { counter-increment: hn2; counter-reset: hn3; }
+.ProseMirror.heading-numbers h3 { counter-increment: hn3; }
+.ProseMirror.heading-numbers h1::before { content: counter(hn1) var(--hn-sep, ".") "\00a0\00a0"; }
+.ProseMirror.heading-numbers h2::before { content: counter(hn1) "." counter(hn2) "\00a0\00a0"; }
+.ProseMirror.heading-numbers h3::before { content: counter(hn1) "." counter(hn2) "." counter(hn3) "\00a0\00a0"; }
+.ProseMirror.heading-numbers.hn-chapter h1::before { content: "Κεφάλαιο " counter(hn1) ":\00a0"; }
+@media print { .ProseMirror [data-break-before] { break-before: page; } .ProseMirror [data-keep-next] { break-after: avoid; } .ProseMirror [data-keep-lines] { break-inside: avoid; } .ProseMirror p { orphans: 2; widows: 2; } .ProseMirror [data-no-widow] { orphans: 1; widows: 1; } }
+/* ---------- Εύρεση για προχωρημένους ---------- */
+.fr-panel { position: fixed; top: 140px; right: 40px; z-index: 420; width: 460px; max-width: calc(100vw - 20px); background: var(--surface); color: var(--text); border: 1px solid var(--border-2); border-radius: 12px; box-shadow: var(--shadow-lg); font-size: 13px; }
+.fr-panel[hidden] { display: none; }
+.fr-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 0 12px; cursor: move; border-bottom: 1px solid var(--border); }
+.fr-tabs { display: flex; gap: 2px; } .fr-tabs button { border: 0; background: none; padding: 8px 12px; color: var(--muted); border-bottom: 2px solid transparent; cursor: pointer; font: inherit; }
+.fr-tabs button.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.fr-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.fr-body input[type=text], .fr-body select { height: 30px; border: 1px solid var(--border-2); border-radius: 7px; background: var(--surface-2); color: var(--text); padding: 0 8px; font: inherit; }
+.fr-body label { color: var(--muted); font-size: 12px; }
+.fr-rep { display: flex; flex-direction: column; gap: 6px; } .fr-rep[hidden] { display: none; }
+.fr-fmt { font-size: 11.5px; color: var(--accent); min-height: 0; }
+.fr-more summary { cursor: pointer; color: var(--accent); margin: 4px 0; }
+.fr-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin: 6px 0; } .fr-opts label { color: var(--text); font-size: 12.5px; }
+.fr-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+.fr-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; } .fr-actions .grow { flex: 1; }
+.fr-count { color: var(--muted); font-size: 12px; min-height: 16px; }
+.fr-goto { display: grid; grid-template-columns: 170px 1fr; gap: 12px; } .fr-goto select { height: auto !important; width: 100%; padding: 4px !important; }
+.split-dd { display: inline-flex; align-items: center; } .split-dd .dd-arrow { min-width: 16px; padding: 0 2px; }
+.findbar .pill.sm { margin-left: 6px; }
+/* ---------- Στυλ ---------- */
+.styles-pane { width: 280px; }
+.styles-pane .side-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.sp-body { padding: 8px; overflow: auto; flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.sp-list { display: flex; flex-direction: column; gap: 1px; max-height: 55vh; overflow: auto; }
+.sp-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid transparent; background: none; color: var(--text); text-align: left; padding: 6px 8px; border-radius: 6px; cursor: pointer; font: inherit; }
+.sp-item:hover { background: var(--hover); } .sp-item.on { border-color: var(--accent); background: var(--accent-soft); }
+.sp-item small { color: var(--muted); font-size: 11px; } .sp-item.tracked span { font-style: italic; }
+.sp-opts { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; } .sp-opts select { height: 26px; }
+.sp-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+.insp-box { border: 1px solid var(--border); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.insp-v { font-weight: 600; } .insp-sub { color: var(--muted); font-size: 12px; }
+.rv-sel { font-size: 12px; color: var(--muted); } .rv-cmp { font-size: 12.5px; }
+.styles-pane details summary { cursor: pointer; font-weight: 600; margin: 4px 0; }
+.rv-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 12px; padding: 2px 4px; } .rv-row span { color: var(--muted); } .rv-row small { grid-column: 1 / -1; color: #d97706; }
+.rv-row.diff { background: rgba(217,119,6,.1); border-radius: 4px; }
+.ms-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; } .ms-row[hidden] { display: none; }
+.ms-sec > label { font-weight: 600; } .ms-sec[hidden] { display: none; }
+.tg { display: inline-flex; align-items: center; gap: 4px; }
+.ms-preview { border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin: 8px 0; background: #fff; color: #111; min-height: 40px; }
+.apply-styles { width: 320px; top: 160px; }
+.ProseMirror .fmt-inconsistent { text-decoration: underline wavy #3b82f6; text-decoration-skip-ink: none; }
+/* ---------- Κεντρική: λίστες, πρόχειρο, διάλογοι ---------- */
+.dlg .tabs-row button { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 6px 12px; border-radius: 7px 7px 0 0; cursor: pointer; font: inherit; font-size: 12.5px; }
+.dlg .tabs-row button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.dlg .sym-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; margin-bottom: 8px; }
+.dlg .sym-grid button { height: 30px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: 5px; cursor: pointer; font-size: 16px; }
+.dlg .sym-grid button.on, .dlg .sym-grid button:hover { border-color: var(--accent); background: var(--accent-soft); }
+.dlg .db-prev { background: #fff; color: #111; border: 1px solid var(--border); border-radius: 8px; padding: 10px 10px 10px 34px; margin: 6px 0 0; }
+.dlg .db-prev li::marker { content: var(--b) "  "; color: var(--c); }
+.dlg .db-prev.img li::marker { content: normal; }
+.lib-grid.ml button { font-size: 10.5px; line-height: 1.35; height: 70px; text-align: left; padding: 4px 6px; }
+#multilevelMenu { width: 300px; }
+.clip-pane { width: 260px; order: -1; }
+.clip-list { flex: 1; overflow: auto; padding: 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.clip-item { position: relative; border: 1px solid var(--border); border-radius: 7px; padding: 8px 22px 8px 9px; font-size: 12px; max-height: 76px; overflow: hidden; cursor: pointer; background: var(--surface-2); white-space: pre-wrap; word-break: break-word; }
+.clip-item:hover { border-color: var(--accent); }
+.clip-item img { max-width: 100%; max-height: 60px; }
+.clip-x { position: absolute; right: 4px; top: 3px; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 15px; }
+.clip-foot { padding: 8px 12px; border-top: 1px solid var(--border); }
+.split-v { display: inline-flex; flex-direction: column; align-items: stretch; }
+.split-v .dd-arrow-v { height: 14px; min-height: 0; padding: 0; justify-content: center; }
+.ProseMirror p[data-tabs], .ProseMirror h1[data-tabs], .ProseMirror h2[data-tabs], .ProseMirror h3[data-tabs] { tab-size: var(--tab, 36pt); }
+.ProseMirror p { white-space: pre-wrap; }
+.ProseMirror [data-page-break-before] { position: relative; }
+.ProseMirror .tab-char { display: inline-block; white-space: pre; overflow: hidden; vertical-align: baseline; color: transparent; }
+.ProseMirror .tab-char.tl-dots { background: radial-gradient(circle, currentColor 0.7px, transparent 0.9px) left bottom 0.25em / 4px 4px repeat-x; color: inherit; -webkit-text-fill-color: transparent; }
+.ProseMirror .tab-char.tl-dashes { background: linear-gradient(90deg, currentColor 50%, transparent 50%) left bottom 0.3em / 6px 1px repeat-x; color: inherit; -webkit-text-fill-color: transparent; }
+.ProseMirror .tab-char.tl-line { border-bottom: 1px solid; color: inherit; -webkit-text-fill-color: transparent; }
+.show-marks .ProseMirror .tab-char::before { content: '→'; color: #5b8def; -webkit-text-fill-color: #5b8def; position: absolute; }
+.ProseMirror ol[data-pre] { padding-left: 3.4em; }
