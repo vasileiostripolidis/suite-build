@@ -239,6 +239,109 @@ mod win_spell {
     }
 }
 
+/// Μετονομασία/μετακίνηση αρχείου.
+#[tauri::command]
+fn rename_file(from: String, to: String) -> Result<(), String> {
+    if std::path::Path::new(&to).exists() {
+        return Err("Υπάρχει ήδη αρχείο με αυτό το όνομα.".into());
+    }
+    std::fs::rename(&from, &to).or_else(|_| std::fs::copy(&from, &to).and_then(|_| std::fs::remove_file(&from))).map_err(|e| format!("Δεν ήταν δυνατή η μετονομασία: {e}"))
+}
+
+/// Αντίγραφο ασφαλείας πριν από την αποθήκευση: «Αντίγραφο ασφαλείας του <όνομα>.wbk» στον ίδιο φάκελο.
+#[tauri::command]
+fn backup_file(path: String) -> Result<Option<String>, String> {
+    let p = std::path::Path::new(&path);
+    if !p.is_file() {
+        return Ok(None);
+    }
+    let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let target = p.with_file_name(format!("Αντίγραφο ασφαλείας του {stem}.wbk"));
+    std::fs::copy(p, &target).map_err(|e| e.to_string())?;
+    Ok(Some(target.to_string_lossy().into_owned()))
+}
+
+/// Πληροφορίες αρχείου: (μέγεθος, δημιουργία, τροποποίηση, πρόσβαση) σε ms από το 1970.
+#[tauri::command]
+fn file_info(path: String) -> Result<(u64, u64, u64, u64), String> {
+    let m = std::fs::metadata(&path).map_err(|e| e.to_string())?;
+    let ms = |t: std::io::Result<std::time::SystemTime>| t.ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0);
+    Ok((m.len(), ms(m.created()), ms(m.modified()), ms(m.accessed())))
+}
+
+/// Φάκελος προσωρινών αρχείων.
+#[tauri::command]
+fn temp_dir() -> String {
+    let d = std::env::temp_dir().join("DOC");
+    let _ = std::fs::create_dir_all(&d);
+    d.to_string_lossy().into_owned()
+}
+
+/// Σύνδεσμοι γρήγορης πρόσβασης: φάκελοι συγχρονισμού cloud που υπάρχουν στον υπολογιστή (OneDrive κ.ά.).
+#[tauri::command]
+fn cloud_folders() -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for (var, name) in [("OneDrive", "OneDrive"), ("OneDriveCommercial", "OneDrive (εργασία)")] {
+        if let Ok(p) = std::env::var(var) {
+            if std::path::Path::new(&p).is_dir() && !out.iter().any(|(_, q): &(String, String)| q == &p) {
+                out.push((name.to_string(), p));
+            }
+        }
+    }
+    if let Ok(home) = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")) {
+        for (sub, name) in [("Dropbox", "Dropbox"), ("Google Drive", "Google Drive"), ("iCloudDrive", "iCloud Drive"), ("Documents", "Έγγραφα"), ("Desktop", "Επιφάνεια εργασίας")] {
+            let p = std::path::Path::new(&home).join(sub);
+            if p.is_dir() {
+                out.push((name.to_string(), p.to_string_lossy().into_owned()));
+            }
+        }
+    }
+    out
+}
+
+/// Αποστολή αρχείου ως συνημμένου με το πρόγραμμα email του υπολογιστή (Simple MAPI: Outlook, Thunderbird κ.ά.).
+#[tauri::command]
+async fn send_mail(path: String, subject: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(move || unsafe { win_mail::send(&path, &subject) }).await.map_err(|e| e.to_string())?
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (path, subject);
+        Err("not supported".into())
+    }
+}
+
+#[cfg(windows)]
+mod win_mail {
+    use windows::core::{s, w, PWSTR};
+    use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+    use windows::Win32::System::Mapi::{MapiFileDescW, MapiMessageW, MAPI_DIALOG, MAPI_LOGON_UI};
+
+    type SendMailW = unsafe extern "system" fn(usize, usize, *const MapiMessageW, u32, u32) -> u32;
+
+    pub unsafe fn send(path: &str, subject: &str) -> Result<(), String> {
+        unsafe {
+            let lib = LoadLibraryW(w!("mapi32.dll")).map_err(|_| "Δεν βρέθηκε πρόγραμμα email.".to_string())?;
+            let f = GetProcAddress(lib, s!("MAPISendMailW")).ok_or("Δεν βρέθηκε πρόγραμμα email.")?;
+            let send: SendMailW = std::mem::transmute(f);
+            let mut wpath: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
+            let name = std::path::Path::new(path).file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            let mut wname: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+            let mut wsubj: Vec<u16> = subject.encode_utf16().chain(std::iter::once(0)).collect();
+            let mut file = MapiFileDescW { nPosition: u32::MAX, lpszPathName: PWSTR(wpath.as_mut_ptr()), lpszFileName: PWSTR(wname.as_mut_ptr()), ..Default::default() };
+            let msg = MapiMessageW { lpszSubject: PWSTR(wsubj.as_mut_ptr()), nFileCount: 1, lpFiles: &mut file, ..Default::default() };
+            let r = send(0, 0, &msg, MAPI_DIALOG | MAPI_LOGON_UI, 0);
+            if r == 0 || r == 1 {
+                Ok(()) // 1 = ο χρήστης ακύρωσε
+            } else {
+                Err(format!("Το πρόγραμμα email δεν απάντησε (κωδικός {r})."))
+            }
+        }
+    }
+}
+
 /// Το πρώτο όρισμα της γραμμής εντολών που είναι υπαρκτό αρχείο.
 fn file_arg<I: IntoIterator<Item = String>>(args: I) -> Option<String> {
     args.into_iter().skip(1).find(|a| !a.starts_with('-') && std::path::Path::new(a).is_file())
@@ -267,7 +370,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add])
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail])
         .run(tauri::generate_context!())
         .expect("error while running DOC");
 }

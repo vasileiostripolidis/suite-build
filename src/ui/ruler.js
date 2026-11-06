@@ -4,9 +4,8 @@
 // Κατακόρυφος: πάνω/κάτω περιθώριο κάθε σελίδας, με όρια που σέρνονται.
 import { $, ch, commands, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
-import { setDirty } from '../app/ui.js';
 import { pageCount } from './home.js';
-import { applyPage, pageDims } from './page.js';
+import { changeLayout, pageDims } from './page.js';
 
 const H = 24; // ύψος οριζόντιου χάρακα
 const GAP = 28; // κενό ανάμεσα στις σελίδες
@@ -142,9 +141,7 @@ const hideGuide = () => { if (guide) { guide.hidden = true; tip.hidden = true; }
 
 function setMargins(patch) {
   const d = pageDims();
-  state.page.margins = 'custom';
-  state.page.custom = { t: d.mt, b: d.mb, l: d.ml, r: d.mr, ...patch };
-  applyPage(); setDirty(true);
+  changeLayout({ margins: 'custom', custom: { t: d.mt, b: d.mb, l: d.ml, r: d.mr, ...patch } });
 }
 
 export function init() {

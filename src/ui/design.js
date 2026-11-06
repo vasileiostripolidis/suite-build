@@ -4,7 +4,7 @@ import { editor } from '../app/editor.js';
 import { closeMenus, dialog, setDirty, toast } from '../app/ui.js';
 import { citeCfg } from '../editor/references.js';
 import { svgToDataUrl } from '../graphics/svg.js';
-import { applyPage, drawVRulerSoon, pageDims } from './page.js';
+import { applyPage, drawVRulerSoon, pageDims, changeLayout } from './page.js';
 
 /* ---------- Σχεδίαση εγγράφου ---------- */
 export const THEMES = {
@@ -87,8 +87,7 @@ export function init() {
       [{ label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }], (d) => { d.querySelector('#psO').value = state.page.orientation; d.querySelector('#psS').value = state.page.size; });
       if (r !== 'ok') return;
       const px = (id) => Math.round(Math.max(0, +$(id).value || 0) * (96 / 2.54));
-      state.page.margins = 'custom'; state.page.custom = { t: px('#psT'), b: px('#psB'), l: px('#psL'), r: px('#psR') }; state.page.orientation = $('#psO').value; state.page.size = $('#psS').value;
-      applyPage(); setDirty(true);
+      changeLayout({ margins: 'custom', custom: { t: px('#psT'), b: px('#psB'), l: px('#psL'), r: px('#psR') }, orientation: $('#psO').value, size: $('#psS').value });
     },
   });
   $('#docThemesMenu').innerHTML = Object.entries(DOC_THEMES).map(([k, t]) => {

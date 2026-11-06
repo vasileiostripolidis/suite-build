@@ -18,7 +18,7 @@ import { Insertion, Deletion, TrackChanges } from '../editor/track-changes.js';
 import { Comment } from '../editor/comments.js';
 import { Columns, PageBreak, ColumnBreak } from '../editor/layout.js';
 import { TableOfContents } from '../editor/toc.js';
-import { TableExtra, ParagraphFormat, CharFormat, ParagraphExtra } from '../editor/formatting.js';
+import { TableExtra, ParagraphFormat, CharFormat, ParagraphExtra, PageLayoutAttr } from '../editor/formatting.js';
 import { Equation, TextBox, Bookmark, imageExtension } from '../editor/objects.js';
 import { Footnote, Citation, Bibliography, TableOfFigures, IndexEntry, IndexList, AuthoritiesList } from '../editor/references.js';
 import { DocField, MergeField } from '../editor/fields.js';
@@ -49,7 +49,7 @@ export const editor = new Editor({
     PageBreak, ParagraphFormat, Search,
     Insertion, Deletion, TrackChanges, Comment, Footnote, Columns, TableOfContents,
     CharFormat, ParagraphExtra, Equation, TextBox, ColumnBreak, Bookmark, Citation, Bibliography, TableOfFigures, TableExtra,
-    IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect,
+    IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect, PageLayoutAttr,
   ],
   content: '<p></p>',
   autofocus: true,

@@ -23,6 +23,27 @@ export function applyHeaderFooter() {
   const { header: h, footer: f } = state.page;
   editor.chain().updateHeaderContent(hfHtml(h.left), hfHtml(h.right)).updateFooterContent(hfHtml(f.left), hfHtml(f.right)).run();
 }
+/* ---------- Αλλαγές διάταξης με αναίρεση ---------- */
+const LAYOUT_KEYS = ['size', 'orientation', 'margins', 'custom'];
+const layoutSnapshot = () => JSON.parse(JSON.stringify(Object.fromEntries(LAYOUT_KEYS.map((k) => [k, state.page[k] ?? null]))));
+/** Αλλάζει τη διάταξη σελίδας (μέγεθος, προσανατολισμό, περιθώρια) ώστε να αναιρείται με Ctrl+Z. */
+export function changeLayout(patch) {
+  const before = layoutSnapshot();
+  const view = editor.view;
+  if (JSON.stringify(view.state.doc.attrs.pageLayout) !== JSON.stringify(before)) {
+    view.dispatch(view.state.tr.setDocAttribute('pageLayout', before).setMeta('addToHistory', false).setMeta('preventTrack', true));
+  }
+  Object.assign(state.page, patch);
+  view.dispatch(view.state.tr.setDocAttribute('pageLayout', layoutSnapshot()).setMeta('preventTrack', true));
+  applyPage(); setDirty(true);
+}
+/** Μετά από αναίρεση/επανάληψη: εφαρμόζει τη διάταξη που έχει το έγγραφο. */
+export function syncLayoutFromDoc() {
+  const a = editor.state.doc.attrs.pageLayout;
+  if (!a || JSON.stringify(a) === JSON.stringify(layoutSnapshot())) return;
+  Object.assign(state.page, JSON.parse(JSON.stringify(a)));
+  applyPage();
+}
 export function applyPage() {
   const d = pageDims();
   // η σελιδοποίηση χωρίζει το περιθώριο σε ζώνη κεφαλίδας + απόσταση· το κείμενο αρχίζει ακριβώς στο περιθώριο

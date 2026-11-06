@@ -1,6 +1,13 @@
 // Μορφοποίηση παραγράφου & χαρακτήρων, πίνακες, αλλαγή πεζών/κεφαλαίων.
 import { Extension } from '@tiptap/core';
 
+// Διάταξη σελίδας ως χαρακτηριστικό του εγγράφου: έτσι οι αλλαγές περιθωρίων/μεγέθους/προσανατολισμού
+// μπαίνουν στο ιστορικό αναίρεσης (Ctrl+Z / Ctrl+Y) όπως στο Word.
+export const PageLayoutAttr = Extension.create({
+  name: 'pageLayoutAttr',
+  addGlobalAttributes() { return [{ types: ['doc'], attributes: { pageLayout: { default: null, rendered: false } } }]; },
+});
+
 // Στυλ πίνακα και σκίαση κελιών
 export const TableExtra = Extension.create({
   name: 'tableExtra',

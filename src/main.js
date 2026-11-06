@@ -8,7 +8,7 @@ import { hasPendingUpdate, installPending, scheduleUpdates } from './core/update
 import { layoutPageBreaks } from './editor/layout.js';
 import { clearDraft, confirmDiscard, loadFile, noteChange, serialize, setDocContent, updateUI } from './ui/file.js';
 import { refreshPages, refreshStatus, refreshToolbar, refreshWordsSoon } from './ui/home.js';
-import { applyPage, applyTheme, drawRuler, drawVRulerSoon, editHeaderFooter, setZoom } from './ui/page.js';
+import { applyPage, applyTheme, drawRuler, drawVRulerSoon, editHeaderFooter, setZoom, syncLayoutFromDoc } from './ui/page.js';
 import { init as initRuler } from './ui/ruler.js';
 import { init as initContextMenu } from './ui/contextmenu.js';
 import { highlightActiveComment, refreshSidesSoon } from './ui/panes.js';
@@ -61,7 +61,7 @@ hooks.update = () => {
   layoutPageBreaks(editor);
 };
 hooks.selection = () => { refreshToolbar(); drawRuler(); highlightActiveComment(); if (editor.state.selection.empty) $('#miniBar').hidden = true; };
-hooks.transaction = ({ transaction }) => { refreshToolbar(); if (transaction.docChanged) drawRuler(); if (transaction.getMeta('pageBreakLayout')) refreshPages(); };
+hooks.transaction = ({ transaction }) => { refreshToolbar(); if (transaction.docChanged) drawRuler(); if (transaction.getMeta('history$')) syncLayoutFromDoc(); if (transaction.getMeta('pageBreakLayout')) refreshPages(); };
 hooks.headerClick = () => editHeaderFooter('header');
 hooks.footerClick = () => editHeaderFooter('footer');
 (async function start() {

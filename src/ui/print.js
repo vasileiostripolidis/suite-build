@@ -1,8 +1,7 @@
 // Εκτύπωση: σελίδα προεπισκόπησης στο Αρχείο (όπως το Αρχείο → Εκτύπωση του Word) και άνοιγμα του παραθύρου εκτύπωσης.
 import { $, commands, state, store, PAGE_SIZES } from '../app/context.js';
-import { setDirty } from '../app/ui.js';
 import { pageCount } from './home.js';
-import { applyPage, pageDims } from './page.js';
+import { changeLayout, pageDims } from './page.js';
 import { closeBackstage, openBackstage } from './file.js';
 import * as P from '../core/platform.js';
 
@@ -54,10 +53,10 @@ function syncControls() {
 
 export function init() {
   $('#prSize').innerHTML = Object.keys(PAGE_SIZES).map((k) => `<option value="${k}">${k}</option>`).join('');
-  const change = (fn) => (e) => { fn(e.target.value); applyPage(); setDirty(true); setTimeout(renderPreview, 120); };
-  $('#prSize').addEventListener('change', change((v) => { state.page.size = v; }));
-  $('#prOrient').addEventListener('change', change((v) => { state.page.orientation = v; }));
-  $('#prMargins').addEventListener('change', change((v) => { if (v !== 'custom') state.page.margins = v; }));
+  const change = (key) => (e) => { if (e.target.value !== 'custom') changeLayout({ [key]: e.target.value }); setTimeout(renderPreview, 120); };
+  $('#prSize').addEventListener('change', change('size'));
+  $('#prOrient').addEventListener('change', change('orientation'));
+  $('#prMargins').addEventListener('change', change('margins'));
   $('#prBg').addEventListener('change', (e) => { store.set('printBg', e.target.checked); document.body.classList.toggle('print-no-bg', !e.target.checked); });
   $('#pvZoom').addEventListener('input', renderPreview);
   $('#pvScroll').addEventListener('scroll', () => {

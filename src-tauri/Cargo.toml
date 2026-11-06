@@ -1,6 +1,6 @@
 [package]
 name = "grafida"
-version = "1.4.0"
+version = "1.5.0"
 description = "Γραφίδα — ελαφρύς επεξεργαστής κειμένου"
 edition = "2021"
 
@@ -33,4 +33,4 @@ strip = true
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }
 webview2-com = "0.39"
-windows = { version = "0.62", features = ["Win32_Globalization", "Win32_System_Com"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Mapi"] }

@@ -24,6 +24,10 @@ export function init() {
     }
     if (!mod) { if (e.key === 'F12') { e.preventDefault(); save(true); } if (e.key === 'F7') { e.preventDefault(); commands.spell(); } return; }
     const k = e.key.toLowerCase();
+    // Ctrl+Z / Ctrl+Y όταν η εστίαση δεν είναι στο κείμενο (π.χ. μετά από σύρσιμο στον χάρακα ή κλικ στην κορδέλα)
+    if ((k === 'z' || k === 'y') && !e.altKey && !editor.view.dom.contains(document.activeElement) && !document.activeElement?.matches('input, textarea, select, [contenteditable="true"]')) {
+      e.preventDefault(); return (k === 'y' || e.shiftKey) ? commands.redo() : commands.undo();
+    }
     if (e.altKey && k === 'm') { e.preventDefault(); return newComment(); }
     if (e.shiftKey && k === 'e') { e.preventDefault(); return commands.trackToggle(); }
     if (e.shiftKey && (e.key === '>' || e.key === '.')) { e.preventDefault(); return commands.growFont(); }

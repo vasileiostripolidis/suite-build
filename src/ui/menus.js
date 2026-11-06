@@ -8,7 +8,7 @@ import { exportAs } from './file.js';
 import { colors, useColor } from './home.js';
 import { insertCover, insertIcon, insertSvgImage, renderQuickParts } from './insert.js';
 import { renderMergeFieldMenu } from './mailings.js';
-import { applyPage, pageDims } from './page.js';
+import { changeLayout, pageDims } from './page.js';
 import { renderCitationMenu } from './references.js';
 import { setMode } from './review.js';
 
@@ -67,9 +67,9 @@ export function init() {
       state.page.design.wm = v; applyDesign(); setDirty(true);
     },
     pborder: (v) => { state.page.design.pageBorder = v; applyDesign(); setDirty(true); },
-    margins: (v) => { state.page.margins = v; applyPage(); setDirty(true); },
-    orient: (v) => { state.page.orientation = v; applyPage(); setDirty(true); },
-    psize: (v) => { state.page.size = v; applyPage(); setDirty(true); },
+    margins: (v) => changeLayout({ margins: v }),
+    orient: (v) => changeLayout({ orientation: v }),
+    psize: (v) => changeLayout({ size: v }),
     mode: (v) => setMode(v),
     lang: (v) => { state.lang = v; editor.view.dom.setAttribute('lang', v); $('#stLang').textContent = { el: 'Ελληνικά', en: 'English', de: 'Deutsch', fr: 'Français', es: 'Español', it: 'Italiano' }[v]; toast('Η γλώσσα επιμέλειας άλλαξε. Ο ορθογραφικός έλεγχος χρησιμοποιεί τα λεξικά των Windows.'); },
     frameSet: (v) => ch().updateAttributes('image', { frame: v || null }).run(),
