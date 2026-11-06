@@ -18,6 +18,29 @@ const HIGHLIGHT = {
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const kids = (el, local) => (el ? Array.from(el.childNodes).filter((n) => n.nodeType === 1 && (!local || n.localName === local)) : []);
 const kid = (el, local) => kids(el, local)[0] || null;
+/** Ενσωματωμένο w:sdt → στοιχείο ελέγχου περιεχομένου του DOC (ή null για να διαβαστεί ως απλό περιεχόμενο). */
+function sdtToCc(n) {
+  const pr = kid(n, 'sdtPr'); if (!pr) return null; const content = kid(n, 'sdtContent');
+  if (content && kids(content).some((c) => ['p', 'tbl', 'tr', 'tc'].includes(c.localName))) return null;
+  const has = (l) => pr.getElementsByTagNameNS('*', l)[0] || null;
+  const text = content ? Array.from(content.getElementsByTagNameNS('*', 't')).map((t) => t.textContent).join('') : '';
+  const ph = !!kid(pr, 'showingPlcHdr');
+  const lock = wAttr(kid(pr, 'lock'), 'val') || '';
+  const base = { title: wAttr(kid(pr, 'alias'), 'val') || '', tag: wAttr(kid(pr, 'tag'), 'val') || '', lockDel: /sdtLocked|sdtContentLocked/.test(lock), lockEdit: /contentLocked|sdtContentLocked/.test(lock) };
+  const items = (el) => kids(el, 'listItem').map((li) => ({ t: wAttr(li, 'displayText') || wAttr(li, 'value') || '', v: wAttr(li, 'value') || wAttr(li, 'displayText') || '' }));
+  const val = (it) => (it.find((i) => i.t === text) || {}).v ?? text;
+  let el;
+  if ((el = has('checkbox'))) { const c = el.getElementsByTagNameNS('*', 'checked')[0]; const v = c?.getAttributeNS(el.namespaceURI, 'val') ?? c?.getAttribute('w14:val'); return { ...base, type: 'checkbox', checked: v === '1' || v === 'true' }; }
+  if ((el = kid(pr, 'dropDownList'))) { const it = items(el); return { ...base, type: 'dropdown', items: it, value: ph ? '' : val(it) }; }
+  if ((el = kid(pr, 'comboBox'))) { const it = items(el); return { ...base, type: 'combo', items: it, value: ph ? '' : val(it) }; }
+  if ((el = kid(pr, 'date'))) { const fd = wAttr(el, 'fullDate'); return { ...base, type: 'date', fmt: wAttr(kid(el, 'dateFormat'), 'val') || 'd/M/yyyy', value: ph ? '' : (fd ? new Date(fd).toISOString() : text) }; }
+  if (kid(pr, 'picture')) return null; // η εικόνα διαβάζεται ως κανονική εικόνα
+  if (kid(pr, 'docPartObj')) return null; // π.χ. πίνακας περιεχομένων, αριθμοί σελίδων
+  if (kid(pr, 'docPartList')) return { ...base, type: 'gallery', value: '' };
+  if (kid(pr, 'text')) return { ...base, type: 'text', value: ph ? '' : text, ...(ph && text ? { placeholder: text } : {}) };
+  if (kid(pr, 'richText') || base.title || base.tag || ph) return { ...base, type: 'rich', value: ph ? '' : text, ...(ph && text ? { placeholder: text } : {}) };
+  return null;
+}
 const wAttr = (el, name) => (el ? el.getAttributeNS(W, name) ?? el.getAttribute('w:' + name) : null);
 const onOff = (el) => {
   if (!el) return null;
@@ -430,7 +453,7 @@ export async function docxToHtml(arrayBuffer) {
         }
         case 'smartTag': case 'customXml': case 'sdtContent':
           out += await runsToHtml(n, baseProps, state); break;
-        case 'sdt': out += await runsToHtml(kid(n, 'sdtContent'), baseProps, state); break;
+        case 'sdt': { const cc = sdtToCc(n); if (cc) out += `<span data-cc="${esc(JSON.stringify(cc))}"></span>`; else out += await runsToHtml(kid(n, 'sdtContent'), baseProps, state); break; }
         case 'ins': case 'del': case 'moveTo': case 'moveFrom': {
           const prev = trackCtx;
           trackCtx = { type: n.localName === 'del' || n.localName === 'moveFrom' ? 'del' : 'ins', author: wAttr(n, 'author') || '', date: wAttr(n, 'date') || '' };

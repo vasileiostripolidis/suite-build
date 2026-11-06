@@ -13,7 +13,7 @@ const OPTS = {
   acCaps: ['acCaps', true], acQuotes: ['acQuotes', true], acSymbols: ['acSymbols', true], acList: ['acList', 'κλπ = κ.λπ.\nπχ = π.χ.\nαπο = από\nκαι και = και'],
   autoSaveSec: ['autoSaveSec', '30'], defaultFormat: ['defaultFormat', 'docx'], optRecovery: ['recovery', true], defaultFont: ['defaultFont', 'Calibri'],
   defaultSize: ['defaultSize', 11], optUnit: ['unit', 'cm'], optRecentN: ['recentN', 12], optCtrlClick: ['ctrlClick', true],
-  claudeKey: ['claudeKey', ''], claudeModel: ['claudeModel', 'claude-sonnet-5-5'], claudeTrack: ['claudeTrack', false], optRemoteImg: ['remoteImg', true], optBackup: ['backupCopy', false], optUpdFields: ['printUpdateFields', true], optReverse: ['printReverse', false], optDraft: ['printDraft', false], optFieldCodes: ['printFieldCodes', false], optScaleA4: ['printScaleA4', true], updChannel: ['updChannel', 'stable'],
+  claudeKey: ['claudeKey', ''], claudeModel: ['claudeModel', 'claude-sonnet-5-5'], claudeTrack: ['claudeTrack', false], claudeDisabled: ['claudeDisabled', false], claudePreviewOpt: ['claudePreview', true], optRemoteImg: ['remoteImg', true], optBackup: ['backupCopy', false], optUpdFields: ['printUpdateFields', true], optReverse: ['printReverse', false], optDraft: ['printDraft', false], optFieldCodes: ['printFieldCodes', false], optScaleA4: ['printScaleA4', true], updChannel: ['updChannel', 'stable'],
 };
 export function loadOptions() {
   for (const [id, [k, d]] of Object.entries(OPTS)) { const el = document.getElementById(id); if (!el) continue; const v = store.get(k, d); if (el.type === 'checkbox') el.checked = !!v; else el.value = v; }
@@ -28,7 +28,7 @@ function applyOptions() {
   acCfg.caps = store.get('acCaps', true); acCfg.quotes = store.get('acQuotes', true); acCfg.symbols = store.get('acSymbols', true);
   acCfg.list = Object.fromEntries(String(store.get('acList', OPTS.acList[1])).split('\n').map((l) => l.split('=').map((x) => x.trim())).filter((x) => x.length === 2 && x[0]));
   acCfg.lang = () => state.lang || 'el';
-  refreshUser(); refreshClaudePane(); drawRuler(); drawVRuler();
+  refreshUser(); refreshClaudePane(); document.querySelectorAll('[data-cmd="claudePane"]').forEach((b) => { b.hidden = !!store.get('claudeDisabled', false); }); drawRuler(); drawVRuler();
 }
 
 /** Συνδέει τα στοιχεία της διεπαφής (καλείται μία φορά στην εκκίνηση). */

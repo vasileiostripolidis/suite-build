@@ -1,6 +1,7 @@
 // Κεντρική (συμπληρώματα): λίστες (ορισμός κουκκίδας/αρίθμησης, επανεκκίνηση/συνέχεια/τιμή, πολλαπλά επίπεδα, εσοχές λίστας,
 // αρίθμηση επικεφαλίδων), κατανεμημένη στοίχιση, RTL, περίγραμμα/σκίαση χαρακτήρων, φωνητικός οδηγός, περικλειόμενοι
 // χαρακτήρες, ασιατική διάταξη, στηλοθέτες, έλεγχος σελιδοποίησης.
+import { acCfg } from '../editor/autocorrect.js';
 import { $, $$, ch, commands, escHtml, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, setDirty, toast, toggleMenu } from '../app/ui.js';
@@ -215,7 +216,8 @@ export function init() {
   });
   // Tab σε παράγραφο με στηλοθέτες: εισάγει χαρακτήρα tab
   editor.view.dom.addEventListener('keydown', (e) => {
-    if (e.key !== 'Tab' || e.shiftKey || e.altKey) return;
+    if (e.key !== 'Tab' || e.shiftKey || e.altKey || editor.view.dom.querySelector('.predict-ghost')) return;
+    { const s = editor.state.selection; const $f = s.$from; if (acCfg.indentKeys && s.empty && $f.parentOffset === 0 && $f.parent.type.name === 'paragraph' && $f.parent.content.size && $f.depth === 1) return; }
     const inCell = editor.isActive('table'); if (inCell && !e.ctrlKey) return; if (!inCell && e.ctrlKey) return;
     if (editor.isActive('listItem') || editor.isActive('taskItem')) return;
     e.preventDefault(); ch().insertContent('\t').run();

@@ -29,6 +29,11 @@ import { init as initReview2 } from './ui/review2.js';
 import { init as initView2 } from './ui/view2.js';
 import { init as initTables10 } from './ui/tables10.js';
 import { init as initPicture10 } from './ui/picture10.js';
+import { init as initDeveloper } from './ui/developer.js';
+import { init as initEditing12 } from './ui/editing12.js';
+import { init as initCollab13 } from './ui/collab13.js';
+import { init as initLang15 } from './ui/lang15.js';
+import { init as initA11y16 } from './ui/a11y16.js';
 import { highlightActiveComment, refreshSidesSoon } from './ui/panes.js';
 import { renderReviewPaneSoon } from './ui/review.js';
 import * as P from './core/platform.js';
@@ -88,6 +93,11 @@ initReview2();
 initView2();
 initTables10();
 initPicture10();
+initDeveloper();
+initEditing12();
+initCollab13();
+initLang15();
+initA11y16();
 
 if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands, pdfTools: () => import('./ui/print.js').then((m) => m.pdfTools), pdfLib: () => import('pdf-lib'), docx: async () => ({ ...(await import('./io/docx-export.js')), ...(await import('./io/docx-import.js')) }), pageForExport: () => import('./ui/file.js').then((m) => m.pageForExport?.()) };
 /* ================= Startup ================= */

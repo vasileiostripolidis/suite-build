@@ -20,8 +20,21 @@ function setEl(doc, ns, prefix, name, value, attrs = {}) {
   el.textContent = String(value);
 }
 
+function sdtXml(cc, rPr, i, shown) {
+  const lock = cc.lockDel && cc.lockEdit ? 'sdtContentLocked' : cc.lockDel ? 'sdtLocked' : cc.lockEdit ? 'contentLocked' : '';
+  const ph = !shown && cc.type !== 'checkbox';
+  const items = (cc.items || []).map((it) => `<w:listItem w:displayText="${esc(it.t)}" w:value="${esc(it.v || it.t)}"/>`).join('');
+  const typeEl = cc.type === 'text' ? '<w:text/>' : cc.type === 'dropdown' ? `<w:dropDownList>${items}</w:dropDownList>` : cc.type === 'combo' ? `<w:comboBox>${items}</w:comboBox>`
+    : cc.type === 'date' ? `<w:date${cc.value ? ` w:fullDate="${esc(String(cc.value).slice(0, 19))}Z"` : ''}><w:dateFormat w:val="${esc(cc.fmt || 'd/M/yyyy')}"/><w:lid w:val="el-GR"/><w:storeMappedDataAs w:val="dateTime"/><w:calendar w:val="gregorian"/></w:date>`
+    : cc.type === 'checkbox' ? `<w14:checkbox><w14:checked w14:val="${cc.checked ? 1 : 0}"/><w14:checkedState w14:val="2612" w14:font="MS Gothic"/><w14:uncheckedState w14:val="2610" w14:font="MS Gothic"/></w14:checkbox>`
+    : cc.type === 'picture' ? '<w:picture/>' : cc.type === 'gallery' ? '<w:docPartList><w:docPartGallery w:val="Quick Parts"/></w:docPartList>' : '';
+  const pr = `<w:sdtPr>${rPr}${cc.title ? `<w:alias w:val="${esc(cc.title)}"/>` : ''}${cc.tag ? `<w:tag w:val="${esc(cc.tag)}"/>` : ''}<w:id w:val="${1000 + i}"/>${lock ? `<w:lock w:val="${lock}"/>` : ''}${ph ? '<w:showingPlcHdr/>' : ''}${typeEl}</w:sdtPr>`;
+  const txt = shown || (cc.type === 'checkbox' ? '' : (cc.placeholder || 'Κάντε κλικ ή πατήστε εδώ για να εισαγάγετε κείμενο.'));
+  return `<w:sdt>${pr}<w:sdtContent><w:r>${rPr}<w:t xml:space="preserve">${esc(txt)}</w:t></w:r></w:sdtContent></w:sdt>`;
+}
+
 /** Γράφει τις ιδιότητες στο .docx που έφτιαξε η βιβλιοθήκη docx. */
-export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [], paperSrc = null, setup = {}, docState = null, sources = null } = {}) {
+export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [], paperSrc = null, setup = {}, docState = null, sources = null, ccs = null, ccText = null } = {}) {
   const zip = await JSZip.loadAsync(bytes);
   const ser = new XMLSerializer(); const parse = (x) => new DOMParser().parseFromString(x, 'application/xml');
   // core.xml
@@ -58,6 +71,13 @@ export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [
     let rels = await zip.file('_rels/.rels').async('string');
     if (!rels.includes('docProps/custom.xml')) rels = rels.replace('</Relationships>', '<Relationship Id="rIdCustomProps" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/></Relationships>');
     zip.file('_rels/.rels', rels);
+  }
+  // στοιχεία ελέγχου περιεχομένου → w:sdt
+  if (ccs?.length) {
+    let docX = await zip.file('word/document.xml').async('string');
+    docX = docX.replace(/<w:r>(<w:rPr>(?:(?!<\/w:rPr>)[\s\S])*<\/w:rPr>)?<w:t(?: [^>]*)?>\u2060CC(\d+)\u2060<\/w:t><\/w:r>/g, (m, rPr = '', i) => sdtXml(ccs[+i] || {}, rPr || '', +i, ccText ? ccText(ccs[+i] || {}) : ''));
+    if (!/xmlns:w14=/.test(docX.slice(0, 3000))) docX = docX.replace('<w:document ', '<w:document xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" ');
+    zip.file('word/document.xml', docX);
   }
   // πηγή χαρτιού (δίσκος εκτυπωτή) για την πρώτη και τις υπόλοιπες σελίδες
   if (paperSrc && (paperSrc.first || paperSrc.other)) {

@@ -93,7 +93,8 @@ async function open(e) {
   html += item('Νέο σχόλιο', 'addComment', { icon: 'message-square-plus', kbd: 'Ctrl+Alt+M' }) + sep;
   const q = !empty ? editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, ' ').slice(0, 40) : (w?.word || '');
   if (q) { actions.findWord = () => { $('#findInput').value = q; commands.find(); }; html += item(`Αναζήτηση «${escHtml(q.length > 24 ? q.slice(0, 24) + '…' : q)}»`, 'findWord', { icon: 'search' }); }
-  html += item('Συνώνυμα', 'thesaurus', { icon: 'book-open-text' })
+  if (q) actions.defineIt = () => commands.defineWordFor?.(q);
+  html += (q && !/\s/.test(q.trim()) ? item('Ορισμός', 'defineIt', { icon: 'book-a' }) : '') + item('Συνώνυμα', 'thesaurus', { icon: 'book-open-text' })
     + sub('Μετάφραση', 'languages', ['English|Αγγλικά', 'Ελληνικά|Ελληνικά', 'Deutsch|Γερμανικά', 'Français|Γαλλικά', 'Español|Ισπανικά', 'Italiano|Ιταλικά'].map((x) => { const [l, n] = x.split('|'); return item(`στα ${n}`, '', { attrs: `data-translate="sel|${l}"` }); }).join(''))
     + item('Ανάγνωση φωναχτά', 'readAloud', { icon: 'volume-2' })
     + item('Ρώτα το Claude', 'claudeOnSelection', { icon: 'sparkles', cls: 'claude' });

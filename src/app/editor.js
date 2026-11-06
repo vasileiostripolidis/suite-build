@@ -22,10 +22,11 @@ import { TableExtra, ParagraphFormat, CharFormat, ParagraphExtra, PageLayoutAttr
 import { Equation, TextBox, Bookmark, imageExtension } from '../editor/objects.js';
 import { Footnote, Citation, Bibliography, TableOfFigures, IndexEntry, IndexList, AuthoritiesList } from '../editor/references.js';
 import { DocField, MergeField } from '../editor/fields.js';
-import { AutoCorrect } from '../editor/autocorrect.js';
+import { AutoCorrect, ProofingAttrs } from '../editor/autocorrect.js';
 import { ExtraFormat, Ruby } from '../editor/extras.js';
 import { TabStops } from '../editor/tabstops.js';
 import { OnlineVideo, FileObject } from '../editor/media.js';
+import { ContentControl } from '../editor/contentcontrol.js';
 import { Sheet } from '../editor/sheet.js';
 import { OutlineFold, Syllables } from '../editor/viewext.js';
 
@@ -56,7 +57,7 @@ export const editor = new Editor({
     PageBreak, ParagraphFormat, Search,
     Insertion, Deletion, TrackChanges, FormatChange, Comment, Footnote, Columns, TableOfContents,
     CharFormat, ParagraphExtra, Equation, TextBox, ColumnBreak, Bookmark, Citation, Bibliography, TableOfFigures, TableExtra,
-    IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect, PageLayoutAttr, ExtraFormat, Ruby, TabStops, OnlineVideo, FileObject, Sheet, OutlineFold, Syllables,
+    IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect, PageLayoutAttr, ExtraFormat, Ruby, TabStops, OnlineVideo, FileObject, Sheet, OutlineFold, Syllables, ContentControl, ProofingAttrs,
   ],
   content: '<p></p>',
   autofocus: true,

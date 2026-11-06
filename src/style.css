@@ -1525,3 +1525,108 @@ body.border-painter .ProseMirror td, body.border-painter .ProseMirror th { curso
 .chart-dlg { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; min-width: 760px; }
 .chart-prev { border: 1px solid var(--border); border-radius: 6px; background: #fff; padding: 6px; }
 .checks2 { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; margin: 6px 0; }
+
+/* §11 στοιχεία ελέγχου περιεχομένου */
+.ProseMirror .cc { --cc-color: #1b5cb8; display: inline; position: relative; border-radius: 2px; padding: 0 1px; }
+.ProseMirror .cc:hover, .ProseMirror .cc.ProseMirror-selectednode, .ProseMirror .cc:focus-within { outline: 1px solid var(--cc-color); background: color-mix(in srgb, var(--cc-color) 6%, transparent); }
+.ProseMirror .cc .cc-val { outline: none; min-width: 1em; display: inline-block; }
+.ProseMirror .cc.cc-ph .cc-val { color: #808080; }
+.ProseMirror .cc-box { cursor: pointer; font-family: "Segoe UI Symbol", "MS Gothic", sans-serif; }
+.ProseMirror .cc-arrow { font-size: .8em; color: var(--cc-color); margin-left: 2px; cursor: pointer; }
+.ProseMirror .cc-dropdown, .ProseMirror .cc-combo, .ProseMirror .cc-gallery, .ProseMirror .cc-date { cursor: pointer; }
+.ProseMirror .cc-date { position: relative; }
+.ProseMirror .cc-date input.cc-date { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; }
+.ProseMirror .cc-pic { max-width: 100%; vertical-align: bottom; cursor: pointer; }
+.ProseMirror .cc.cc-legacy.cc-shade { background: #d9d9d9; }
+body.no-form-shade .ProseMirror .cc.cc-legacy.cc-shade { background: transparent; }
+body.cc-design .ProseMirror .cc { outline: 1px dashed var(--cc-color); margin: 0 2px; }
+body.cc-design .ProseMirror .cc::before { content: "⟦" attr(data-cc-title); color: var(--cc-color); font-size: 10px; margin-right: 2px; }
+body.cc-design .ProseMirror .cc::after { content: "⟧"; color: var(--cc-color); font-size: 10px; margin-left: 2px; }
+.cc-menu { position: fixed; z-index: 3000; background: var(--panel, #fff); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 4px; min-width: 160px; max-height: 260px; overflow: auto; display: flex; flex-direction: column; }
+.cc-menu button { text-align: left; border: 0; background: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; color: inherit; font: inherit; }
+.cc-menu button:hover { background: var(--hover, #eef3fb); }
+.cc-menu input { margin: 2px 2px 4px; padding: 4px 6px; }
+.cc-empty { padding: 6px 10px; color: #888; font-size: 12px; }
+body.recording::after { content: "● Καταγραφή"; position: fixed; bottom: 34px; right: 14px; background: #c62828; color: #fff; padding: 4px 10px; border-radius: 12px; font-size: 12px; z-index: 4000; }
+body.forms-locked .ProseMirror { caret-color: transparent; }
+.cc-edit { position: fixed; z-index: 3000; padding: 2px 4px; border: 2px solid var(--accent, #1b5cb8); border-radius: 3px; background: #fff; color: #111; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+
+/* §12 συμπεριφορές επεξεργασίας */
+.ProseMirror > .ol-hidden { display: none !important; }
+@media print { .ProseMirror > .ol-hidden { display: block !important; } .hd-tri, .predict-ghost { display: none !important; } }
+.ProseMirror .hd-tri { position: absolute; margin-left: -20px; width: 16px; text-align: center; font-size: 13px; color: #888; cursor: pointer; opacity: 0; user-select: none; font-weight: 400; transition: opacity .15s; }
+.ProseMirror :is(h1,h2,h3,h4,h5,h6) { position: relative; }
+.ProseMirror :is(h1,h2,h3,h4,h5,h6):hover .hd-tri, .ProseMirror .hd-tri.col { opacity: 1; }
+.ProseMirror .predict-ghost { color: #9aa0a6; pointer-events: none; }
+.ProseMirror .predict-ghost::after { content: "Tab"; font-size: 9px; border: 1px solid #c4c7c5; border-radius: 3px; padding: 0 3px; margin-left: 4px; vertical-align: 2px; color: #888; }
+.qdd { display: inline-flex; }
+.qbtn.qarrow { width: 14px; padding: 0; margin-left: -4px; }
+.undo-list { max-height: 360px; overflow: auto; min-width: 240px; }
+.undo-list button.hl { background: var(--hover, #e6eefb); }
+
+/* §13 εκδόσεις / ευαισθησία */
+.versions-pane { width: 330px; overflow: auto; }
+.vp-row { display: flex; flex-direction: column; gap: 6px; padding: 8px 14px; border-bottom: 1px solid var(--border); }
+.vp-acts { display: flex; gap: 4px; flex-wrap: wrap; }
+.version-view { max-height: 60vh; overflow: auto; border: 1px solid var(--border); padding: 12px 16px; background: #fff; color: #111; min-width: 640px; }
+.vc-ins { background: #d7f5dd; text-decoration: none; color: #0b6b1f; }
+.vc-del { background: #fde0e0; color: #a11; }
+.st-sens { font-weight: 600; }
+.sens-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; border: 1px solid #ccc; vertical-align: -1px; }
+
+/* §14 Claude */
+.claude-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.claude-bar select { flex: 1; min-width: 150px; }
+.claude-att { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.att-chip { background: var(--hover, #eef3fb); border-radius: 10px; padding: 2px 8px; font-size: 12px; }
+.att-chip button { border: 0; background: none; cursor: pointer; color: inherit; }
+.ai-preview, .coach-card { margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; padding: 8px; background: var(--panel, #fff); }
+.ai-preview .ai-html { max-height: 260px; overflow: auto; font-size: 13px; border-left: 3px solid var(--accent); padding: 4px 8px; margin: 6px 0; color: var(--text); }
+.ai-what { font-size: 12px; font-weight: 600; color: var(--accent); }
+.ai-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.ai-refine { display: flex; gap: 4px; margin-top: 6px; } .ai-refine input { flex: 1; padding: 3px 6px; }
+.coach-card .cc-issue { font-weight: 600; } .coach-card .cc-quote { font-style: italic; margin: 4px 0; } .coach-card .cc-rep { color: var(--accent); } .coach-card.done { opacity: .6; }
+.cite-p { font-size: 11px; vertical-align: super; text-decoration: none; color: var(--accent); }
+.ProseMirror .flash-cite { animation: flashCite 1.6s ease; }
+@keyframes flashCite { 0%, 60% { background: rgba(255, 213, 79, .55); } 100% { background: transparent; } }
+.c-ai { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+.c-ai .pill.sm { font-size: 11px; padding: 2px 8px; }
+
+/* §15 γλωσσικός έλεγχος */
+.ac-btn { position: fixed; z-index: 2500; width: 18px; height: 14px; border-bottom: 2px solid var(--accent, #1b5cb8); cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--accent); background: rgba(255,255,255,.9); border-radius: 2px; }
+.ac-btn svg { width: 12px; height: 12px; }
+.ac-btn[hidden] { display: none; }
+.checks1 { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; margin-bottom: 8px; }
+.math-ac { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px 10px; font-size: 12px; max-height: 160px; overflow: auto; }
+.af-list { max-height: 50vh; overflow: auto; min-width: 520px; } .af-row { display: block; padding: 2px 0; } .af-row del { color: #a11; } .af-row ins { color: #0b6b1f; text-decoration: none; }
+.stats .st-h { grid-column: 1 / -1; margin-top: 8px; color: var(--accent); }
+.def-body { min-width: 460px; max-width: 620px; max-height: 50vh; overflow: auto; } .def-body li { margin: 4px 0; }
+.ProseMirror .proof-dup { text-decoration: underline wavy #c62828; text-decoration-skip-ink: none; }
+.ProseMirror .proof-excl { text-decoration: underline wavy #c62828; }
+.editor-pane { width: 320px; overflow: auto; }
+.ed-score { display: flex; gap: 12px; align-items: center; padding: 6px 14px 10px; }
+.ed-ring { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--border) 0); position: relative; }
+.ed-ring::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--panel, #fff); }
+.ed-ring b { position: relative; font-size: 13px; }
+.ed-style { padding: 0 14px 8px; display: flex; gap: 8px; align-items: center; }
+.ed-cat { border-top: 1px solid var(--border); padding: 6px 14px; } .ed-cat summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.ed-n { float: right; background: var(--hover, #eef3fb); border-radius: 10px; padding: 0 8px; font-size: 11px; }
+.ed-item { padding: 6px 0 6px 6px; border-left: 2px solid var(--accent); margin: 6px 0; cursor: pointer; font-size: 12.5px; }
+.ed-item .pill { margin-top: 4px; }
+
+/* §16 προσβασιμότητα */
+.a11y-pane { width: 330px; overflow: auto; }
+.a11y-sum { padding: 0 14px 8px; font-size: 12.5px; }
+.a11y-sev { padding: 6px 14px; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.a11y-sev.err { color: #c62828; } .a11y-sev.warn { color: #e65100; } .a11y-sev.tip { color: var(--accent); }
+.a11y-cat { padding: 4px 14px; border-top: 1px solid var(--border); } .a11y-cat summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.a11y-item { margin: 6px 0; padding: 4px 6px; border-left: 2px solid var(--border); cursor: pointer; font-size: 12.5px; }
+.a11y-item:hover { border-left-color: var(--accent); }
+#stA11y.warn { color: #e65100; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+body.a11y-underline-links .ProseMirror a { text-decoration: underline !important; }
+body.a11y-reduce-motion *, body.a11y-reduce-motion *::before, body.a11y-reduce-motion *::after { animation: none !important; transition: none !important; }
+body.ribbon-min:not(.ribbon-peek) .ribbon { display: none; }
+body.ribbon-min.ribbon-peek .ribbon { position: absolute; left: 0; right: 0; z-index: 900; box-shadow: 0 8px 20px rgba(0,0,0,.18); }
+.keytip { position: fixed; z-index: 5000; min-width: 16px; padding: 0 3px; height: 16px; line-height: 16px; text-align: center; font: 600 11px/16px "Segoe UI", sans-serif; background: #2b2b2b; color: #fff; border-radius: 3px; box-shadow: 0 1px 3px rgba(0,0,0,.4); pointer-events: none; }
+.ProseMirror img[data-decorative] { outline: 1px dotted rgba(128,128,128,.4); }

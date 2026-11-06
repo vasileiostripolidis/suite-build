@@ -114,7 +114,7 @@ export async function loadFile(f) {
           if (mt.sources?.length) state.page.sources = mt.sources;
           if (mt.docState && typeof mt.docState === 'object') {
             const ds = mt.docState;
-            for (const k of ['setup', 'notes', 'sources', 'captionLabels', 'captionFmt', 'indexCfg', 'themeDefs', 'listDefs', 'docVars']) if (ds[k] != null) state.page[k] = ds[k];
+            for (const k of ['setup', 'notes', 'sources', 'captionLabels', 'captionFmt', 'indexCfg', 'themeDefs', 'listDefs', 'docVars', 'sens']) if (ds[k] != null) state.page[k] = ds[k];
             if (ds.design) state.page.design = { ...state.page.design, ...ds.design };
             if (ds.styles) state.page.styles = { ...(state.page.styles || {}), ...ds.styles };
             if (Array.isArray(ds.objs) && ds.objs.length) {
@@ -122,6 +122,12 @@ export async function loadFile(f) {
               const tr = editor.state.tr; for (const o of ds.objs) { const pos = imgs[o.i]; const n = pos != null && tr.doc.nodeAt(pos); if (n) tr.setNodeMarkup(pos, undefined, { ...n.attrs, chart: o.chart || null, shape: o.shape || null, icon: o.icon || null, smartart: o.smartart || null, fx: o.fx || null }); }
               tr.setMeta('addToHistory', false); editor.view.dispatch(tr);
             }
+            if (Array.isArray(ds.ccs) && ds.ccs.length) {
+              const ccp = []; editor.state.doc.descendants((n, pos) => { if (n.type.name === 'contentControl') ccp.push(pos); return true; });
+              const tr = editor.state.tr; ds.ccs.forEach((cc, k) => { const pos = ccp[k]; if (pos != null) tr.setNodeMarkup(pos, undefined, { cc }); });
+              tr.setMeta('addToHistory', false).setMeta('ccForce', true); editor.view.dispatch(tr);
+            }
+            if (ds.template) { state.page.template = ds.template; import('./developer.js').then((m) => m.afterOpen()); }
           }
         }
       }
@@ -154,6 +160,7 @@ export async function loadFile(f) {
     editor.commands.focus('start');
     $('#canvas').scrollTop = 0;
     closeBackstage();
+    window.dispatchEvent(new CustomEvent('doc-opened', { detail: { path: f.path || null } }));
   } catch (e) {
     console.error(e);
     if (f.strict) throw e;
@@ -182,6 +189,7 @@ export const SAVE_FORMATS = [
 ];
 const fmtByExt = (ext) => SAVE_FORMATS.find((f) => f.ext === ext || (ext === 'html' && f.id === 'html') || (ext === 'mhtml' && f.id === 'mht'));
 
+if (typeof window !== 'undefined') window.__grafidaSerialize = () => serialize((state.name || 'Έγγραφο').replace(/\.[^.]+$/, '') + '.docx');
 export async function serialize(name, formatId) {
   const ext = name.split('.').pop().toLowerCase();
   const id = formatId || fmtByExt(ext)?.id || 'docx';
@@ -197,12 +205,15 @@ export async function serialize(name, formatId) {
   const { htmlDocToDocx } = await import('../io/docx-export.js');
   const blob = await htmlDocToDocx(editor.getJSON(), pageForExport());
   const { patchDocx } = await import('../io/docprops.js');
-  const DOC_KEYS = ['design', 'setup', 'notes', 'sources', 'captionLabels', 'captionFmt', 'indexCfg', 'themeDefs', 'listDefs', 'docVars', 'styles'];
+  const DOC_KEYS = ['design', 'setup', 'notes', 'sources', 'captionLabels', 'captionFmt', 'indexCfg', 'themeDefs', 'listDefs', 'docVars', 'styles', 'sens'];
   const docState = Object.fromEntries(DOC_KEYS.filter((k) => state.page[k] != null).map((k) => [k, state.page[k]]));
   // επεξεργάσιμα δεδομένα αντικειμένων (γραφήματα, σχήματα, εικονίδια, SmartArt, εφέ εικόνας) ανά σειρά εικόνας
   const objs = []; let oi = 0; editor.state.doc.descendants((n) => { if (n.type.name === 'image') { const a = n.attrs; if (a.chart || a.shape || a.icon || a.smartart || a.fx) objs.push({ i: oi, chart: a.chart, shape: a.shape, icon: a.icon, smartart: a.smartart, fx: a.fx }); oi++; } return true; });
   if (objs.length) docState.objs = objs;
-  const docx = await patchDocx(new Uint8Array(await blob.arrayBuffer()), { props: state.page.props, stats: state.page.stats, customProps: state.page.customProps || [], paperSrc: state.page.paperSrc, setup: state.page.setup || {}, docState, sources: state.page.sources || null });
+  const { lastCcs } = await import('../io/docx-export.js'); const { ccDisplay } = await import('../editor/contentcontrol.js');
+  if (lastCcs.length) docState.ccs = lastCcs;
+  if (state.page.template) docState.template = state.page.template;
+  const docx = await patchDocx(new Uint8Array(await blob.arrayBuffer()), { props: state.page.props, stats: state.page.stats, customProps: state.page.customProps || [], paperSrc: state.page.paperSrc, setup: state.page.setup || {}, docState, sources: state.page.sources || null, ccs: lastCcs, ccText: ccDisplay });
   if (id === 'xml') return (await F()).docxToFlatXml(docx);
   if (['docm', 'dotx', 'dotm'].includes(id)) return (await F()).docxAs(docx, id);
   return docx;
@@ -275,6 +286,7 @@ export async function save(as = false) {
     if (!saved) return false;
     setDocName(P.baseName(saved), saved);
     setDirty(false);
+    window.dispatchEvent(new CustomEvent('doc-saved', { detail: { bytes, path: saved } }));
     clearDraft();
     addRecent({ name: P.baseName(saved), path: saved });
     return true;

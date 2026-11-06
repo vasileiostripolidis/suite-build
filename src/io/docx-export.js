@@ -85,7 +85,10 @@ function customStyleDefs(styles = {}) {
   return out;
 }
 
+/** Στοιχεία ελέγχου περιεχομένου της τελευταίας εξαγωγής (γράφονται ως w:sdt από το patchDocx). */
+export let lastCcs = [];
 export async function htmlDocToDocx(json, page) {
+  lastCcs = [];
   const customDefs = customStyleDefs(page?.styles);
   const customLists = new Map();
   const customList = (spec) => { const k = JSON.stringify(spec); if (!customLists.has(k)) customLists.set(k, { ref: 'lst' + customLists.size, spec }); return customLists.get(k).ref; };
@@ -139,6 +142,7 @@ export async function htmlDocToDocx(json, page) {
         out.push(tag ? new SimpleField(`CITATION ${tag} \\l 1032 ${sw}`.trim(), txt) : new TextRun({ text: txt, ...extra }));
         continue;
       }
+      if (n.type === 'contentControl') { const i = lastCcs.length; lastCcs.push(n.attrs.cc || {}); out.push(new TextRun({ text: `\u2060CC${i}\u2060`, ...extra })); continue; }
       if (n.type === 'indexEntry') continue;
       if (n.type === 'mergeField') { out.push(new TextRun({ text: `«${n.attrs.name}»`, ...extra })); continue; }
       if (n.type === 'fileObject') { out.push(new TextRun({ text: `📎 ${n.attrs.caption || n.attrs.name}`, ...extra })); continue; }

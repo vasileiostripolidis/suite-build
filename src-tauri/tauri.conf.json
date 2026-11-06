@@ -27,7 +27,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost data: blob: https://api.anthropic.com https://api.openverse.org https://el.wikipedia.org https://en.wikipedia.org; font-src 'self' data:; frame-src 'self' blob: https://www.youtube-nocookie.com https://player.vimeo.com https://www.dailymotion.com; object-src 'self' blob:"
+      "csp": "default-src 'self'; img-src 'self' data: blob: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost data: blob: https://api.anthropic.com https://api.openverse.org https://el.wikipedia.org https://en.wikipedia.org https://el.wiktionary.org https://en.wiktionary.org; font-src 'self' data:; frame-src 'self' blob: https://www.youtube-nocookie.com https://player.vimeo.com https://www.dailymotion.com; object-src 'self' blob:"
     }
   },
   "bundle": {

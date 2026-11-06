@@ -101,6 +101,7 @@ export function imageExtension(Image) {
         chart: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-chart')); } catch { return null; } }, renderHTML: (a) => (a.chart ? { 'data-chart': JSON.stringify(a.chart) } : {}) },
         icon: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-icon')); } catch { return null; } }, renderHTML: (a) => (a.icon ? { 'data-icon': JSON.stringify(a.icon) } : {}) },
         linkPath: { default: null, parseHTML: (el) => el.getAttribute('data-link-path'), renderHTML: (a) => (a.linkPath ? { 'data-link-path': a.linkPath } : {}) },
+        decorative: { default: false, parseHTML: (el) => el.hasAttribute('data-decorative'), renderHTML: (a) => (a.decorative ? { 'data-decorative': '', role: 'presentation' } : {}) },
         lockAnchor: { default: false, parseHTML: (el) => el.hasAttribute('data-lock'), renderHTML: (a) => (a.lockAnchor ? { 'data-lock': '' } : {}) },
         layoutCss: {
           default: null, parseHTML: () => null,
