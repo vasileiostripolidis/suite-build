@@ -7,9 +7,14 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     runs-on: windows-latest
+    env:
+      HAS_RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -37,7 +42,9 @@ jobs:
           echo "TAURI_SIGNING_PRIVATE_KEY=$KEY" >> "$GITHUB_ENV"
           echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=" >> "$GITHUB_ENV"
 
+      # Με token: χτίσιμο και αυτόματη δημοσίευση στο grafida-releases
       - uses: tauri-apps/tauri-action@v0
+        if: env.HAS_RELEASES_TOKEN == 'true'
         env:
           # Personal Access Token με δικαίωμα "Contents: Read and write" στο grafida-releases
           GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
@@ -51,6 +58,25 @@ jobs:
           prerelease: false
           includeUpdaterJson: true
           updaterJsonPreferNsis: true
+
+      # Χωρίς token: χτίσιμο και αποθήκευση των αρχείων στον κλάδο «builds» αυτού του (ιδιωτικού) αποθετηρίου
+      - name: Χτίσιμο (χωρίς token)
+        if: env.HAS_RELEASES_TOKEN != 'true'
+        run: npm run tauri build
+
+      - name: Αποθήκευση αρχείων στον κλάδο builds
+        if: env.HAS_RELEASES_TOKEN != 'true'
+        shell: bash
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          mkdir -p /tmp/out/v$VER
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe src-tauri/target/release/bundle/nsis/*-setup.exe.sig /tmp/out/v$VER/
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git fetch origin builds || true
+          if git rev-parse --verify origin/builds >/dev/null 2>&1; then git checkout -B builds origin/builds; else git checkout --orphan builds; git rm -rf . >/dev/null; fi
+          git clean -fdx -e node_modules -e src-tauri/target >/dev/null || true
+          mkdir -p "v$VER" && cp /tmp/out/v$VER/* "v$VER/"
+          git add "v$VER" && git commit -m "Build v$VER" && git push origin builds
 
       # Αντίγραφο του προγράμματος εγκατάστασης στη σελίδα της εκτέλεσης (για έλεγχο)
       - uses: actions/upload-artifact@v4
