@@ -3,7 +3,7 @@ import {
   Document, Packer, Paragraph, TextRun, ImageRun, ExternalHyperlink, Table, TableRow, TableCell,
   WidthType, AlignmentType, HeadingLevel, LevelFormat, PageBreak, ShadingType, BorderStyle, PageOrientation, LineRuleType,
   InsertedTextRun, DeletedTextRun, CommentRangeStart, CommentRangeEnd, CommentReference, FootnoteReferenceRun,
-  Header, Footer, PageNumber, SectionType, TabStopType, UnderlineType, ColumnBreak, Bookmark, InternalHyperlink, LeaderType, SimpleField, TextWrappingType, EndnoteReferenceRun,
+  Header, Footer, PageNumber, SectionType, TabStopType, UnderlineType, ColumnBreak, Bookmark, InternalHyperlink, LeaderType, SimpleField, TextWrappingType, Column, EndnoteReferenceRun,
 } from 'docx';
 import { LEGACY_KIND } from '../editor/fieldengine.js';
 import { computeGrid } from '../editor/sheet.js';
@@ -447,7 +447,7 @@ export async function htmlDocToDocx(json, page) {
   let pendingSect = null; // αλλαγή ενότητας: η επόμενη ομάδα ξεκινά νέα ενότητα με αυτόν τον τύπο/ρυθμίσεις
   for (const n of json.content || []) {
     if (n.type === 'pageBreak' && n.attrs?.section) { pendingSect = { type: n.attrs.section, sect: n.attrs.sect || {} }; groups.push({ cols: pendingSect.sect.cols || 1, nodes: [], ...pendingSect, explicit: true }); continue; }
-    if (n.type === 'columns') groups.push({ cols: n.attrs.count || 2, nodes: n.content || [], sect: pendingSect?.sect });
+    if (n.type === 'columns') groups.push({ cols: n.attrs.count || 2, colGap: n.attrs.colGap, colRule: n.attrs.colRule, colWidths: n.attrs.colWidths, nodes: n.content || [], sect: pendingSect?.sect });
     else if (groups.length && groups[groups.length - 1].cols === (groups[groups.length - 1].sect?.cols || 1) && (groups[groups.length - 1].explicit || groups[groups.length - 1].cols === 1)) groups[groups.length - 1].nodes.push(n);
     else groups.push({ cols: pendingSect?.sect?.cols || 1, nodes: [n], sect: pendingSect?.sect });
   }
@@ -457,7 +457,7 @@ export async function htmlDocToDocx(json, page) {
     const ch = [];
     for (const n of g.nodes) ch.push(...(await block(n)));
     if (!ch.length || ch[ch.length - 1] instanceof Table) ch.push(new Paragraph({ children: [] }));
-    sectionChildren.push({ cols: g.cols, children: ch, type: g.type, sect: g.sect || {} });
+    sectionChildren.push({ cols: g.cols, colGap: g.colGap, colRule: g.colRule, colWidths: g.colWidths, children: ch, type: g.type, sect: g.sect || {} });
   }
   const tail = closeComments();
   if (tail.length) sectionChildren[sectionChildren.length - 1].children.push(new Paragraph({ children: tail }));
@@ -549,7 +549,7 @@ export async function htmlDocToDocx(json, page) {
           margin: { top: (page.margins?.t ?? page.marginTw) - (page.gutterT || 0), bottom: page.margins?.b ?? page.marginTw, left: (page.margins?.l ?? page.marginTw) - (page.gutterL || 0), right: page.margins?.r ?? page.marginTw, header: su.headerDist != null ? Math.round(su.headerDist * 567) : 708, footer: su.footerDist != null ? Math.round(su.footerDist * 567) : 708, gutter: page.gutter || 0 },
           ...(pageBorders ? { borders: { ...pageBorders } } : {}),
         },
-        ...(sec.cols > 1 ? { column: { count: sec.cols, space: 708, equalWidth: true } } : {}),
+        ...(sec.cols > 1 ? { column: { count: sec.cols, space: sec.colGap ? Math.round(sec.colGap * 567) : 708, separate: !!sec.colRule, ...(sec.colWidths?.length === sec.cols ? { equalWidth: false, children: sec.colWidths.map((w) => new Column({ width: Math.round(w * 567), space: sec.colGap ? Math.round(sec.colGap * 567) : 708 })) } : { equalWidth: true }) } } : {}),
         ...(design.lineNumbers ? { lineNumbers: { countBy: 1, restart: 'continuous' } } : {}),
         ...(su.firstDiff ? { titlePage: true } : {}),
         ...(page.notes && (page.notes.fnFmt || page.notes.fnStart > 1 || page.notes.restart) ? { footnoteProperties: { numberFormat: { type: NOTE_FMT[page.notes.fnFmt] || 'decimal' }, start: page.notes.fnStart || 1, ...(page.notes.restart === 'page' ? { restart: 'eachPage' } : page.notes.restart === 'section' ? { restart: 'eachSect' } : {}) } } : {}),

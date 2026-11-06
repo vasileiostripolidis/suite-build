@@ -259,7 +259,7 @@ async function runMerge({ from = 1, to = Infinity, onRecord } = {}) {
 async function mergeToNewDoc(range) {
   const res = await runMerge(range); if (!res) return;
   if (!(await confirmDiscard())) return;
-  const content = []; res.docs.forEach((d, i) => { if (i) content.push({ type: 'pageBreak' }); content.push(...d.content); });
+  const content = []; res.docs.forEach((d, i) => { if (i && merge.type !== 'catalog' && merge.type !== 'directory') content.push({ type: 'pageBreak' }); content.push(...d.content); });
   editor.commands.setContent({ type: 'doc', content: content.length ? content : [{ type: 'paragraph' }] }); setDocName('Συγχώνευση.docx', null); setDirty(true); layoutPageBreaks(editor);
   toast(`Δημιουργήθηκαν ${res.docs.length} έγγραφα.${res.errors.length ? ' Σφάλματα: ' + escHtml(res.errors.join(' ')) : ''}`);
 }

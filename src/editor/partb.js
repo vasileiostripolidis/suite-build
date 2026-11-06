@@ -25,6 +25,11 @@ export const PartBAttrs = Extension.create({
           return { 'data-pborder': JSON.stringify(b), style: `border-top:${line('top')};border-bottom:${line('bottom')};border-left:${line('left')};border-right:${line('right')};padding:${b.pad ?? 2}px ${b.pad ?? 4}px;${b.shade ? `background:${b.shade};` : ''}` };
         }),
       } },
+      { types: ['columns'], attributes: {
+        colGap: attr('colGap', (el) => (el.getAttribute('data-gap') ? +el.getAttribute('data-gap') : null), (a) => (a.colGap != null ? { 'data-gap': a.colGap, style: `column-gap:${a.colGap}cm` } : {})),
+        colRule: attr('colRule', (el) => (el.hasAttribute('data-rule') ? true : null), (a) => (a.colRule ? { 'data-rule': '', style: 'column-rule:1px solid #999' } : {})),
+        colWidths: attr('colWidths', (el) => { try { return JSON.parse(el.getAttribute('data-widths')); } catch { return null; } }, (a) => (a.colWidths ? { 'data-widths': JSON.stringify(a.colWidths) } : {})),
+      } },
       { types: ['textBox'], attributes: {
         textDir: attr('textDir', (el) => el.getAttribute('data-tdir'), (a) => (a.textDir ? { 'data-tdir': a.textDir, style: `writing-mode:${a.textDir}` } : {})),
         vAlign: attr('vAlign', (el) => el.getAttribute('data-valign'), (a) => (a.vAlign ? { 'data-valign': a.vAlign, style: `display:flex;flex-direction:column;justify-content:${a.vAlign}` } : {})),
