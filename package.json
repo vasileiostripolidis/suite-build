@@ -1,6 +1,6 @@
 {
   "name": "grafida",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Γραφίδα — ελαφρύς επεξεργαστής κειμένου",
   "scripts": {
     "dev": "vite",
@@ -35,6 +35,7 @@
     "lucide": "^1.70.0",
     "pdf-lib": "^1.17.1",
     "pptxgenjs": "^4.0.1",
+    "qrcode-generator": "^2.0.4",
     "temml": "^0.14.0",
     "tiptap-pagination-plus": "^3.1.0"
   },

@@ -43,8 +43,11 @@ async function open(e) {
   const sel = editor.state.selection;
   // όπως στο Word: αν το κλικ είναι έξω από την επιλογή, ο κέρσορας πηγαίνει εκεί
   if (hit && !(sel.from <= hit.pos && hit.pos <= sel.to && !sel.empty) && !sel.node) editor.commands.setTextSelection(hit.pos);
+  const fieldEl = e.target.closest?.('.doc-field');
+  if (fieldEl) { try { editor.commands.setNodeSelection(v.posAtDOM(fieldEl, 0)); } catch { /* */ } }
+  const isField = editor.state.selection.node?.type.name === 'docField';
   const { empty } = editor.state.selection;
-  const w = hit ? wordRangeAt(hit.pos) : null;
+  const w = hit && !isField ? wordRangeAt(hit.pos) : null;
   const inTable = editor.isActive('table'); const isImg = editor.state.selection.node?.type.name === 'image';
   const href = editor.getAttributes('link').href;
   actions = {};
@@ -64,6 +67,11 @@ async function open(e) {
     + `<div class="cx-label">Επιλογές επικόλλησης:</div><div class="cx-row">
         <button class="cx-ico" data-cx="paste" title="Διατήρηση μορφοποίησης προέλευσης"><i data-lucide="clipboard-paste"></i></button>
         <button class="cx-ico" data-cx="pastePlain" title="Διατήρηση μόνο του κειμένου"><i data-lucide="clipboard-type"></i></button></div>` + sep;
+  if (isField) {
+    html += item('Ενημέρωση πεδίου', 'updateFields', { icon: 'refresh-cw', kbd: 'F9' }) + item('Επεξεργασία πεδίου…', 'editField', { icon: 'braces' })
+      + item('Εναλλαγή κωδικών πεδίου', 'toggleFieldCode', { icon: 'code', kbd: 'Shift+F9' }) + item(editor.state.selection.node.attrs.locked ? 'Ξεκλείδωμα πεδίου' : 'Κλείδωμα πεδίου', editor.state.selection.node.attrs.locked ? 'unlockFields' : 'lockFields', { icon: 'lock', kbd: editor.state.selection.node.attrs.locked ? 'Ctrl+Shift+F11' : 'Ctrl+F11' })
+      + item('Μετατροπή σε κείμενο', 'unlinkFields', { icon: 'unlink', kbd: 'Ctrl+Shift+F9' }) + sep;
+  }
   if (isImg) {
     html += item('Αλλαγή εικόνας…', 'imgReplace', { icon: 'image' }) + item('Εναλλακτικό κείμενο…', 'imgAlt', { icon: 'text' })
       + item('Εισαγωγή λεζάντας…', 'caption', { icon: 'captions' }) + item('Επαναφορά μεγέθους', 'imgReset', { icon: 'rotate-ccw' }) + sep;

@@ -310,7 +310,10 @@
       </div>
       <div class="group">
         <div class="row">
-          <button class="btn big" data-cmd="image"><i data-lucide="image-plus"></i><span>Εικόνες</span></button>
+          <div class="dropdown">
+            <button class="btn big" data-cmd="imagesMenu"><i data-lucide="image-plus"></i><span>Εικόνες</span></button>
+            <div class="menu list-menu" id="imagesMenu"><div class="menu-h">Εισαγωγή εικόνας από</div><button data-cmd="image"><i data-lucide="hard-drive"></i> Αυτή τη συσκευή…</button><button data-cmd="stockImages"><i data-lucide="images"></i> Εικόνες αρχείου (εικονίδια, αυτοκόλλητα)…</button><button data-cmd="onlinePictures"><i data-lucide="globe"></i> Online εικόνες…</button></div>
+          </div>
           <div class="dropdown">
             <button class="btn big" data-cmd="shapesMenu"><i data-lucide="shapes"></i><span>Σχήματα</span></button>
             <div class="menu shapes-menu" id="shapesMenu"></div>
@@ -321,8 +324,16 @@
           </div>
           <button class="btn big" data-cmd="smartArt"><i data-lucide="network"></i><span>SmartArt</span></button>
           <button class="btn big" data-cmd="chart"><i data-lucide="chart-column"></i><span>Γράφημα</span></button>
+          <div class="dropdown">
+            <button class="btn big" data-cmd="screenshotMenu"><i data-lucide="screen-share"></i><span>Στιγμιότυπο</span></button>
+            <div class="menu list-menu" id="screenshotMenu"><button data-cmd="screenshot"><i data-lucide="monitor"></i> Στιγμιότυπο παραθύρου ή οθόνης…</button><button data-cmd="screenClipping"><i data-lucide="crop"></i> Αποκοπή οθόνης</button></div>
+          </div>
         </div>
         <label>Απεικονίσεις</label>
+      </div>
+      <div class="group">
+        <div class="row"><button class="btn big" data-cmd="onlineVideo"><i data-lucide="square-play"></i><span>Online βίντεο</span></button></div>
+        <label>Πολυμέσα</label>
       </div>
       <div class="group">
         <div class="row">
@@ -371,6 +382,10 @@
             <button class="btn lbl" data-cmd="dropCap"><i data-lucide="case-upper"></i><span>Αρχίγραμμα</span></button>
             <button class="btn lbl" data-cmd="signature"><i data-lucide="signature"></i><span>Γραμμή υπογραφής</span></button>
             <button class="btn lbl" data-cmd="dateTime"><i data-lucide="calendar"></i><span>Ημερομηνία &amp; ώρα</span></button>
+          </div>
+          <div class="col">
+            <div class="dropdown"><button class="btn lbl" data-cmd="objectMenu"><i data-lucide="paperclip"></i><span>Αντικείμενο</span><i data-lucide="chevron-down" class="mini"></i></button>
+              <div class="menu list-menu" id="objectMenu"><button data-cmd="objectFromFile"><i data-lucide="file-symlink"></i> Αντικείμενο…</button><button data-cmd="textFromFile"><i data-lucide="file-text"></i> Κείμενο από αρχείο…</button></div></div>
           </div>
         </div>
         <label>Κείμενο</label>

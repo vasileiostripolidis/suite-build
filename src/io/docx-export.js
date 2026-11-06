@@ -3,8 +3,10 @@ import {
   Document, Packer, Paragraph, TextRun, ImageRun, ExternalHyperlink, Table, TableRow, TableCell,
   WidthType, AlignmentType, HeadingLevel, LevelFormat, PageBreak, ShadingType, BorderStyle, PageOrientation, LineRuleType,
   InsertedTextRun, DeletedTextRun, CommentRangeStart, CommentRangeEnd, CommentReference, FootnoteReferenceRun,
-  Header, Footer, PageNumber, SectionType, TabStopType, UnderlineType, ColumnBreak, Bookmark, InternalHyperlink, LeaderType,
+  Header, Footer, PageNumber, SectionType, TabStopType, UnderlineType, ColumnBreak, Bookmark, InternalHyperlink, LeaderType, SimpleField,
 } from 'docx';
+import { LEGACY_KIND } from '../editor/fieldengine.js';
+import { computeGrid } from '../editor/sheet.js';
 import { latexToOmml } from './latex-omml.js';
 import { citationText, bibEntry, collectSources, CAPTION_LABEL, citeCfg } from '../editor/references.js';
 
@@ -131,7 +133,13 @@ export async function htmlDocToDocx(json, page) {
       if (n.type === 'citation') { out.push(new TextRun({ text: citationText(n.attrs, sources.findIndex((x) => x.author === n.attrs.author && x.title === n.attrs.title && x.year === n.attrs.year) + 1), ...extra })); continue; }
       if (n.type === 'indexEntry') continue;
       if (n.type === 'mergeField') { out.push(new TextRun({ text: `«${n.attrs.name}»`, ...extra })); continue; }
-      if (n.type === 'docField') { out.push(new TextRun({ text: String((page.fieldValues || {})[n.attrs.kind] ?? ''), ...extra })); continue; }
+      if (n.type === 'fileObject') { out.push(new TextRun({ text: `📎 ${n.attrs.caption || n.attrs.name}`, ...extra })); continue; }
+      if (n.type === 'docField') {
+        const txt = String(n.attrs.result ?? (page.fieldValues || {})[n.attrs.kind] ?? '');
+        const code = n.attrs.code || LEGACY_KIND[n.attrs.kind];
+        if (code && !n.attrs.locked) out.push(new SimpleField(code, txt)); else out.push(new TextRun({ text: txt, ...extra }));
+        continue;
+      }
       if (n.type === 'bookmark') { out.push(new Bookmark({ id: 'bm-' + n.attrs.name, children: [] })); continue; }
       if (n.type !== 'text') continue;
       // σχόλια: αρχή / τέλος περιοχής
@@ -270,6 +278,8 @@ export async function htmlDocToDocx(json, page) {
         return [new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: '999999', space: 1 } }, children: [] })];
       case 'pageBreak':
         return [new Paragraph({ children: [new PageBreak()] })];
+      case 'onlineVideo':
+        return [new Paragraph({ children: [new ExternalHyperlink({ link: node.attrs.url, children: [new TextRun({ text: '▶ ' + (node.attrs.title || node.attrs.url), style: 'Hyperlink' })] })] })];
       case 'columnBreak':
         return [new Paragraph({ children: [new ColumnBreak()] })];
       case 'textBox': {
@@ -348,12 +358,15 @@ export async function htmlDocToDocx(json, page) {
         const tstyle = node.attrs?.tstyle || 'grid';
         const nb = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
         const noBorders = { top: nb, bottom: nb, left: nb, right: nb };
+        const txt = (n) => (n.text || '') + (n.content || []).map(txt).join('');
+        const sheet = node.attrs?.sheet ? computeGrid(rows.map((r) => (r.content || []).map((c) => (c.content || []).map(txt).join('\n')))) : null;
         for (const [ri, r] of rows.entries()) {
           const cells = [];
           const headRun = ri === 0 && ['header', 'banded', 'dark'].includes(tstyle) ? { run: { color: 'FFFFFF', bold: true } } : ri === 0 && tstyle === 'minimal' ? { run: { bold: true } } : {};
-          for (const c of r.content || []) {
+          for (const [ci, c] of (r.content || []).entries()) {
             const kidsBlocks = [];
-            for (const k of c.content || []) kidsBlocks.push(...(await block(k, headRun)));
+            if (sheet?.formulas.has(ri + ',' + ci)) kidsBlocks.push(new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun(sheet.out[ri][ci])] }));
+            else for (const k of c.content || []) kidsBlocks.push(...(await block(k, headRun)));
             if (!kidsBlocks.length) kidsBlocks.push(new Paragraph({ children: [] }));
             const span = c.attrs?.colspan || 1;
             cells.push(new TableCell({

@@ -34,7 +34,9 @@ export function insertCover(kind) {
     modern: `<div data-textbox data-box-style="accent"><p style="margin-top:40pt"><span style="font-size:40pt"><strong>Τίτλος εγγράφου</strong></span></p><p><span style="font-size:16pt">Υπότιτλος ή σύντομη περιγραφή</span></p><p style="margin-top:20pt">${user} · ${today}</p></div>`,
     bold: `<p style="text-align:center;margin-top:180pt"><span style="font-size:48pt;font-family:Georgia" data-effect="gradient"><strong>ΤΙΤΛΟΣ</strong></span></p><p style="text-align:center"><span style="font-size:16pt;letter-spacing:4pt">ΥΠΟΤΙΤΛΟΣ ΕΓΓΡΑΦΟΥ</span></p><p style="text-align:center;margin-top:200pt">${user}<br>${today}</p>`,
   }[kind];
+  if (state.page.design?.cover) { let brk = null; editor.state.doc.forEach((n, off) => { if (brk == null && n.type.name === 'pageBreak') brk = off + n.nodeSize; }); if (brk != null) editor.chain().deleteRange({ from: 0, to: brk }).run(); }
   editor.chain().focus().insertContentAt(0, html + '<div class="page-break"></div>').run();
+  state.page.design.cover = true;
   $('#canvas').scrollTop = 0; layoutPageBreaks(editor);
 }
 async function editEquation(pos = null, latex = '') {
@@ -78,12 +80,15 @@ async function smartArtDialog(existing) {
 }
 const FIELD_NAMES = { date: 'Ημερομηνία', time: 'Ώρα', filename: 'Όνομα αρχείου', numpages: 'Αριθμός σελίδων', numwords: 'Αριθμός λέξεων', author: 'Συντάκτης', title: 'Τίτλος', subject: 'Θέμα', user: 'Όνομα χρήστη' };
 export function renderQuickParts() {
-  const saved = store.get('quickParts', []);
-  $('#quickPartsMenu').innerHTML = `<div class="menu-h">Αυτόματο κείμενο</div>${saved.length ? saved.map((q, i) => `<button data-qp="${i}"><b>${escHtml(q.name)}</b><small>${escHtml(q.preview)}</small></button>`).join('') : '<div class="muted small" style="padding:4px 10px">Δεν έχεις αποθηκεύσει τμήματα ακόμα.</div>'}
-    <div class="menu-h">Ιδιότητα εγγράφου</div>${['title', 'author', 'subject'].map((k) => `<button data-field-ins="${k}">${FIELD_NAMES[k]}</button>`).join('')}
-    <div class="menu-h">Πεδίο</div>${['date', 'time', 'filename', 'numpages', 'numwords', 'user'].map((k) => `<button data-field-ins="${k}">${FIELD_NAMES[k]}</button>`).join('')}
-    <div class="menu-sep"></div><button data-cmd="saveQuickPart">Αποθήκευση επιλογής στη συλλογή γρήγορων τμημάτων…</button>
-    ${saved.length ? '<button data-cmd="manageQuickParts">Διαγραφή γρήγορων τμημάτων…</button>' : ''}`;
+  const saved = store.get('quickParts', []).map((q) => ({ gallery: 'quick', ...q }));
+  const item = (q) => `<button data-qp="${saved.indexOf(q)}"><b>${escHtml(q.name)}</b><small>${escHtml(q.preview || '')}</small></button>`;
+  const quick = saved.filter((q) => q.gallery === 'quick'); const auto = saved.filter((q) => q.gallery === 'autotext');
+  const PROPS = [['Title', 'Τίτλος'], ['Author', 'Συντάκτης'], ['Subject', 'Θέμα'], ['Keywords', 'Λέξεις-κλειδιά'], ['Comments', 'Σχόλια'], ['Category', 'Κατηγορία'], ['Company', 'Εταιρεία'], ['Manager', 'Διευθυντής'], ['Status', 'Κατάσταση']];
+  $('#quickPartsMenu').innerHTML = `${quick.length ? '<div class="menu-h">Γρήγορα τμήματα</div>' + quick.map(item).join('') : ''}
+    <div class="menu-h">Αυτόματο κείμενο</div>${auto.length ? auto.map(item).join('') : '<div class="muted small" style="padding:4px 10px">Γράψε το όνομα μιας καταχώρησης και πάτησε F3.</div>'}<button data-cmd="saveAutoText">Αποθήκευση επιλογής στη συλλογή Αυτόματου κειμένου…</button>
+    <div class="menu-h">Ιδιότητα εγγράφου (επεξεργάσιμη με διπλό κλικ)</div><div class="qp-props">${PROPS.map(([k, l]) => `<button data-field-code="DOCPROPERTY ${k} \\* MERGEFORMAT">${l}</button>`).join('')}</div>
+    <div class="menu-sep"></div><button data-cmd="fieldDialog"><i data-lucide="braces"></i> Πεδίο…</button><button data-cmd="barcode"><i data-lucide="qr-code"></i> Γραμμωτός κώδικας…</button><button data-cmd="buildingBlocks"><i data-lucide="library"></i> Οργανωτής δομικών στοιχείων…</button>
+    <button data-cmd="saveToGallery"><i data-lucide="save"></i> Αποθήκευση επιλογής στη συλλογή γρήγορων τμημάτων…</button>`;
 }
 
 /** Συνδέει τα στοιχεία της διεπαφής (καλείται μία φορά στην εκκίνηση). */
@@ -173,9 +178,10 @@ export function init() {
     subject: state.page.props?.subject || '', user: store.get('user', ''),
   });
   $('#quickPartsMenu').addEventListener('click', (e) => {
-    const q = e.target.closest('[data-qp]'); const f = e.target.closest('[data-field-ins]');
-    if (q) { closeMenus(); ch().insertContent(store.get('quickParts', [])[+q.dataset.qp].html).run(); }
+    const q = e.target.closest('[data-qp]'); const f = e.target.closest('[data-field-ins]'); const fc = e.target.closest('[data-field-code]');
+    if (q) { closeMenus(); commands.insertBlock(store.get('quickParts', [])[+q.dataset.qp]); }
     if (f) { closeMenus(); ch().insertContent({ type: 'docField', attrs: { kind: f.dataset.fieldIns } }).run(); }
+    if (fc) { closeMenus(); commands.insertField(fc.dataset.fieldCode.replace(/\\\\/g, '\\')); }
   });
   commands.saveQuickPart = async () => {
     closeMenus();

@@ -101,6 +101,6 @@ export function init() {
     mergeStartMenu: () => toggleMenu('#mergeStartMenu'), recipientsMenu: () => toggleMenu('#recipientsMenu'),
     mergeFieldMenu: () => { renderMergeFieldMenu(); toggleMenu('#mergeFieldMenu'); }, finishMenu: () => toggleMenu('#finishMenu'),
     translateMenu: () => toggleMenu('#translateMenu'), markupMenu: () => toggleMenu('#markupMenu'), compareMenu: () => toggleMenu('#compareMenu'),
-    immersiveMenu: () => toggleMenu('#immersiveMenu'),
+    immersiveMenu: () => toggleMenu('#immersiveMenu'), imagesMenu: () => toggleMenu('#imagesMenu'), screenshotMenu: () => toggleMenu('#screenshotMenu'), objectMenu: () => toggleMenu('#objectMenu'),
   });
 }

@@ -1289,3 +1289,46 @@ dialog { max-width: 620px; }
 .ProseMirror .tab-char.tl-line { border-bottom: 1px solid; color: inherit; -webkit-text-fill-color: transparent; }
 .show-marks .ProseMirror .tab-char::before { content: '→'; color: #5b8def; -webkit-text-fill-color: #5b8def; position: absolute; }
 .ProseMirror ol[data-pre] { padding-left: 3.4em; }
+/* ---------- Πεδία, εισαγωγή (συμπληρώματα) ---------- */
+.ProseMirror .doc-field { background: rgba(127,127,127,.14); border-radius: 2px; cursor: default; }
+.ProseMirror .doc-field.code { font-family: Consolas, monospace; font-size: .9em; background: rgba(27,92,184,.12); color: #1b5cb8; }
+.ProseMirror .doc-field.locked { outline: 1px dotted rgba(127,127,127,.6); }
+.ProseMirror .doc-field.ProseMirror-selectednode { background: rgba(27,92,184,.25); outline: none; }
+.ProseMirror .doc-field img { vertical-align: middle; }
+.eq-frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: .85em; line-height: 1.1; }
+.eq-frac > span:first-child { border-bottom: 1px solid currentColor; }
+@media print { .ProseMirror .doc-field { background: none !important; outline: none !important; } }
+.dlg .fd-grid { display: grid; grid-template-columns: 210px 1fr; gap: 14px; }
+.dlg .fd-grid select[size] { width: 100%; height: auto; }
+.dlg .stock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; max-height: 330px; overflow: auto; margin: 8px 0; min-height: 120px; }
+.dlg .stock-grid.photos { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.dlg .stock-grid button { aspect-ratio: 1; border: 1px solid var(--border); background: #fff; border-radius: 7px; cursor: pointer; display: grid; place-items: center; padding: 4px; overflow: hidden; }
+.dlg .stock-grid button img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; }
+.dlg .stock-grid button.stk { font-size: 28px; }
+.dlg .stock-grid button.on { outline: 3px solid var(--accent); border-color: var(--accent); }
+.dlg .bbo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dlg .bbo-list { max-height: 260px; overflow: auto; }
+.dlg .bbo-list tr { cursor: pointer; } .dlg .bbo-list tr.on td { background: var(--accent-soft); }
+.dlg .bbo-list th { cursor: pointer; }
+.qp-props { display: grid; grid-template-columns: 1fr 1fr; }
+.clip-overlay { position: fixed; inset: 0; z-index: 9999; background: #000; cursor: crosshair; display: grid; place-items: center; }
+.clip-overlay img { max-width: 100vw; max-height: 100vh; opacity: .75; user-select: none; pointer-events: none; }
+.clip-overlay .clip-rect { position: fixed; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; }
+.clip-overlay .clip-hint { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: #111; color: #fff; padding: 6px 12px; border-radius: 8px; font-size: 13px; }
+.ac-tip { position: fixed; z-index: 3000; background: #fffbe6; color: #222; border: 1px solid #d6c27a; padding: 3px 8px; border-radius: 4px; font-size: 12px; box-shadow: 0 2px 6px rgba(0,0,0,.15); pointer-events: none; }
+.ac-tip small { color: #777; }
+body.draw-table .ProseMirror { cursor: crosshair; } body.erase-table .ProseMirror td, body.erase-table .ProseMirror th { cursor: cell; }
+.draw-ghost { position: fixed; border: 1px dashed #333; pointer-events: none; z-index: 2000; }
+.ProseMirror .online-video { margin: 8pt 0; }
+.ProseMirror .online-video iframe { border: 0; max-width: 100%; display: block; background: #000; }
+.ProseMirror .online-video .ov-cap { font-size: 9pt; color: #666; margin-top: 2pt; }
+@media print { .ProseMirror .online-video iframe { display: none; } }
+.ProseMirror .file-object { display: inline-flex; flex-direction: column; align-items: center; vertical-align: bottom; padding: 4px 8px; border: 1px solid transparent; border-radius: 6px; cursor: pointer; max-width: 140px; }
+.ProseMirror .file-object:hover, .ProseMirror .file-object.ProseMirror-selectednode { border-color: #9ca3af; background: rgba(127,127,127,.08); }
+.ProseMirror .file-object .fo-ico { font-size: 34px; line-height: 1.1; }
+.ProseMirror .file-object .fo-name { font-size: 8.5pt; word-break: break-all; text-align: center; }
+.ProseMirror table[data-sheet] td { min-width: 60px; font-variant-numeric: tabular-nums; }
+.ProseMirror td.sheet-formula > * { display: none; }
+.ProseMirror td.sheet-formula::after { content: attr(data-value); display: block; text-align: right; }
+.ProseMirror td.sheet-editing { box-shadow: inset 0 0 0 2px #1d7a46; }
+.ProseMirror table[data-sheet] { counter-reset: none; }

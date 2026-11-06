@@ -134,6 +134,7 @@ export async function loadFile(f) {
     const name = /\.(doc|dot|dotx|dotm)$/i.test(f.name) ? f.name.replace(/\.[^.]+$/, '.docx') : f.name;
     const keepPath = /\.(doc|dot|dotx|dotm)$/i.test(f.name) ? null : f.path;
     applyPage();
+    state.fileSize = f.data?.byteLength || 0;
     setDocName(name, keepPath);
     setDirty(false);
     addRecent(f);
@@ -173,6 +174,7 @@ export async function serialize(name, formatId) {
   const ext = name.split('.').pop().toLowerCase();
   const id = formatId || fmtByExt(ext)?.id || 'docx';
   const title = name.replace(/\.[^.]+$/, '');
+  commands.syncFields?.();
   const F = () => import('../io/formats.js');
   if (id === 'txt') return new TextEncoder().encode(editor.getText({ blockSeparator: '\n' }));
   if (id === 'md') return new TextEncoder().encode(jsonToMd(editor.getJSON()));

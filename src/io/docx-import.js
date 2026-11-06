@@ -297,6 +297,14 @@ export async function docxToHtml(arrayBuffer) {
   }
 
   // Returns {html, pageBreak}
+  // Πεδία σώματος που έχουν νόημα ως ζωντανά πεδία στο DOC (τα TOC/PAGEREF/HYPERLINK μένουν ως κείμενο).
+  const FIELD_OK = /^(DATE|TIME|CREATEDATE|SAVEDATE|PRINTDATE|EDITTIME|AUTHOR|TITLE|SUBJECT|KEYWORDS|COMMENTS|FILENAME|FILESIZE|NUMPAGES|NUMWORDS|NUMCHARS|PAGE|SECTION|SECTIONPAGES|SEQ|DOCPROPERTY|USERNAME|USERINITIALS|USERADDRESS|REVNUM|LASTSAVEDBY|TEMPLATE|=|IF|COMPARE|QUOTE|SYMBOL|STYLEREF|DISPLAYBARCODE|AUTONUM|LISTNUM|DOCVARIABLE)$/;
+  const fieldOk = (instr) => FIELD_OK.test((instr.trim().match(/^=|^\S+/) || [''])[0].toUpperCase());
+  const fieldSpan = (instr, resHtml, lock) => {
+    const code = instr.trim().replace(/\s+/g, ' '); const text = resHtml.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+    const kind = (code.match(/^=|^\S+/) || ['field'])[0].toLowerCase().replace(/[^a-z]/g, '') || 'formula';
+    return `<span data-field="${kind}" data-code="${esc(code)}" data-result="${esc(text)}"${lock ? ' data-locked=""' : ''}>${esc(text)}</span>`;
+  };
   async function runsToHtml(container, baseProps, state) {
     let out = '';
     for (const n of kids(container)) {
@@ -326,6 +334,17 @@ export async function docxToHtml(arrayBuffer) {
                 break;
               }
               case 'lastRenderedPageBreak': break;
+              case 'fldChar': {
+                const t = wAttr(c, 'fldCharType'); const st = state.fld || (state.fld = []);
+                if (t === 'begin') st.push({ instr: '', mark: null, lock: ['1', 'true', 'on'].includes(wAttr(c, 'fldLock')) });
+                else if (t === 'separate' && st.length) st[st.length - 1].mark = out.length;
+                else if (t === 'end' && st.length) {
+                  const f = st.pop();
+                  if (f.mark != null && f.mark <= out.length && st.length === 0 && fieldOk(f.instr)) { const res = out.slice(f.mark); out = out.slice(0, f.mark) + fieldSpan(f.instr, res, f.lock); }
+                }
+                break;
+              }
+              case 'instrText': if (state.fld?.length) state.fld[state.fld.length - 1].instr += c.textContent; break;
               case 'drawing': {
                 const blip = c.getElementsByTagNameNS(A, 'blip')[0];
                 const rid = blip && (blip.getAttributeNS(R, 'embed') || blip.getAttribute('r:embed'));
@@ -356,7 +375,11 @@ export async function docxToHtml(arrayBuffer) {
           out += href ? `<a href="${esc(href)}">${inner}</a>` : inner;
           break;
         }
-        case 'fldSimple': case 'smartTag': case 'customXml': case 'sdtContent':
+        case 'fldSimple': {
+          const instr = wAttr(n, 'instr') || ''; const inner = await runsToHtml(n, baseProps, state);
+          out += fieldOk(instr) ? fieldSpan(instr, inner, wAttr(n, 'fldLock') === '1' || wAttr(n, 'fldLock') === 'true') : inner; break;
+        }
+        case 'smartTag': case 'customXml': case 'sdtContent':
           out += await runsToHtml(n, baseProps, state); break;
         case 'sdt': out += await runsToHtml(kid(n, 'sdtContent'), baseProps, state); break;
         case 'ins': case 'del': case 'moveTo': case 'moveFrom': {
