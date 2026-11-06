@@ -26,9 +26,9 @@ export function setMode(m) {
 }
 function renderReviewPane() {
   const ch2 = listChanges(editor.state.doc); const cm = listComments(editor.state.doc);
-  const ins = ch2.filter((x) => x.type === 'insertion').length; const del = ch2.length - ins;
-  $('#reviewSummary').textContent = `${ch2.length + cm.length} αναθεωρήσεις · ${ins} εισαγωγές · ${del} διαγραφές · ${cm.length} σχόλια`;
-  const items = [...ch2.map((c) => ({ ...c, cls: c.type === 'insertion' ? 'ins' : 'del', label: c.type === 'insertion' ? 'Εισαγωγή' : 'Διαγραφή', text: editor.state.doc.textBetween(c.from, c.to, ' ') })),
+  const ins = ch2.filter((x) => x.type === 'insertion').length; const del = ch2.filter((x) => x.type === 'deletion').length; const fm = ch2.length - ins - del;
+  $('#reviewSummary').textContent = `${ch2.length + cm.length} αναθεωρήσεις · ${ins} εισαγωγές · ${del} διαγραφές${fm ? ` · ${fm} μορφοποιήσεις` : ''} · ${cm.length} σχόλια`;
+  const items = [...ch2.map((c) => ({ ...c, cls: c.type === 'insertion' ? 'ins' : c.type === 'deletion' ? 'del' : 'fmt', label: c.type === 'insertion' ? 'Εισαγωγή' : c.type === 'deletion' ? 'Διαγραφή' : 'Μορφοποίηση', text: editor.state.doc.textBetween(c.from, c.to, ' ') })),
     ...cm.map((c) => ({ ...c, cls: 'com', label: 'Σχόλιο', text: c.text }))].sort((a, b) => a.from - b.from);
   const box = $('#reviewList'); box.innerHTML = items.length ? '' : '<div class="empty">Δεν υπάρχουν αναθεωρήσεις.</div>';
   for (const it of items) { const d = document.createElement('div'); d.className = 'rv-item ' + it.cls; d.innerHTML = `<b></b> <small></small><div></div>`; d.querySelector('b').textContent = it.label; d.querySelector('small').textContent = `${it.author || ''} ${fmtDate(it.date)}`; d.querySelector('div').textContent = it.text.slice(0, 140); d.onclick = () => gotoPos(it.from); box.appendChild(d); }

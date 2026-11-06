@@ -12,11 +12,14 @@ export const Comment = Mark.create({
       author: { default: '', parseHTML: (el) => el.getAttribute('data-comment-author') || '' },
       date: { default: '', parseHTML: (el) => el.getAttribute('data-comment-date') || '' },
       text: { default: '', parseHTML: (el) => el.getAttribute('data-comment-text') || '' },
+      resolved: { default: false, parseHTML: (el) => el.hasAttribute('data-comment-resolved') },
+      replies: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-comment-replies')); } catch { return null; } } },
     };
   },
   parseHTML() { return [{ tag: 'span[data-comment-id]' }]; },
-  renderHTML({ HTMLAttributes: a }) {
-    return ['span', { class: 'comment-mark', 'data-comment-id': a.id, 'data-comment-author': a.author, 'data-comment-date': a.date, 'data-comment-text': a.text }, 0];
+  renderHTML({ mark }) {
+    const a = mark.attrs;
+    return ['span', { class: 'comment-mark' + (a.resolved ? ' resolved' : ''), 'data-comment-id': a.id, 'data-comment-author': a.author, 'data-comment-date': a.date, 'data-comment-text': a.text, ...(a.resolved ? { 'data-comment-resolved': '' } : {}), ...(a.replies?.length ? { 'data-comment-replies': JSON.stringify(a.replies) } : {}) }, 0];
   },
 });
 

@@ -35,6 +35,27 @@ export const Deletion = Mark.create({
   },
 });
 
+/** Αλλαγή μορφοποίησης με παρακολούθηση: κρατά τι προστέθηκε/αφαιρέθηκε ώστε η απόρριψη να το επαναφέρει. */
+export const FormatChange = Mark.create({
+  name: 'formatChange',
+  inclusive: false,
+  excludes: '',
+  addAttributes() {
+    return {
+      author: { default: '', parseHTML: (el) => el.getAttribute('data-author') || '' },
+      date: { default: '', parseHTML: (el) => el.getAttribute('data-date') || '' },
+      added: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-added')); } catch { return null; } } },
+      removed: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-removed')); } catch { return null; } } },
+    };
+  },
+  parseHTML() { return [{ tag: 'span[data-fmt-change]' }]; },
+  renderHTML({ mark }) {
+    const a = mark.attrs; const d = [...(a.added || []).map((m) => '+' + m.type), ...(a.removed || []).map((m) => '−' + m.type)].join(', ');
+    return ['span', { 'data-fmt-change': '', class: 'tc-fmt', 'data-author': a.author, 'data-date': a.date, ...(a.added ? { 'data-added': JSON.stringify(a.added) } : {}), ...(a.removed ? { 'data-removed': JSON.stringify(a.removed) } : {}), title: `Μορφοποίηση (${d}): ${a.author || ''}` }, 0];
+  },
+});
+const TRACK_IGNORE = new Set(['insertion', 'deletion', 'formatChange', 'comment', 'link']);
+
 const tcKey = new PluginKey('trackChanges');
 
 export const TrackChanges = Extension.create({
@@ -108,7 +129,14 @@ export const TrackChanges = Extension.create({
       // Ό,τι προστίθεται (πληκτρολόγηση, επικόλληση) σημειώνεται ως προσθήκη.
       appendTransaction(trs, oldState, newState) {
         if (!ext.storage.enabled) return null;
-        const ranges = [];
+        const ranges = []; const fmt = [];
+        for (const tr of trs) {
+          if (tr.getMeta(tcKey) || tr.getMeta('preventTrack') || tr.getMeta('history$')) continue;
+          for (const step of tr.steps) {
+            const j = step.toJSON();
+            if ((j.stepType === 'addMark' || j.stepType === 'removeMark') && !TRACK_IGNORE.has(j.mark?.type)) fmt.push({ from: j.from, to: j.to, kind: j.stepType === 'addMark' ? 'added' : 'removed', mark: j.mark });
+          }
+        }
         trs.forEach((tr, ti) => {
           if (!tr.docChanged || tr.getMeta(tcKey) || tr.getMeta('preventTrack') || tr.getMeta('history$') || tr.getMeta('pageBreakLayout')) return;
           tr.steps.forEach((step, si) => {
@@ -121,12 +149,28 @@ export const TrackChanges = Extension.create({
             });
           });
         });
-        if (!ranges.length) return null;
+        if (!ranges.length && !fmt.length) return null;
         const tr = newState.tr;
-        const { insertion, deletion } = newState.schema.marks;
+        const { insertion, deletion, formatChange } = newState.schema.marks;
         for (const [s, e] of ranges) {
           tr.removeMark(s, e, deletion);
           tr.addMark(s, e, insertion.create(markAttrs()));
+        }
+        if (formatChange) for (const f of fmt) {
+          // σε κείμενο που είναι ήδη «προσθήκη» δεν χρειάζεται σημείωση μορφοποίησης
+          newState.doc.nodesBetween(f.from, f.to, (node, pos) => {
+            if (!node.isText || insertion.isInSet(node.marks)) return;
+            const s = Math.max(f.from, pos); const e = Math.min(f.to, pos + node.nodeSize);
+            const prev = formatChange.isInSet(node.marks)?.attrs || {};
+            const other = f.kind === 'added' ? 'removed' : 'added';
+            // αν ακυρώνει προηγούμενη αλλαγή, αφαιρείται από την άλλη λίστα
+            const oList = (prev[other] || []).filter((m) => m.type !== f.mark.type);
+            const list = (prev[other] || []).some((m) => m.type === f.mark.type) ? (prev[f.kind] || []) : [...(prev[f.kind] || []).filter((m) => m.type !== f.mark.type), f.mark];
+            const attrs = { ...markAttrs(), added: f.kind === 'added' ? list : oList, removed: f.kind === 'removed' ? list : oList };
+            if (!attrs.added.length) attrs.added = null; if (!attrs.removed.length) attrs.removed = null;
+            tr.removeMark(s, e, formatChange);
+            if (attrs.added || attrs.removed) tr.addMark(s, e, formatChange.create(attrs));
+          });
         }
         tr.setMeta(tcKey, 'skip');
         tr.setMeta('addToHistory', true);
@@ -137,25 +181,34 @@ export const TrackChanges = Extension.create({
 });
 
 /** Αποδοχή ή απόρριψη αλλαγών σε [from,to] (ή σε όλο το έγγραφο). */
-export function resolveChanges(editor, accept, range = null) {
+export function resolveChanges(editor, accept, range = null, authors = null) {
   const { state } = editor;
-  const { insertion, deletion } = state.schema.marks;
+  const { insertion, deletion, formatChange } = state.schema.marks;
   const from = range ? range.from : 0;
   const to = range ? range.to : state.doc.content.size;
   const tr = state.tr;
-  const del = []; const unmark = [];
+  const del = []; const unmark = []; const fmts = [];
+  const ok = (m) => !authors || authors.has(m.attrs.author || '');
   state.doc.nodesBetween(from, to, (node, pos) => {
     if (!node.isText) return;
     const s = Math.max(from, pos); const e = Math.min(to, pos + node.nodeSize);
-    const ins = insertion.isInSet(node.marks); const dl = deletion.isInSet(node.marks);
-    if (ins) (accept ? unmark : del).push([s, e, insertion]);
-    if (dl) (accept ? del : unmark).push([s, e, deletion]);
+    const ins = insertion.isInSet(node.marks); const dl = deletion.isInSet(node.marks); const fc = formatChange && formatChange.isInSet(node.marks);
+    if (ins && ok(ins)) (accept ? unmark : del).push([s, e, insertion]);
+    if (dl && ok(dl)) (accept ? del : unmark).push([s, e, deletion]);
+    if (fc && ok(fc)) fmts.push([s, e, fc]);
   });
+  for (const [s, e, fc] of fmts) {
+    tr.removeMark(s, e, formatChange);
+    if (!accept) {
+      for (const m of fc.attrs.added || []) { const t = state.schema.marks[m.type]; if (t) tr.removeMark(s, e, t); }
+      for (const m of fc.attrs.removed || []) { try { tr.addMark(s, e, state.schema.markFromJSON(m)); } catch { /* */ } }
+    }
+  }
   for (const [s, e, m] of unmark) tr.removeMark(s, e, m);
   for (const [s, e] of del.sort((a, b) => b[0] - a[0])) tr.delete(s, e);
   tr.setMeta(tcKey, 'skip');
   editor.view.dispatch(tr);
-  return del.length + unmark.length;
+  return del.length + unmark.length + fmts.length;
 }
 
 /** Επιστρέφει τις περιοχές αλλαγών με τη σειρά. */
@@ -163,7 +216,7 @@ export function listChanges(doc) {
   const out = [];
   doc.descendants((node, pos) => {
     if (!node.isText) return;
-    const m = node.marks.find((x) => x.type.name === 'insertion' || x.type.name === 'deletion');
+    const m = node.marks.find((x) => x.type.name === 'insertion' || x.type.name === 'deletion' || x.type.name === 'formatChange');
     if (!m) return;
     const last = out[out.length - 1];
     if (last && last.to === pos && last.type === m.type.name) last.to = pos + node.nodeSize;

@@ -134,7 +134,22 @@ export async function docxToHtml(arrayBuffer) {
   if (comXml) {
     for (const c of parseXml(comXml).getElementsByTagNameNS(W, 'comment')) {
       const text = Array.from(c.getElementsByTagNameNS(W, 'p')).map((p) => Array.from(p.getElementsByTagNameNS(W, 't')).map((t) => t.textContent).join('')).join('\n');
-      comments[wAttr(c, 'id')] = { author: wAttr(c, 'author') || '', date: wAttr(c, 'date') || '', text };
+      // απαντήσεις που έγραψε το DOC ως «↳ Όνομα (ημερομηνία): κείμενο»
+      const lines = text.split('\n'); const main = []; const replies = []; let resolved = false; if (lines[0] === '[Επιλύθηκε]') { resolved = true; lines.shift(); }
+      for (const l of lines) { const m = l.match(/^↳ ([^:(]+?)(?: \(([^)]*)\))?: (.*)$/); if (m) replies.push({ author: m[1].trim(), date: m[2] || '', text: m[3] }); else main.push(l); }
+      comments[wAttr(c, 'id')] = { author: wAttr(c, 'author') || '', date: wAttr(c, 'date') || '', text: main.join('\n'), replies, resolved };
+    }
+    // απαντήσεις του Word (commentsExtended: paraIdParent) → νήματα
+    const ext = await read('word/commentsExtended.xml');
+    if (ext) {
+      const W15 = 'http://schemas.microsoft.com/office/word/2012/wordml';
+      const paraOf = {}; for (const c of parseXml(comXml).getElementsByTagNameNS(W, 'comment')) { const ps = c.getElementsByTagNameNS(W, 'p'); const last = ps[ps.length - 1]; const pid = last?.getAttributeNS('http://schemas.microsoft.com/office/word/2010/wordml', 'paraId'); if (pid) paraOf[pid] = wAttr(c, 'id'); }
+      for (const e of parseXml(ext).getElementsByTagNameNS(W15, 'commentEx')) {
+        const pid = e.getAttributeNS(W15, 'paraId'); const parent = e.getAttributeNS(W15, 'paraIdParent'); const done = e.getAttributeNS(W15, 'done') === '1';
+        const id = paraOf[pid]; if (!id || !comments[id]) continue;
+        if (done) comments[id].resolved = true;
+        if (parent && paraOf[parent] && comments[paraOf[parent]]) { const p = comments[paraOf[parent]]; p.replies = [...(p.replies || []), { author: comments[id].author, date: comments[id].date, text: comments[id].text }]; comments[id].isReply = true; }
+      }
     }
   }
   // υποσημειώσεις
@@ -273,7 +288,7 @@ export async function docxToHtml(arrayBuffer) {
     }
     for (const id of activeComments) {
       const c = comments[id];
-      if (c) h = `<span data-comment-id="c${esc(id)}" data-comment-author="${esc(c.author)}" data-comment-date="${esc(c.date)}" data-comment-text="${esc(c.text)}">${h}</span>`;
+      if (c && !c.isReply) h = `<span data-comment-id="c${esc(id)}" data-comment-author="${esc(c.author)}" data-comment-date="${esc(c.date)}" data-comment-text="${esc(c.text)}"${c.resolved ? ' data-comment-resolved=""' : ''}${c.replies?.length ? ` data-comment-replies="${esc(JSON.stringify(c.replies))}"` : ''}>${h}</span>`;
     }
     return h;
   }

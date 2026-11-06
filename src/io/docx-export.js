@@ -115,7 +115,8 @@ export async function htmlDocToDocx(json, page) {
     if (!commentIds.has(attrs.id)) {
       const num = commentIds.size;
       commentIds.set(attrs.id, num);
-      commentDefs.push({ id: num, author: attrs.author || 'Χρήστης', date: attrs.date ? new Date(attrs.date) : new Date(), children: (attrs.text || '').split('\n').map((t) => new Paragraph({ children: [new TextRun(t)] })) });
+      const reps = (attrs.replies || []).map((r) => `↳ ${r.author || 'Χρήστης'}${r.date ? ` (${String(r.date).slice(0, 10)})` : ''}: ${r.text}`);
+      commentDefs.push({ id: num, author: attrs.author || 'Χρήστης', date: attrs.date ? new Date(attrs.date) : new Date(), children: [...(attrs.resolved ? ['[Επιλύθηκε]'] : []), ...(attrs.text || '').split('\n'), ...reps].map((t) => new Paragraph({ children: [new TextRun(t)] })) });
     }
     return commentIds.get(attrs.id);
   }

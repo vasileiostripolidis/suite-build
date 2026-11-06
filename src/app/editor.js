@@ -14,7 +14,7 @@ import { PaginationPlus } from 'tiptap-pagination-plus';
 
 import { $, store, setEditor } from './context.js';
 import { Search } from '../editor/search.js';
-import { Insertion, Deletion, TrackChanges } from '../editor/track-changes.js';
+import { Insertion, Deletion, TrackChanges, FormatChange } from '../editor/track-changes.js';
 import { Comment } from '../editor/comments.js';
 import { Columns, PageBreak, ColumnBreak } from '../editor/layout.js';
 import { TableOfContents } from '../editor/toc.js';
@@ -27,6 +27,7 @@ import { ExtraFormat, Ruby } from '../editor/extras.js';
 import { TabStops } from '../editor/tabstops.js';
 import { OnlineVideo, FileObject } from '../editor/media.js';
 import { Sheet } from '../editor/sheet.js';
+import { OutlineFold, Syllables } from '../editor/viewext.js';
 
 /** update, selection, transaction, headerClick, footerClick */
 export const hooks = {};
@@ -53,9 +54,9 @@ export const editor = new Editor({
       onHeaderClick: () => hooks.headerClick?.(), onFooterClick: () => hooks.footerClick?.(),
     }),
     PageBreak, ParagraphFormat, Search,
-    Insertion, Deletion, TrackChanges, Comment, Footnote, Columns, TableOfContents,
+    Insertion, Deletion, TrackChanges, FormatChange, Comment, Footnote, Columns, TableOfContents,
     CharFormat, ParagraphExtra, Equation, TextBox, ColumnBreak, Bookmark, Citation, Bibliography, TableOfFigures, TableExtra,
-    IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect, PageLayoutAttr, ExtraFormat, Ruby, TabStops, OnlineVideo, FileObject, Sheet,
+    IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect, PageLayoutAttr, ExtraFormat, Ruby, TabStops, OnlineVideo, FileObject, Sheet, OutlineFold, Syllables,
   ],
   content: '<p></p>',
   autofocus: true,
