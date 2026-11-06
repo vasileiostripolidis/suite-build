@@ -71,6 +71,30 @@ export function imageExtension(Image) {
         align: { default: null, parseHTML: (el) => el.getAttribute('data-align'), renderHTML: (a) => (a.align ? { 'data-align': a.align } : {}) },
         frame: { default: null, parseHTML: (el) => el.getAttribute('data-frame'), renderHTML: (a) => (a.frame ? { 'data-frame': a.frame } : {}) },
         smartart: { default: null, parseHTML: (el) => el.getAttribute('data-smartart'), renderHTML: (a) => (a.smartart ? { 'data-smartart': a.smartart } : {}) },
+        // Διάταξη: περιστροφή/αναστροφή, αναδίπλωση κειμένου, ελεύθερη θέση, σειρά, όνομα/απόκρυψη (παράθυρο επιλογής)
+        rotate: { default: 0, parseHTML: (el) => +el.getAttribute('data-rotate') || 0, renderHTML: () => ({}) },
+        flipH: { default: false, parseHTML: (el) => el.hasAttribute('data-flip-h'), renderHTML: () => ({}) },
+        flipV: { default: false, parseHTML: (el) => el.hasAttribute('data-flip-v'), renderHTML: () => ({}) },
+        wrap: { default: null, parseHTML: (el) => el.getAttribute('data-wrap'), renderHTML: (a) => (a.wrap ? { 'data-wrap': a.wrap } : {}) },
+        posX: { default: 0, parseHTML: (el) => +el.getAttribute('data-x') || 0, renderHTML: () => ({}) },
+        posY: { default: 0, parseHTML: (el) => +el.getAttribute('data-y') || 0, renderHTML: () => ({}) },
+        dist: { default: null, parseHTML: (el) => (el.getAttribute('data-dist') ? +el.getAttribute('data-dist') : null), renderHTML: () => ({}) },
+        z: { default: 0, parseHTML: (el) => +el.getAttribute('data-z') || 0, renderHTML: () => ({}) },
+        objName: { default: null, parseHTML: (el) => el.getAttribute('data-name'), renderHTML: (a) => (a.objName ? { 'data-name': a.objName } : {}) },
+        hidden: { default: false, parseHTML: (el) => el.hasAttribute('data-hidden-obj'), renderHTML: (a) => (a.hidden ? { 'data-hidden-obj': '' } : {}) },
+        lockAnchor: { default: false, parseHTML: (el) => el.hasAttribute('data-lock'), renderHTML: (a) => (a.lockAnchor ? { 'data-lock': '' } : {}) },
+        layoutCss: {
+          default: null, parseHTML: () => null,
+          renderHTML: (a) => {
+            const tf = []; if (a.rotate) tf.push(`rotate(${a.rotate}deg)`); if (a.flipH) tf.push('scaleX(-1)'); if (a.flipV) tf.push('scaleY(-1)');
+            const st = []; if (tf.length) st.push(`transform:${tf.join(' ')}`);
+            const free = a.wrap === 'behind' || a.wrap === 'front';
+            if (free) st.push(`translate:${a.posX || 0}px ${a.posY || 0}px`);
+            if (a.dist != null && (a.wrap === 'square' || a.wrap === 'tight')) st.push(`--wrap-dist:${a.dist}px`);
+            if (a.z) st.push(`--z:${a.z}`);
+            return { ...(a.rotate ? { 'data-rotate': a.rotate } : {}), ...(a.flipH ? { 'data-flip-h': '' } : {}), ...(a.flipV ? { 'data-flip-v': '' } : {}), ...(free ? { 'data-x': a.posX || 0, 'data-y': a.posY || 0 } : {}), ...(a.dist != null ? { 'data-dist': a.dist } : {}), ...(a.z ? { 'data-z': a.z } : {}), ...(st.length ? { style: st.join(';') } : {}) };
+          },
+        },
       };
     },
   }).configure({ allowBase64: true, inline: false, resize: { enabled: true, minWidth: 30, minHeight: 30, alwaysPreserveAspectRatio: true } });

@@ -18,14 +18,15 @@ export const THEMES = {
 };
 export function applyDesign() {
   const d = state.page.design || (state.page.design = defaultPage().design);
+  Object.assign(THEMES, store.get('customThemes', {}), state.page.themeDefs || {});
   const t = THEMES[d.theme] || THEMES.grafida;
   const el = editor.view.dom;
   el.style.setProperty('--h1', t.h1); el.style.setProperty('--h2', t.h2); el.style.setProperty('--h3', t.h3); el.style.setProperty('--doc-accent', t.accent);
   if (d.bodyFont) el.style.setProperty('--doc-font', `"${d.bodyFont}", Calibri, sans-serif`); else el.style.removeProperty('--doc-font');
   if (d.headFont) el.style.setProperty('--doc-head-font', `"${d.headFont}", "Calibri Light", sans-serif`); else el.style.removeProperty('--doc-head-font');
   el.style.fontSize = (d.bodySize || 11) + 'pt';
-  const [after, lh] = (d.pspace || '8|1.15').split('|');
-  el.style.setProperty('--p-after', after + 'pt'); el.style.setProperty('--p-lh', lh);
+  const [after, lh, before] = (d.pspace || '8|1.15').split('|');
+  el.style.setProperty('--p-after', after + 'pt'); el.style.setProperty('--p-lh', lh); el.style.setProperty('--p-before', (before || 0) + 'pt');
   $$('.theme-card').forEach((c) => c.classList.toggle('on', c.dataset.themeId === d.theme));
   document.body.classList.toggle('line-numbers', !!d.lineNumbers);
   document.body.classList.toggle('hyphenate', !!d.hyphen);
@@ -51,6 +52,7 @@ export function applyDesign() {
   // σύνολο στυλ και στυλ παραπομπών
   el.className = el.className.replace(/\bss-\w+\b/g, '').trim();
   if (d.styleSet) el.classList.add('ss-' + d.styleSet);
+  el.className = el.className.replace(/\bfx-\w+\b/g, '').trim(); if (d.effects) el.classList.add('fx-' + d.effects);
   $$('[data-style-set]').forEach((b) => b.classList.toggle('on', (b.dataset.styleSet || '') === (d.styleSet || '')));
   citeCfg.style = d.citeStyle || 'apa'; $('#citeStyle').value = citeCfg.style;
   drawVRulerSoon();

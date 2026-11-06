@@ -21,7 +21,7 @@ function setEl(doc, ns, prefix, name, value, attrs = {}) {
 }
 
 /** Γράφει τις ιδιότητες στο .docx που έφτιαξε η βιβλιοθήκη docx. */
-export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [], paperSrc = null } = {}) {
+export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [], paperSrc = null, setup = {} } = {}) {
   const zip = await JSZip.loadAsync(bytes);
   const ser = new XMLSerializer(); const parse = (x) => new DOMParser().parseFromString(x, 'application/xml');
   // core.xml
@@ -65,6 +65,15 @@ export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [
     const tag = `<w:paperSrc${paperSrc.first ? ` w:first="${+paperSrc.first}"` : ''}${paperSrc.other ? ` w:other="${+paperSrc.other}"` : ''}/>`;
     docX = docX.replace(/(<w:pgMar\b[^>]*\/>)/g, `$1${tag}`);
     zip.file('word/document.xml', docX);
+  }
+  // ρυθμίσεις (με τη σειρά του σχήματος του Word): κατοπτρικά περιθώρια, βιβλιοδεσία επάνω, δίπλωση βιβλίου, 2 σελίδες ανά φύλλο
+  const early = [setup.multi === 'mirror' && '<w:mirrorMargins/>', setup.gutterPos === 'top' && setup.gutter && '<w:gutterAtTop/>'].filter(Boolean).join('');
+  const late = [setup.multi === 'bookFold' && '<w:bookFoldPrinting/>', setup.multi === 'twoOnOne' && '<w:printTwoOnOne/>'].filter(Boolean).join('');
+  if ((early || late) && zip.file('word/settings.xml')) {
+    let st = await zip.file('word/settings.xml').async('string');
+    if (early) st = st.includes('<w:displayBackgroundShape/>') ? st.replace('<w:displayBackgroundShape/>', '<w:displayBackgroundShape/>' + early) : st.replace(/(<w:settings\b[^>]*>)/, `$1${early}`);
+    if (late) st = st.includes('<w:compat>') ? st.replace('<w:compat>', late + '<w:compat>') : st.replace('</w:settings>', late + '</w:settings>');
+    zip.file('word/settings.xml', st);
   }
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

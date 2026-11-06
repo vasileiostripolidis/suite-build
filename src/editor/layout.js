@@ -38,8 +38,19 @@ export const PageBreak = Node.create({
   group: 'block',
   atom: true,
   selectable: true,
-  parseHTML() { return [{ tag: 'div.page-break' }, { tag: 'div[data-page-break]' }]; },
-  renderHTML() { return ['div', { class: 'page-break', 'data-page-break': '' }]; },
+  // section: null (απλή αλλαγή σελίδας) ή αλλαγή ενότητας nextPage | continuous | evenPage | oddPage· sect: ρυθμίσεις της ενότητας που ακολουθεί
+  addAttributes() {
+    return {
+      section: { default: null, parseHTML: (el) => el.getAttribute('data-section') || null },
+      sect: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-sect')); } catch { return null; } } },
+    };
+  },
+  parseHTML() { return [{ tag: 'div.page-break' }, { tag: 'div[data-page-break]' }, { tag: 'div[data-section]' }]; },
+  renderHTML({ node }) {
+    const a = node.attrs; const extra = { ...(a.section ? { 'data-section': a.section } : {}), ...(a.sect ? { 'data-sect': JSON.stringify(a.sect) } : {}) };
+    if (a.section === 'continuous') return ['div', { class: 'section-break-cont', ...extra }];
+    return ['div', { class: 'page-break', 'data-page-break': '', ...extra }];
+  },
   addCommands() {
     return {
       setPageBreak: () => ({ chain }) => chain().insertContent({ type: this.name }).createParagraphNear().run(),

@@ -98,7 +98,7 @@ export function refreshPages() {
     const canvas = $('#canvas');
     const cur = Math.min(total, Math.max(1, Math.floor((canvas.scrollTop + canvas.clientHeight / 3) / stride) + 1));
     $('#stPages').textContent = `Σελίδα ${cur} από ${total}`;
-    if (total !== lastTotal) { lastTotal = total; if (/\{total\}/.test(JSON.stringify([state.page.header, state.page.footer]))) applyHeaderFooter(); }
+    if (total !== lastTotal) { lastTotal = total; if (/\{total\}/.test(JSON.stringify([state.page.header, state.page.footer, state.page.setup])) || state.page.setup?.oddEven || state.page.setup?.firstDiff) applyHeaderFooter(); }
   });
 }
 /* ---------- Συλλογή στυλ ---------- */

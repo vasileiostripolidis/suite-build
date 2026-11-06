@@ -1332,3 +1332,58 @@ body.draw-table .ProseMirror { cursor: crosshair; } body.erase-table .ProseMirro
 .ProseMirror td.sheet-formula::after { content: attr(data-value); display: block; text-align: right; }
 .ProseMirror td.sheet-editing { box-shadow: inset 0 0 0 2px #1d7a46; }
 .ProseMirror table[data-sheet] { counter-reset: none; }
+/* ---------- Σχεδίαση (συμπληρώματα) ---------- */
+.ProseMirror p { margin-top: var(--p-before, 0); }
+.dlg .tc-grid { display: grid; grid-template-columns: 1fr 70px; gap: 6px 10px; align-items: center; }
+.dlg .tc-grid label { margin: 0; } .dlg .tc-grid input { height: 28px; width: 70px; }
+.tc-edit { margin-left: auto; opacity: .6; padding: 0 4px; } .tc-edit:hover { opacity: 1; }
+.dt-actions { grid-column: 1 / -1; display: flex; flex-direction: column; border-top: 1px solid var(--border); margin-top: 6px; padding-top: 4px; }
+.dt-actions button { text-align: left; padding: 6px 10px; background: none; border: 0; color: var(--text); cursor: pointer; border-radius: 6px; font: inherit; font-size: 13px; }
+.dt-actions button:hover { background: var(--accent-soft); }
+.ProseMirror.fx-subtle img { box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.ProseMirror.fx-shadow img { filter: drop-shadow(3px 4px 4px rgba(0,0,0,.35)); }
+.ProseMirror.fx-glow img { filter: drop-shadow(0 0 6px var(--doc-accent, #1f6feb)); }
+.ProseMirror.fx-soft img { mask-image: radial-gradient(ellipse at center, #000 62%, transparent 100%); -webkit-mask-image: radial-gradient(ellipse at center, #000 62%, transparent 100%); }
+.ProseMirror.fx-reflection img { -webkit-box-reflect: below 2px linear-gradient(transparent 62%, rgba(255,255,255,.35)); margin-bottom: 30%; }
+.ProseMirror.fx-bevel img { box-shadow: inset 0 0 0 1px rgba(255,255,255,.6), 2px 2px 0 rgba(0,0,0,.25), -1px -1px 0 rgba(255,255,255,.8); border-radius: 3px; }
+.designer-pane { width: 300px; }
+.designer-pane .dz-body { overflow: auto; flex: 1; padding-bottom: 12px; }
+.dz-card { margin: 0 12px 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.dz-card b { display: block; font-size: 13px; margin-bottom: 4px; } .dz-card p { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
+.dz-themes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px; }
+.dz-theme { display: flex; flex-direction: column; gap: 2px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: #222; cursor: pointer; text-align: left; position: relative; }
+.dz-theme i { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 8px 0 0 8px; }
+.dz-theme:hover { border-color: var(--accent); }
+/* ---------- Διάταξη αντικειμένων ---------- */
+.ProseMirror { isolation: isolate; }
+.ProseMirror [data-resize-container]:has(img[data-wrap="square"]), .ProseMirror [data-resize-container]:has(img[data-wrap="tight"]), .ProseMirror [data-resize-container]:has(img[data-wrap="through"]) { float: left; margin: 0 var(--wrap-dist, 12px) 6px 0 !important; z-index: 1; }
+.ProseMirror [data-resize-container]:has(img[data-wrap="square"][data-align="right"]), .ProseMirror [data-resize-container]:has(img[data-wrap="tight"][data-align="right"]), .ProseMirror [data-resize-container]:has(img[data-wrap="through"][data-align="right"]) { float: right; margin: 0 0 6px var(--wrap-dist, 12px) !important; }
+.ProseMirror [data-resize-container]:has(img[data-wrap="tight"]) img, .ProseMirror [data-resize-container]:has(img[data-wrap="through"]) img { shape-outside: margin-box; }
+.ProseMirror [data-resize-container]:has(img[data-wrap="topbottom"]) { clear: both; }
+.ProseMirror [data-resize-container]:has(img[data-wrap="behind"]), .ProseMirror [data-resize-container]:has(img[data-wrap="front"]) { height: 0 !important; overflow: visible; position: relative; margin: 0 !important; }
+.ProseMirror [data-resize-container]:has(img[data-wrap="behind"]) { z-index: -1; }
+.ProseMirror [data-resize-container]:has(img[data-wrap="front"]) { z-index: calc(5 + var(--z, 0)); }
+.ProseMirror [data-resize-container]:has(img[data-wrap="behind"]) > [data-resize-wrapper], .ProseMirror [data-resize-container]:has(img[data-wrap="front"]) > [data-resize-wrapper] { position: absolute; left: 0; top: 0; }
+.ProseMirror img[data-wrap="behind"], .ProseMirror img[data-wrap="front"] { cursor: move; }
+.ProseMirror img[data-hidden-obj] { visibility: hidden; }
+.ProseMirror p::after { content: ''; display: table; clear: none; }
+.sel-pane { width: 260px; }
+.sel-pane .sp-list { overflow: auto; flex: 1; padding: 0 8px; }
+.sel-pane .sp-row { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 12.5px; }
+.sel-pane .sp-row:hover, .sel-pane .sp-row.on { background: var(--accent-soft); }
+.sel-pane .sp-row span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-pane .sp-row button { border: 0; background: none; cursor: pointer; color: var(--muted); }
+.ProseMirror .rm-page-break, .ProseMirror [data-rm-pagination] > * { position: relative; }
+.ProseMirror.doc-grid { line-height: var(--grid-lh) !important; letter-spacing: var(--grid-ls, normal); }
+.ProseMirror.doc-grid p, .ProseMirror.doc-grid li { line-height: var(--grid-lh) !important; margin-bottom: 0 !important; }
+.dlg .ho-block { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.dlg .ho-block b { font-size: 12.5px; }
+.ProseMirror [data-resize-container].ProseMirror-selectednode:has(img[data-wrap="behind"]) { z-index: 4; }
+.ProseMirror [data-resize-container]:has(img[data-wrap="behind"]) img { pointer-events: auto; }
+.ProseMirror div.page-break[data-section]::after { content: "Αλλαγή ενότητας (Επόμενη σελίδα) — διπλό κλικ για ρυθμίσεις"; border-top-style: double; border-top-width: 3px; }
+.ProseMirror div.page-break[data-section="evenPage"]::after { content: "Αλλαγή ενότητας (Ζυγή σελίδα) — διπλό κλικ για ρυθμίσεις"; }
+.ProseMirror div.page-break[data-section="oddPage"]::after { content: "Αλλαγή ενότητας (Μονή σελίδα) — διπλό κλικ για ρυθμίσεις"; }
+.ProseMirror div.section-break-cont { height: 14px; position: relative; cursor: pointer; }
+.ProseMirror div.section-break-cont::after { content: "Αλλαγή ενότητας (Συνεχής)"; position: absolute; left: 0; right: 0; top: 5px; text-align: center; border-top: 3px double color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); font: 10px "Segoe UI", sans-serif; opacity: .8; }
+.ProseMirror div.section-break-cont.ProseMirror-selectednode::after { opacity: 1; }
+@media print { .ProseMirror div.section-break-cont { height: 0; } .ProseMirror div.section-break-cont::after { display: none; } }

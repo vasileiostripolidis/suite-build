@@ -150,7 +150,7 @@ export async function loadFile(f) {
 }
 export function pageForExport() {
   const d = pageDims();
-  return { wTw: d.wTw, hTw: d.hTw, landscape: d.land, marginTw: d.ml * 15, margins: { t: d.mt * 15, b: d.mb * 15, l: d.ml * 15, r: d.mr * 15 }, contentWidthPx: d.w - d.ml - d.mr, header: state.page.header, footer: state.page.footer, design: state.page.design, theme: THEMES[state.page.design?.theme] || THEMES.grafida, props: state.page.props, fieldValues: fieldCtx.values(), styles: state.page.styles };
+  return { wTw: d.wTw, hTw: d.hTw, landscape: d.land, marginTw: d.ml * 15, margins: { t: d.mt * 15, b: d.mb * 15, l: d.ml * 15, r: d.mr * 15 }, contentWidthPx: d.w - d.ml - d.mr, header: state.page.header, footer: state.page.footer, design: state.page.design, theme: THEMES[state.page.design?.theme] || THEMES.grafida, props: state.page.props, fieldValues: fieldCtx.values(), styles: state.page.styles, setup: state.page.setup || {}, gutterL: d.gutterL * 15, gutterT: d.gutterT * 15, gutter: d.gutter * 15 };
 }
 /** Οι τύποι του «Αποθήκευση ως», με τη σειρά του Word. `read`: η εφαρμογή μπορεί να τον ξανανοίξει. */
 export const SAVE_FORMATS = [
@@ -185,7 +185,7 @@ export async function serialize(name, formatId) {
   const { htmlDocToDocx } = await import('../io/docx-export.js');
   const blob = await htmlDocToDocx(editor.getJSON(), pageForExport());
   const { patchDocx } = await import('../io/docprops.js');
-  const docx = await patchDocx(new Uint8Array(await blob.arrayBuffer()), { props: state.page.props, stats: state.page.stats, customProps: state.page.customProps || [], paperSrc: state.page.paperSrc });
+  const docx = await patchDocx(new Uint8Array(await blob.arrayBuffer()), { props: state.page.props, stats: state.page.stats, customProps: state.page.customProps || [], paperSrc: state.page.paperSrc, setup: state.page.setup || {} });
   if (id === 'xml') return (await F()).docxToFlatXml(docx);
   if (['docm', 'dotx', 'dotm'].includes(id)) return (await F()).docxAs(docx, id);
   return docx;

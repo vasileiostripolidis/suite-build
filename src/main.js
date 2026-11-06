@@ -20,6 +20,9 @@ import { init as initLists } from './ui/lists.js';
 import { init as initClipboard } from './ui/clipboard.js';
 import { init as initFields } from './ui/fields.js';
 import { init as initInsertExtra } from './ui/insertextra.js';
+import { init as initDesign2 } from './ui/design2.js';
+import { init as initArrange } from './ui/arrange.js';
+import { init as initPageSetup } from './ui/pagesetup.js';
 import { highlightActiveComment, refreshSidesSoon } from './ui/panes.js';
 import { renderReviewPaneSoon } from './ui/review.js';
 import * as P from './core/platform.js';
@@ -70,6 +73,9 @@ initLists();
 initClipboard();
 initFields();
 initInsertExtra();
+initDesign2();
+initArrange();
+initPageSetup();
 
 if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands, pdfTools: () => import('./ui/print.js').then((m) => m.pdfTools), pdfLib: () => import('pdf-lib'), docx: async () => ({ ...(await import('./io/docx-export.js')), ...(await import('./io/docx-import.js')) }), pageForExport: () => import('./ui/file.js').then((m) => m.pageForExport?.()) };
 /* ================= Startup ================= */

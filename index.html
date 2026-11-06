@@ -348,8 +348,10 @@
       </div>
       <div class="group">
         <div class="row">
-          <button class="btn big" data-cmd="header"><i data-lucide="panel-top"></i><span>Κεφαλίδα</span></button>
-          <button class="btn big" data-cmd="footer"><i data-lucide="panel-bottom"></i><span>Υποσέλιδο</span></button>
+          <div class="dropdown"><button class="btn big" data-cmd="headerMenu"><i data-lucide="panel-top"></i><span>Κεφαλίδα</span></button>
+            <div class="menu list-menu" id="headerMenu"><button data-cmd="header">Επεξεργασία κεφαλίδας…</button><button data-cmd="headerOptions">Διαφορετική πρώτη σελίδα / μονές-ζυγές…</button></div></div>
+          <div class="dropdown"><button class="btn big" data-cmd="footerMenu"><i data-lucide="panel-bottom"></i><span>Υποσέλιδο</span></button>
+            <div class="menu list-menu" id="footerMenu"><button data-cmd="footer">Επεξεργασία υποσέλιδου…</button><button data-cmd="footerOptions">Διαφορετική πρώτη σελίδα / μονές-ζυγές…</button></div></div>
           <button class="btn big" data-cmd="pageNumbers"><i data-lucide="hash"></i><span>Αριθμός σελίδας</span></button>
         </div>
         <label>Κεφαλίδα &amp; υποσέλιδο</label>
@@ -423,6 +425,8 @@
             <div class="menu doc-themes-menu" id="docThemesMenu"></div>
           </div>
           <div class="themes" id="styleSetsGallery"></div>
+          <div class="dropdown"><button class="btn sm" data-cmd="styleSetMenu" title="Περισσότερα"><i data-lucide="ellipsis"></i></button>
+            <div class="menu list-menu" id="styleSetMenu"><button data-cmd="resetStyleSet">Επαναφορά στο σύνολο στυλ του προτύπου</button><button data-cmd="saveStyleSet">Αποθήκευση ως νέου συνόλου στυλ…</button></div></div>
         </div>
         <label>Μορφοποίηση εγγράφου</label>
       </div>
@@ -454,6 +458,10 @@
               <button data-pspace="12|1.5">Χαλαρό</button>
               <button data-pspace="16|2">Διπλό</button>
             </div>
+          </div>
+          <div class="dropdown">
+            <button class="btn big" data-cmd="effectsMenu"><i data-lucide="wand-sparkles"></i><span>Εφέ</span></button>
+            <div class="menu list-menu" id="effectsMenu"><div class="menu-h">Εφέ θέματος (σχήματα, γραφικά, εικόνες)</div><button data-fx-theme="">Χωρίς εφέ</button><button data-fx-theme="subtle">Διακριτικά</button><button data-fx-theme="shadow">Σκιά</button><button data-fx-theme="glow">Λάμψη</button><button data-fx-theme="soft">Μαλακές άκρες</button><button data-fx-theme="reflection">Αντανάκλαση</button><button data-fx-theme="bevel">Ανάγλυφο</button></div>
           </div>
           <button class="btn big" data-cmd="setDefaultDesign"><i data-lucide="check-check"></i><span>Ορισμός ως προεπιλογής</span></button>
         </div>
@@ -492,6 +500,10 @@
           </div>
         </div>
         <label>Φόντο σελίδας</label>
+      </div>
+      <div class="group">
+        <div class="row"><button class="btn big" data-cmd="designer"><i data-lucide="lightbulb"></i><span>Σχεδιαστής</span></button></div>
+        <label>Σχεδιαστής</label>
       </div>
     </div>
 
@@ -542,6 +554,11 @@
                 <button data-cmd="pageBreak"><b>Σελίδα</b><small>Το κείμενο συνεχίζει στην επόμενη σελίδα</small></button>
                 <button data-cmd="columnBreak"><b>Στήλη</b><small>Το κείμενο συνεχίζει στην επόμενη στήλη</small></button>
                 <button data-cmd="lineBreak"><b>Αλλαγή γραμμής</b><small>Νέα γραμμή στην ίδια παράγραφο (Shift+Enter)</small></button>
+                <div class="menu-h">Αλλαγές ενότητας</div>
+                <button data-cmd="sectionNext"><b>Επόμενη σελίδα</b><small>Νέα ενότητα που ξεκινά στην επόμενη σελίδα</small></button>
+                <button data-cmd="sectionContinuous"><b>Συνεχής</b><small>Νέα ενότητα στην ίδια σελίδα</small></button>
+                <button data-cmd="sectionEven"><b>Ζυγή σελίδα</b><small>Νέα ενότητα στην επόμενη ζυγή σελίδα</small></button>
+                <button data-cmd="sectionOdd"><b>Μονή σελίδα</b><small>Νέα ενότητα στην επόμενη μονή σελίδα</small></button>
               </div>
             </div>
             <button class="btn lbl" data-cmd="lineNumbers"><i data-lucide="list-ordered"></i><span>Αριθμοί γραμμών</span></button>
@@ -1386,7 +1403,7 @@
     </div>
   </div>
   <div class="toasts" id="toasts"></div>
-  <dialog id="dlg"><form method="dialog" class="dlg"><h3 id="dlgTitle"></h3><div id="dlgBody"></div><div class="dlg-actions" id="dlgActions"></div></form></dialog>
+  <dialog id="dlg"><form method="dialog" class="dlg" novalidate><h3 id="dlgTitle"></h3><div id="dlgBody"></div><div class="dlg-actions" id="dlgActions"></div></form></dialog>
   <div class="watermark-print" id="wmPrint" aria-hidden="true"></div>
   <input type="file" id="fileInput" accept=".docx,.docm,.dotx,.dotm,.doc,.txt,.html,.htm,.md" hidden />
   <input type="file" id="imgInput" accept="image/*" hidden />

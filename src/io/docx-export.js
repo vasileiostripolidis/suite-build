@@ -3,7 +3,7 @@ import {
   Document, Packer, Paragraph, TextRun, ImageRun, ExternalHyperlink, Table, TableRow, TableCell,
   WidthType, AlignmentType, HeadingLevel, LevelFormat, PageBreak, ShadingType, BorderStyle, PageOrientation, LineRuleType,
   InsertedTextRun, DeletedTextRun, CommentRangeStart, CommentRangeEnd, CommentReference, FootnoteReferenceRun,
-  Header, Footer, PageNumber, SectionType, TabStopType, UnderlineType, ColumnBreak, Bookmark, InternalHyperlink, LeaderType, SimpleField,
+  Header, Footer, PageNumber, SectionType, TabStopType, UnderlineType, ColumnBreak, Bookmark, InternalHyperlink, LeaderType, SimpleField, TextWrappingType,
 } from 'docx';
 import { LEGACY_KIND } from '../editor/fieldengine.js';
 import { computeGrid } from '../editor/sheet.js';
@@ -343,7 +343,20 @@ export async function htmlDocToDocx(json, page) {
           const img = await imageData(node.attrs.src);
           let w = +node.attrs.width || img.w; let h = +node.attrs.height || Math.round((img.h / img.w) * w);
           if (w > contentWidthPx) { h = Math.round(h * (contentWidthPx / w)); w = contentWidthPx; }
-          return [new Paragraph({ alignment: node.attrs.align === 'center' ? AlignmentType.CENTER : node.attrs.align === 'right' ? AlignmentType.RIGHT : undefined, children: [new ImageRun({ type: img.type, data: img.data, transformation: { width: w, height: h }, altText: node.attrs.alt ? { name: 'Εικόνα', description: node.attrs.alt, title: node.attrs.alt } : undefined })] })];
+          const a = node.attrs; const EMU = 9525;
+          const transformation = { width: w, height: h, ...(a.rotate ? { rotation: a.rotate } : {}), ...(a.flipH || a.flipV ? { flip: { horizontal: !!a.flipH, vertical: !!a.flipV } } : {}) };
+          let floating;
+          if (a.wrap && a.wrap !== 'topbottom') {
+            const free = a.wrap === 'behind' || a.wrap === 'front'; const dist = (a.dist ?? 12) * EMU;
+            floating = {
+              horizontalPosition: free ? { relative: 'margin', offset: Math.round((a.posX || 0) * EMU) } : { relative: 'margin', align: a.align === 'right' ? 'right' : 'left' },
+              verticalPosition: { relative: 'paragraph', offset: Math.round((free ? a.posY || 0 : 0) * EMU) },
+              behindDocument: a.wrap === 'behind', allowOverlap: true, lockAnchor: !!a.lockAnchor, zIndex: Math.max(0, (a.z || 0) + 10),
+              wrap: free ? { type: TextWrappingType.NONE } : { type: a.wrap === 'tight' || a.wrap === 'through' ? TextWrappingType.TIGHT : TextWrappingType.SQUARE, side: 'bothSides' },
+              margins: { left: dist, right: dist, top: Math.round(dist / 2), bottom: Math.round(dist / 2) },
+            };
+          } else if (a.wrap === 'topbottom') floating = { horizontalPosition: { relative: 'margin', align: a.align === 'right' ? 'right' : a.align === 'center' ? 'center' : 'left' }, verticalPosition: { relative: 'paragraph', offset: 0 }, wrap: { type: TextWrappingType.TOP_AND_BOTTOM } };
+          return [new Paragraph({ alignment: a.align === 'center' ? AlignmentType.CENTER : a.align === 'right' ? AlignmentType.RIGHT : undefined, children: [new ImageRun({ type: img.type, data: img.data, transformation, ...(floating ? { floating } : {}), altText: a.alt || a.objName ? { name: a.objName || 'Εικόνα', description: a.alt || '', title: a.alt || a.objName || '' } : undefined })] })];
         } catch (e) {
           console.warn('image export failed', e);
           return [];
@@ -401,10 +414,12 @@ export async function htmlDocToDocx(json, page) {
 
   // ενότητες: οι περιοχές με στήλες γίνονται ξεχωριστές ενότητες (συνεχόμενες)
   const groups = [];
+  let pendingSect = null; // αλλαγή ενότητας: η επόμενη ομάδα ξεκινά νέα ενότητα με αυτόν τον τύπο/ρυθμίσεις
   for (const n of json.content || []) {
-    if (n.type === 'columns') groups.push({ cols: n.attrs.count || 2, nodes: n.content || [] });
-    else if (groups.length && groups[groups.length - 1].cols === 1) groups[groups.length - 1].nodes.push(n);
-    else groups.push({ cols: 1, nodes: [n] });
+    if (n.type === 'pageBreak' && n.attrs?.section) { pendingSect = { type: n.attrs.section, sect: n.attrs.sect || {} }; groups.push({ cols: pendingSect.sect.cols || 1, nodes: [], ...pendingSect, explicit: true }); continue; }
+    if (n.type === 'columns') groups.push({ cols: n.attrs.count || 2, nodes: n.content || [], sect: pendingSect?.sect });
+    else if (groups.length && groups[groups.length - 1].cols === (groups[groups.length - 1].sect?.cols || 1) && (groups[groups.length - 1].explicit || groups[groups.length - 1].cols === 1)) groups[groups.length - 1].nodes.push(n);
+    else groups.push({ cols: pendingSect?.sect?.cols || 1, nodes: [n], sect: pendingSect?.sect });
   }
   if (!groups.length) groups.push({ cols: 1, nodes: [] });
   const sectionChildren = [];
@@ -412,7 +427,7 @@ export async function htmlDocToDocx(json, page) {
     const ch = [];
     for (const n of g.nodes) ch.push(...(await block(n)));
     if (!ch.length || ch[ch.length - 1] instanceof Table) ch.push(new Paragraph({ children: [] }));
-    sectionChildren.push({ cols: g.cols, children: ch });
+    sectionChildren.push({ cols: g.cols, children: ch, type: g.type, sect: g.sect || {} });
   }
   const tail = closeComments();
   if (tail.length) sectionChildren[sectionChildren.length - 1].children.push(new Paragraph({ children: tail }));
@@ -427,8 +442,18 @@ export async function htmlDocToDocx(json, page) {
     tabStops: [{ type: TabStopType.RIGHT, position: Math.round(contentWidthPx * 15) }],
     children: [...hfRuns(hf.left), ...(hf.right ? [new TextRun({ children: ['\t'], size: 18 }), ...hfRuns(hf.right)] : [])],
   });
-  const hdr = page.header && (page.header.left || page.header.right) ? { default: new Header({ children: [hfPara(page.header)] }) } : undefined;
-  const ftr = page.footer && (page.footer.left || page.footer.right) ? { default: new Footer({ children: [hfPara(page.footer)] }) } : undefined;
+  const su = page.setup || {};
+  const has = (o) => o && (o.left || o.right);
+  const hdr = has(page.header) || su.firstDiff || su.oddEven ? {
+    default: new Header({ children: [hfPara(page.header || {})] }),
+    ...(su.firstDiff ? { first: new Header({ children: [hfPara(su.headerFirst || {})] }) } : {}),
+    ...(su.oddEven ? { even: new Header({ children: [hfPara(su.headerEven || {})] }) } : {}),
+  } : undefined;
+  const ftr = has(page.footer) || su.firstDiff || su.oddEven ? {
+    default: new Footer({ children: [hfPara(page.footer || {})] }),
+    ...(su.firstDiff ? { first: new Footer({ children: [hfPara(su.footerFirst || {})] }) } : {}),
+    ...(su.oddEven ? { even: new Footer({ children: [hfPara(su.footerEven || {})] }) } : {}),
+  } : undefined;
 
   const bulletChars = ['•', '◦', '▪', '•', '◦', '▪', '•', '◦', '▪'];
   const numFormats = [LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN];
@@ -446,7 +471,7 @@ export async function htmlDocToDocx(json, page) {
   let hdrFinal = hdr;
   if (design.wm) {
     const wmPara = new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: design.wm, color: 'D0D0D0', size: 40, bold: true, characterSpacing: 60 })] });
-    hdrFinal = { default: new Header({ children: [...(page.header && (page.header.left || page.header.right) ? [hfPara(page.header)] : []), wmPara] }) };
+    hdrFinal = { ...(hdr || {}), default: new Header({ children: [...(page.header && (page.header.left || page.header.right) ? [hfPara(page.header)] : []), wmPara] }) };
   }
   const doc = new Document({
     creator: props.author || 'DOC',
@@ -482,17 +507,22 @@ export async function htmlDocToDocx(json, page) {
       ],
     },
     comments: { children: commentDefs },
+    ...(su.oddEven ? { evenAndOddHeaderAndFooters: true } : {}),
     footnotes: footnoteDefs,
     sections: sectionChildren.map((sec, i) => ({
       properties: {
-        ...(i > 0 ? { type: SectionType.CONTINUOUS } : {}),
+        ...(i > 0 ? { type: { nextPage: SectionType.NEXT_PAGE, evenPage: SectionType.EVEN_PAGE, oddPage: SectionType.ODD_PAGE }[sec.type] || SectionType.CONTINUOUS } : {}),
         page: {
-          size: { width: page.wTw, height: page.hTw, orientation: page.landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT },
-          margin: { top: page.margins?.t ?? page.marginTw, bottom: page.margins?.b ?? page.marginTw, left: page.margins?.l ?? page.marginTw, right: page.margins?.r ?? page.marginTw, header: 708, footer: 708 },
+          size: (() => { const land = sec.sect.orientation ? sec.sect.orientation === 'landscape' : page.landscape; const sw = Math.min(page.wTw, page.hTw); const sh = Math.max(page.wTw, page.hTw); return { width: sw, height: sh, orientation: land ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT }; })(),
+          ...(sec.sect.pgStart ? { pageNumbers: { start: sec.sect.pgStart } } : {}),
+          margin: { top: (page.margins?.t ?? page.marginTw) - (page.gutterT || 0), bottom: page.margins?.b ?? page.marginTw, left: (page.margins?.l ?? page.marginTw) - (page.gutterL || 0), right: page.margins?.r ?? page.marginTw, header: su.headerDist != null ? Math.round(su.headerDist * 567) : 708, footer: su.footerDist != null ? Math.round(su.footerDist * 567) : 708, gutter: page.gutter || 0 },
           ...(pageBorders ? { borders: { ...pageBorders } } : {}),
         },
         ...(sec.cols > 1 ? { column: { count: sec.cols, space: 708, equalWidth: true } } : {}),
         ...(design.lineNumbers ? { lineNumbers: { countBy: 1, restart: 'continuous' } } : {}),
+        ...(su.firstDiff ? { titlePage: true } : {}),
+        ...(su.vAlign ? { verticalAlign: su.vAlign } : {}),
+        ...(su.grid ? { grid: { type: su.grid.type === 'linesChars' ? 'linesAndChars' : 'lines', linePitch: Math.round(((page.hTw - (page.margins?.t ?? 1440) - (page.margins?.b ?? 1440)) / su.grid.lines)) } } : {}),
       },
       headers: hdrFinal, footers: ftr,
       children: sec.children,

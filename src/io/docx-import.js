@@ -353,7 +353,23 @@ export async function docxToHtml(arrayBuffer) {
                   const ext = c.getElementsByTagNameNS(WP, 'extent')[0];
                   const w = ext ? Math.round(+ext.getAttribute('cx') / 9525) : null;
                   const h = ext ? Math.round(+ext.getAttribute('cy') / 9525) : null;
-                  state.images.push(`<img src="${src}"${w ? ` width="${w}"` : ''}${h ? ` height="${h}"` : ''}>`);
+                  const ex = [];
+                  const anchor = c.getElementsByTagNameNS(WP, 'anchor')[0];
+                  if (anchor) {
+                    const has = (t) => anchor.getElementsByTagNameNS(WP, t)[0];
+                    const behind = anchor.getAttribute('behindDoc') === '1';
+                    const wrapT = has('wrapSquare') ? 'square' : has('wrapTight') ? 'tight' : has('wrapThrough') ? 'through' : has('wrapTopAndBottom') ? 'topbottom' : has('wrapNone') ? (behind ? 'behind' : 'front') : null;
+                    if (wrapT) ex.push(`data-wrap="${wrapT}"`);
+                    const off = (t) => { const el = has(t); const o = el?.getElementsByTagNameNS(WP, 'posOffset')[0]; return o ? Math.round(+o.textContent / 9525) : null; };
+                    const alH = has('positionH')?.getElementsByTagNameNS(WP, 'align')[0]?.textContent;
+                    if (wrapT === 'behind' || wrapT === 'front') { const x = off('positionH'); const y = off('positionV'); if (x != null) ex.push(`data-x="${x}"`); if (y != null) ex.push(`data-y="${y}"`); }
+                    if (alH === 'right' || alH === 'center') ex.push(`data-align="${alH}"`);
+                  }
+                  const xfrm = c.getElementsByTagNameNS(A, 'xfrm')[0];
+                  if (xfrm) { const rot = Math.round(+(xfrm.getAttribute('rot') || 0) / 60000); if (rot) ex.push(`data-rotate="${((rot % 360) + 360) % 360}"`); if (['1', 'true'].includes(xfrm.getAttribute('flipH'))) ex.push('data-flip-h=""'); if (['1', 'true'].includes(xfrm.getAttribute('flipV'))) ex.push('data-flip-v=""'); }
+                  const docPr = c.getElementsByTagNameNS(WP, 'docPr')[0]; const alt = docPr?.getAttribute('descr');
+                  if (alt) ex.push(`alt="${esc(alt)}"`);
+                  state.images.push(`<img src="${src}"${w ? ` width="${w}"` : ''}${h ? ` height="${h}"` : ''}${ex.length ? ' ' + ex.join(' ') : ''}>`);
                 }
                 break;
               }
