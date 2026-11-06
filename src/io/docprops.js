@@ -21,7 +21,7 @@ function setEl(doc, ns, prefix, name, value, attrs = {}) {
 }
 
 /** Γράφει τις ιδιότητες στο .docx που έφτιαξε η βιβλιοθήκη docx. */
-export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [], paperSrc = null, setup = {} } = {}) {
+export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [], paperSrc = null, setup = {}, docState = null, sources = null } = {}) {
   const zip = await JSZip.loadAsync(bytes);
   const ser = new XMLSerializer(); const parse = (x) => new DOMParser().parseFromString(x, 'application/xml');
   // core.xml
@@ -75,6 +75,31 @@ export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [
     if (late) st = st.includes('<w:compat>') ? st.replace('<w:compat>', late + '<w:compat>') : st.replace('</w:settings>', late + '</w:settings>');
     zip.file('word/settings.xml', st);
   }
+  // πηγές βιβλιογραφίας όπως τις αποθηκεύει το Word (customXml, b:Sources) ώστε να εμφανίζονται στη Διαχείριση πηγών του Word
+  if (sources && sources.length) {
+    const B = 'http://schemas.openxmlformats.org/officeDocument/2006/bibliography';
+    const T = { book: 'Book', chapter: 'BookSection', article: 'JournalArticle', journal: 'ArticleInAPeriodical', conference: 'ConferenceProceedings', report: 'Report', web: 'InternetSite', webdoc: 'DocumentFromInternetSite', thesis: 'Report', film: 'Film', patent: 'Patent', interview: 'Interview', legal: 'Case', misc: 'Misc' };
+    const x = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const people = (au) => String(au || '').split(';').map((p) => p.trim()).filter(Boolean).map((p) => { const [last, first] = p.includes(',') ? p.split(',').map((y) => y.trim()) : [p.split(' ').pop(), p.split(' ').slice(0, -1).join(' ')]; return `<b:Person><b:Last>${x(last)}</b:Last>${first ? `<b:First>${x(first)}</b:First>` : ''}</b:Person>`; }).join('');
+    const F = { title: 'Title', year: 'Year', city: 'City', publisher: 'Publisher', journal: 'JournalName', volume: 'Volume', issue: 'Issue', pagesRange: 'Pages', edition: 'Edition', url: 'URL', doi: 'DOI', isbn: 'StandardNumber', month: 'Month', day: 'Day', institution: 'Institution', conference: 'ConferenceName', number: 'PatentNumber', country: 'CountryRegion' };
+    const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><b:Sources SelectedStyle="" xmlns:b="${B}" xmlns="${B}">${sources.map((s) => `<b:Source><b:Tag>${x(s.id)}</b:Tag><b:SourceType>${T[s.type] || 'Book'}</b:SourceType><b:Guid>{${crypto.randomUUID?.().toUpperCase() || '00000000-0000-0000-0000-000000000000'}}</b:Guid>${s.author ? `<b:Author><b:Author><b:NameList>${people(s.author)}</b:NameList></b:Author></b:Author>` : ''}${Object.entries(F).filter(([k]) => s[k]).map(([k, tag]) => `<b:${tag}>${x(s[k])}</b:${tag}>`).join('')}<b:LCID>${s.lang === 'en' ? 1033 : 1032}</b:LCID></b:Source>`).join('')}</b:Sources>`;
+    const n = Object.keys(zip.files).filter((p) => /^customXml\/item\d+\.xml$/.test(p)).length + 1;
+    zip.file(`customXml/item${n}.xml`, xml);
+    zip.file(`customXml/itemProps${n}.xml`, `<?xml version="1.0" encoding="UTF-8" standalone="no"?><ds:datastoreItem ds:itemID="{${crypto.randomUUID?.().toUpperCase() || '11111111-1111-1111-1111-111111111111'}}" xmlns:ds="http://schemas.openxmlformats.org/officeDocument/2006/customXml"><ds:schemaRefs><ds:schemaRef ds:uri="${B}"/></ds:schemaRefs></ds:datastoreItem>`);
+    zip.file(`customXml/_rels/item${n}.xml.rels`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXmlProps" Target="itemProps${n}.xml"/></Relationships>`);
+    let ct = await zip.file('[Content_Types].xml').async('string');
+    ct = ct.replace('</Types>', `<Override PartName="/customXml/itemProps${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.customXmlProperties+xml"/></Types>`);
+    zip.file('[Content_Types].xml', ct);
+    const dr = 'word/_rels/document.xml.rels';
+    if (zip.file(dr)) { let r = await zip.file(dr).async('string'); r = r.replace('</Relationships>', `<Relationship Id="rIdBibSrc${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml" Target="../customXml/item${n}.xml"/></Relationships>`); zip.file(dr, r); }
+  }
+  // ρυθμίσεις του DOC που δεν έχουν αντίστοιχο στο Word (θέμα, πηγές, σημειώσεις, λεζάντες…): το Word τις αγνοεί
+  if (docState) {
+    zip.file('docProps/doc-state.json', JSON.stringify(docState));
+    let ct = await zip.file('[Content_Types].xml').async('string');
+    if (!/Extension="json"/.test(ct)) ct = ct.replace('<Default ', '<Default Extension="json" ContentType="application/json"/><Default ');
+    zip.file('[Content_Types].xml', ct);
+  }
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
@@ -82,7 +107,27 @@ export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [
 export async function readDocProps(zip) {
   const read = async (p) => (zip.file(p) ? zip.file(p).async('string') : null);
   const parse = (x) => new DOMParser().parseFromString(x, 'application/xml');
-  const out = { props: {}, stats: {}, customProps: [], paperSrc: null };
+  const out = { props: {}, stats: {}, customProps: [], paperSrc: null, docState: null };
+  try { const js = await read('docProps/doc-state.json'); if (js) out.docState = JSON.parse(js); } catch { /* */ }
+  // πηγές βιβλιογραφίας του Word (customXml/b:Sources)
+  try {
+    for (const p of Object.keys(zip.files).filter((f) => /^customXml\/item\d+\.xml$/.test(f))) {
+      const xml = await read(p); if (!xml || !xml.includes('officeDocument/2006/bibliography')) continue;
+      const d = parse(xml); const B = 'http://schemas.openxmlformats.org/officeDocument/2006/bibliography';
+      const T = { Book: 'book', BookSection: 'chapter', JournalArticle: 'article', ArticleInAPeriodical: 'journal', ConferenceProceedings: 'conference', Report: 'report', InternetSite: 'web', DocumentFromInternetSite: 'webdoc', Film: 'film', Patent: 'patent', Interview: 'interview', Case: 'legal', Misc: 'misc' };
+      const F = { Title: 'title', Year: 'year', City: 'city', Publisher: 'publisher', JournalName: 'journal', Volume: 'volume', Issue: 'issue', Pages: 'pagesRange', Edition: 'edition', URL: 'url', DOI: 'doi', StandardNumber: 'isbn', Month: 'month', Day: 'day', Institution: 'institution', ConferenceName: 'conference', PatentNumber: 'number', CountryRegion: 'country', PeriodicalTitle: 'journal', BookTitle: 'journal' };
+      out.sources = [...d.getElementsByTagNameNS(B, 'Source')].map((src) => {
+        const g = (n) => src.getElementsByTagNameNS(B, n)[0]?.textContent || '';
+        const o = { id: g('Tag'), type: T[g('SourceType')] || 'book' };
+        for (const [tag, k] of Object.entries(F)) { const v = [...src.children].find((c) => c.localName === tag)?.textContent; if (v) o[k] = v; }
+        const auth = [...src.getElementsByTagNameNS(B, 'Author')].find((a) => a.parentElement?.localName === 'Author');
+        const persons = auth ? [...auth.getElementsByTagNameNS(B, 'Person')].map((pp) => { const last = pp.getElementsByTagNameNS(B, 'Last')[0]?.textContent || ''; const first = pp.getElementsByTagNameNS(B, 'First')[0]?.textContent || ''; return first ? `${last}, ${first}` : last; }) : [];
+        const corp = auth?.getElementsByTagNameNS(B, 'Corporate')[0]?.textContent;
+        if (persons.length || corp) o.author = persons.length ? persons.join('; ') : corp;
+        return o;
+      }).filter((x) => x.id);
+    }
+  } catch { /* */ }
   const coreX = await read('docProps/core.xml');
   if (coreX) {
     const d = parse(coreX); const g = (n) => d.getElementsByTagNameNS('*', n)[0]?.textContent || '';

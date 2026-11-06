@@ -147,6 +147,14 @@ export async function docxToHtml(arrayBuffer) {
       footnotes[wAttr(f, 'id')] = Array.from(f.getElementsByTagNameNS(W, 'p')).map((p) => Array.from(p.getElementsByTagNameNS(W, 't')).map((x) => x.textContent).join('')).join(' ').trim();
     }
   }
+  const endnotes = {};
+  const enXml = await read('word/endnotes.xml');
+  if (enXml) {
+    for (const f of parseXml(enXml).getElementsByTagNameNS(W, 'endnote')) {
+      const t = wAttr(f, 'type'); if (t === 'separator' || t === 'continuationSeparator' || t === 'continuationNotice') continue;
+      endnotes[wAttr(f, 'id')] = Array.from(f.getElementsByTagNameNS(W, 'p')).map((p) => Array.from(p.getElementsByTagNameNS(W, 't')).map((x) => x.textContent).join('')).join(' ').trim();
+    }
+  }
 
   // κεφαλίδα / υποσέλιδο → {left, right} (απλό κείμενο, {page} / {total} για αριθμούς)
   async function headerFooter(sect, kind) {
@@ -299,8 +307,13 @@ export async function docxToHtml(arrayBuffer) {
   // Returns {html, pageBreak}
   // Πεδία σώματος που έχουν νόημα ως ζωντανά πεδία στο DOC (τα TOC/PAGEREF/HYPERLINK μένουν ως κείμενο).
   const FIELD_OK = /^(DATE|TIME|CREATEDATE|SAVEDATE|PRINTDATE|EDITTIME|AUTHOR|TITLE|SUBJECT|KEYWORDS|COMMENTS|FILENAME|FILESIZE|NUMPAGES|NUMWORDS|NUMCHARS|PAGE|SECTION|SECTIONPAGES|SEQ|DOCPROPERTY|USERNAME|USERINITIALS|USERADDRESS|REVNUM|LASTSAVEDBY|TEMPLATE|=|IF|COMPARE|QUOTE|SYMBOL|STYLEREF|DISPLAYBARCODE|AUTONUM|LISTNUM|DOCVARIABLE)$/;
-  const fieldOk = (instr) => FIELD_OK.test((instr.trim().match(/^=|^\S+/) || [''])[0].toUpperCase());
+  const fieldOk = (instr) => FIELD_OK.test((instr.trim().match(/^=|^\S+/) || [''])[0].toUpperCase()) || /^CITATION\s/i.test(instr.trim());
   const fieldSpan = (instr, resHtml, lock) => {
+    const cm = instr.trim().match(/^CITATION\s+(\S+)(.*)$/i);
+    if (cm) {
+      const rest = cm[2]; const pg = rest.match(/\\p\s+("?)([^"\\]+)\1/); const more = [...rest.matchAll(/\\m\s+(\S+)/g)].map((m) => m[1]);
+      return `<span data-citation="" data-src="${esc(cm[1])}"${pg ? ` data-pages="${esc(pg[2].trim())}"` : ''}${/\\n\b/.test(rest) ? ' data-no-author=""' : ''}${/\\y\b/.test(rest) ? ' data-no-year=""' : ''}${/\\t\b/.test(rest) ? ' data-no-title=""' : ''}${more.length ? ` data-more="${esc(JSON.stringify(more))}"` : ''}></span>`;
+    }
     const code = instr.trim().replace(/\s+/g, ' '); const text = resHtml.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
     const kind = (code.match(/^=|^\S+/) || ['field'])[0].toLowerCase().replace(/[^a-z]/g, '') || 'formula';
     return `<span data-field="${kind}" data-code="${esc(code)}" data-result="${esc(text)}"${lock ? ' data-locked=""' : ''}>${esc(text)}</span>`;
@@ -318,6 +331,11 @@ export async function docxToHtml(arrayBuffer) {
                 const fid = wAttr(c, 'id');
                 const fn = footnotes[fid];
                 if (fn != null) out += `<sup data-footnote data-text="${esc(fn)}"></sup>`;
+                break;
+              }
+              case 'endnoteReference': {
+                const en = endnotes[wAttr(c, 'id')];
+                if (en != null) out += `<sup data-footnote data-kind="en" data-text="${esc(en)}"></sup>`;
                 break;
               }
               case 'tab': out += decorate('\t'); break;

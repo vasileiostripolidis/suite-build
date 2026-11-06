@@ -15,7 +15,7 @@ const blobToDataUrl = (blob) => new Promise((r) => { const fr = new FileReader()
 const contentW = () => { const d = pageDims(); return d.w - d.ml - d.mr; };
 
 /* ---------- Δομικά στοιχεία (Building Blocks) ---------- */
-export const GALLERIES = { quick: 'Γρήγορα τμήματα', autotext: 'Αυτόματο κείμενο', cover: 'Σελίδες εξωφύλλου', textbox: 'Πλαίσια κειμένου', tables: 'Πίνακες', equations: 'Εξισώσεις', custom1: 'Προσαρμοσμένη 1', custom2: 'Προσαρμοσμένη 2', custom3: 'Προσαρμοσμένη 3', custom4: 'Προσαρμοσμένη 4', custom5: 'Προσαρμοσμένη 5' };
+export const GALLERIES = { quick: 'Γρήγορα τμήματα', autotext: 'Αυτόματο κείμενο', cover: 'Σελίδες εξωφύλλου', textbox: 'Πλαίσια κειμένου', tables: 'Πίνακες', toc: 'Πίνακες περιεχομένων', equations: 'Εξισώσεις', custom1: 'Προσαρμοσμένη 1', custom2: 'Προσαρμοσμένη 2', custom3: 'Προσαρμοσμένη 3', custom4: 'Προσαρμοσμένη 4', custom5: 'Προσαρμοσμένη 5' };
 export const blocks = () => store.get('quickParts', []).map((b) => ({ gallery: 'quick', category: 'Γενικά', ...b }));
 const saveBlocks = (list) => store.set('quickParts', list);
 function selectionHtml() {
@@ -80,6 +80,7 @@ export function renderGalleries() {
   };
   put('#coverMenu', 'cover', 'Από τη συλλογή σου');
   put('#textBoxMenu', 'textbox', 'Από τη συλλογή σου');
+  put('#tocMenu', 'toc', 'Από τη συλλογή σου');
   $('#coverMenu')?.insertAdjacentHTML('beforeend', '<button class="bb-custom" data-cmd="removeCover">Κατάργηση τρέχουσας σελίδας εξωφύλλου</button>');
 }
 

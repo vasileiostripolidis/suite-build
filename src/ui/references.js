@@ -6,10 +6,15 @@ import { bibEntry, citeCfg, collectSources, pageOfPos } from '../editor/referenc
 import { inTable } from './home.js';
 
 export function renderCitationMenu() {
-  const s = collectSources(editor.state.doc).filter((x) => !x.placeholder);
+  const cur = state.page.sources || [];
+  const legacy = collectSources(editor.state.doc).filter((x) => !x.placeholder && !x.srcId && !cur.some((c) => c.author === x.author && c.title === x.title && c.year === x.year));
+  const s = [...cur.map((x) => ({ ...x, _src: true })), ...legacy];
   $('#citationMenu').innerHTML = (s.length ? '<div class="menu-h">Πηγές του εγγράφου</div>' + s.map((x, i) => `<button data-cite-src="${i}"><b>${escHtml(x.author || '—')}</b><small>${escHtml([x.title, x.year].filter(Boolean).join(', '))}</small></button>`).join('') + '<div class="menu-sep"></div>' : '')
-    + '<button data-cmd="citation"><b>Προσθήκη νέας πηγής…</b></button><button data-cmd="citePlaceholder"><b>Προσθήκη κράτησης θέσης…</b><small>Βάλε την πηγή αργότερα</small></button>';
-  $$('#citationMenu [data-cite-src]').forEach((b) => b.addEventListener('click', () => { closeMenus(); ch().insertContent({ type: 'citation', attrs: s[+b.dataset.citeSrc] }).run(); }));
+    + '<button data-cmd="citation"><b>Προσθήκη νέας πηγής…</b></button><button data-cmd="citePlaceholder"><b>Προσθήκη κράτησης θέσης…</b><small>Βάλε την πηγή αργότερα</small></button><button data-cmd="searchPane"><b>Αναζήτηση βιβλιοθηκών…</b><small>Wikipedia</small></button>';
+  $$('#citationMenu [data-cite-src]').forEach((b) => b.addEventListener('click', () => {
+    closeMenus(); const x = s[+b.dataset.citeSrc];
+    ch().insertContent({ type: 'citation', attrs: x._src ? { srcId: x.id, author: x.author || '', year: x.year || '', title: x.title || '', publisher: x.publisher || '' } : x }).run();
+  }));
 }
 
 /** Συνδέει τα στοιχεία της διεπαφής (καλείται μία φορά στην εκκίνηση). */

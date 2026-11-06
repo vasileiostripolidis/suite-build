@@ -4,6 +4,21 @@ import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { esc, debounce } from './util.js';
 
+/* ---------- Ρυθμίσεις σημειώσεων (ορίζονται από το ui) ---------- */
+export const noteState = { get: () => ({}) };
+export const noteCfg = () => ({ fnFmt: 'decimal', enFmt: 'lower-roman', fnStart: 1, enStart: 1, separator: 'short', ...(noteState.get() || {}) });
+const ROM = (n) => { const t = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']]; let s = ''; for (const [v, r] of t) while (n >= v) { s += r; n -= v; } return s; };
+const ALPHA = (n) => { let s = ''; while (n > 0) { n--; s = String.fromCharCode(97 + (n % 26)) + s; n = Math.floor(n / 26); } return s; };
+const SYMS = ['*', '†', '‡', '§'];
+export function noteNumber(n, fmt) {
+  switch (fmt) {
+    case 'lower-roman': return ROM(n); case 'upper-roman': return ROM(n).toUpperCase();
+    case 'lower-alpha': return ALPHA(n); case 'upper-alpha': return ALPHA(n).toUpperCase();
+    case 'symbol': return SYMS[(n - 1) % 4].repeat(Math.floor((n - 1) / 4) + 1);
+    default: return String(n);
+  }
+}
+
 export const Footnote = Node.create({
   name: 'footnote',
   group: 'inline',
@@ -11,27 +26,35 @@ export const Footnote = Node.create({
   atom: true,
   selectable: true,
   addAttributes() {
-    return { text: { default: '', parseHTML: (el) => el.getAttribute('data-text') || el.getAttribute('title') || '' } };
+    return {
+      text: { default: '', parseHTML: (el) => el.getAttribute('data-text') || el.getAttribute('title') || '' },
+      kind: { default: 'fn', parseHTML: (el) => el.getAttribute('data-kind') || 'fn' },
+      mark: { default: null, parseHTML: (el) => el.getAttribute('data-mark') || null },
+    };
   },
-  parseHTML() { return [{ tag: 'sup[data-footnote]', priority: 1000 }]; },
-  renderHTML({ HTMLAttributes }) {
-    return ['sup', { 'data-footnote': '', class: 'footnote-ref', 'data-text': HTMLAttributes.text, title: HTMLAttributes.text }];
+  parseHTML() { return [{ tag: 'sup[data-footnote]', priority: 1000 }, { tag: 'sup[data-endnote]', priority: 1000, getAttrs: () => ({ kind: 'en' }) }]; },
+  renderHTML({ node }) {
+    const a = node.attrs;
+    return ['sup', { 'data-footnote': '', class: 'footnote-ref' + (a.kind === 'en' ? ' endnote-ref' : ''), 'data-text': a.text, title: a.text, ...(a.kind === 'en' ? { 'data-kind': 'en' } : {}), ...(a.mark ? { 'data-mark': a.mark } : {}) }];
   },
   addProseMirrorPlugins() {
     // λίστα υποσημειώσεων στο τέλος του εγγράφου
     return [new Plugin({
       props: {
         decorations(state) {
-          const notes = [];
-          state.doc.descendants((n) => { if (n.type.name === 'footnote') notes.push(n.attrs.text); });
-          if (!notes.length) return null;
+          const fn = []; const en = [];
+          state.doc.descendants((n, pos) => { if (n.type.name === 'footnote') (n.attrs.kind === 'en' ? en : fn).push({ t: n.attrs.text, m: n.attrs.mark, pos }); });
+          if (!fn.length && !en.length) return null;
+          const cfg = noteCfg();
+          const list = (arr, kind) => { let k = (kind === 'en' ? cfg.enStart : cfg.fnStart) || 1; return arr.map((x) => { const num = x.m || noteNumber(k++, kind === 'en' ? cfg.enFmt : cfg.fnFmt); return `<div class="fn-item" data-fn-pos="${x.pos}"><sup>${esc(num)}</sup> ${esc(x.t)}</div>`; }).join(''); };
+          const key = JSON.stringify([fn, en, cfg]).length + '-' + fn.length + '-' + en.length + JSON.stringify(cfg);
           const w = Decoration.widget(state.doc.content.size, () => {
             const el = document.createElement('div');
-            el.className = 'footnotes';
+            el.className = 'footnotes sep-' + (cfg.separator || 'short');
             el.contentEditable = 'false';
-            el.innerHTML = '<hr>' + notes.map((t, i) => `<div><sup>${i + 1}</sup> ${t.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>`).join('');
+            el.innerHTML = (fn.length ? '<hr>' + list(fn, 'fn') : '') + (en.length ? `<div class="endnotes"><hr><div class="en-title">${esc(cfg.enTitle || 'Σημειώσεις τέλους')}</div>${list(en, 'en')}</div>` : '');
             return el;
-          }, { side: 1, key: 'fn-' + notes.join('|').length + '-' + notes.length });
+          }, { side: 1, key: 'fn-' + key });
           return DecorationSet.create(state.doc, [w]);
         },
       },
@@ -54,68 +77,111 @@ export const Citation = Node.create({
       title: { default: '', parseHTML: (el) => el.getAttribute('data-title') || '' },
       publisher: { default: '', parseHTML: (el) => el.getAttribute('data-publisher') || '' },
       placeholder: { default: '', parseHTML: (el) => el.getAttribute('data-placeholder') || '' },
+      srcId: { default: null, parseHTML: (el) => el.getAttribute('data-src') || null },
+      pages: { default: '', parseHTML: (el) => el.getAttribute('data-pages') || '' },
+      noAuthor: { default: false, parseHTML: (el) => el.hasAttribute('data-no-author') },
+      noYear: { default: false, parseHTML: (el) => el.hasAttribute('data-no-year') },
+      noTitle: { default: false, parseHTML: (el) => el.hasAttribute('data-no-title') },
+      more: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-more')); } catch { return null; } } },
     };
   },
   parseHTML() { return [{ tag: 'span[data-citation]' }]; },
-  renderHTML({ HTMLAttributes: a }) {
-    return ['span', { 'data-citation': '', 'data-author': a.author, 'data-year': a.year, 'data-title': a.title, 'data-publisher': a.publisher, 'data-placeholder': a.placeholder, class: 'citation' }, citationText(a)];
+  renderHTML({ node }) {
+    const a = node.attrs;
+    return ['span', { 'data-citation': '', 'data-author': a.author, 'data-year': a.year, 'data-title': a.title, 'data-publisher': a.publisher, 'data-placeholder': a.placeholder, ...(a.srcId ? { 'data-src': a.srcId } : {}), ...(a.pages ? { 'data-pages': a.pages } : {}), ...(a.noAuthor ? { 'data-no-author': '' } : {}), ...(a.noYear ? { 'data-no-year': '' } : {}), ...(a.noTitle ? { 'data-no-title': '' } : {}), ...(a.more ? { 'data-more': JSON.stringify(a.more) } : {}), class: 'citation' }, citationText(a)];
   },
   addNodeView() {
-    return ({ node, editor, getPos }) => {
-      const dom = document.createElement('span'); dom.className = 'citation';
+    return ({ node, editor }) => {
+      const dom = document.createElement('span'); dom.className = 'citation'; let cur = node;
       const r = () => {
         const srcs = collectSources(editor.state.doc);
-        const n = srcs.findIndex((x) => x.author === node.attrs.author && x.title === node.attrs.title && x.year === node.attrs.year) + 1;
-        dom.textContent = citationText(node.attrs, n);
+        const idx = (a) => srcs.findIndex((x) => x.author === a.author && x.title === a.title && x.year === a.year) + 1;
+        dom.textContent = citationText(cur.attrs, idx(cur.attrs), idx);
       };
       r(); const u = () => r(); editor.on('update', u); editor.on('citeStyle', u);
-      return { dom, destroy: () => { editor.off('update', u); editor.off('citeStyle', u); }, ignoreMutation: () => true };
+      return { dom, update: (n) => { if (n.type !== cur.type) return false; cur = n; r(); return true; }, destroy: () => { editor.off('update', u); editor.off('citeStyle', u); }, ignoreMutation: () => true };
     };
   },
 });
-export const citeCfg = { style: 'apa' };
-const surname = (a) => (a.author || '').split(/[,;]/)[0].trim().split(' ').pop() || 'Άγνωστος';
-export const citationText = (a, n) => {
-  if (a.placeholder) return `[${a.placeholder}]`;
+export const citeCfg = { style: 'apa', sources: () => [] };
+/** Πλήρη στοιχεία πηγής: από τη λίστα πηγών του εγγράφου (srcId) ή από τα attrs της παραπομπής. */
+export const resolveSource = (a) => ({ ...a, ...((a.srcId && citeCfg.sources().find((s) => s.id === a.srcId)) || {}) });
+const names = (au) => String(au || '').split(/;|\s+(?:και|and|&)\s+/).map((x) => x.trim()).filter(Boolean);
+const surnameOf = (n) => (n.includes(',') ? n.split(',')[0].trim() : n.split(' ').pop());
+const surname = (a) => { const ns = names(a.author); if (!ns.length) return a.title || 'Άγνωστος'; return ns.length > 2 ? surnameOf(ns[0]) + ' κ.ά.' : ns.map(surnameOf).join(' & '); };
+const NUMERIC = ['ieee', 'gb7714', 'iso690num', 'sist02'];
+function oneCite(a0, n) {
+  const a = resolveSource(a0);
+  if (a.placeholder && !a.author && !a.title) return a.placeholder;
+  const au = a.noAuthor ? '' : surname(a); const y = a.noYear ? '' : (a.year || 'χ.χ.'); const pg = a.pages ? (citeCfg.style.startsWith('mla') ? ' ' + a.pages : ', σ. ' + a.pages) : '';
+  const t = a.noTitle ? '' : '';
   switch (citeCfg.style) {
-    case 'mla': return `(${surname(a)})`;
-    case 'ieee': return `[${n || 1}]`;
-    case 'chicago': case 'harvard': return `(${surname(a)} ${a.year || 'χ.χ.'})`;
-    default: return `(${surname(a)}, ${a.year || 'χ.χ.'})`;
+    case 'mla': case 'mla8': case 'mla9': return `${au}${pg}`.trim() || a.title;
+    case 'ieee': case 'gb7714': case 'iso690num': case 'sist02': return `${n || 1}${a.pages ? ', σ. ' + a.pages : ''}`;
+    case 'chicago': case 'harvard': case 'turabian': return `${[au, y].filter(Boolean).join(' ')}${pg}${t}`;
+    case 'gost-name': return `${[au, y].filter(Boolean).join(', ')}${pg}`;
+    case 'gost-title': return `${a.title || au}, ${y}${pg}`;
+    case 'iso690': return `${[au.toLocaleUpperCase('el-GR'), y].filter(Boolean).join(', ')}${pg}`;
+    default: return `${[au, y].filter(Boolean).join(', ')}${pg}`;
   }
+}
+export const citationText = (a, n, idx) => {
+  if (a.placeholder && !a.author && !a.title && !a.srcId) return `[${a.placeholder}]`;
+  const parts = [oneCite(a, n), ...((a.more || []).map((m) => oneCite(typeof m === 'string' ? { srcId: m } : m, idx ? idx(resolveSource(typeof m === 'string' ? { srcId: m } : m)) : 0)))];
+  return NUMERIC.includes(citeCfg.style) ? `[${parts.join(', ')}]` : `(${parts.join('; ')})`;
 };
-export const bibEntry = (a, n) => {
-  if (a.placeholder) return `${a.placeholder} (κράτηση θέσης — συμπλήρωσε την πηγή)`;
-  const au = a.author || 'Άγνωστος'; const y = a.year || 'χ.χ.'; const t = a.title || ''; const pb = a.publisher || '';
+const TYPE_LABEL = { book: '', article: '', journal: '', web: '[Διαδικτυακό]', conference: '', report: '', thesis: '', film: '[Ταινία]', patent: '', chapter: '' };
+export const bibEntry = (a0, n) => {
+  const a = resolveSource(a0);
+  if (a.placeholder && !a.author && !a.title) return `${a.placeholder} (κράτηση θέσης — συμπλήρωσε την πηγή)`;
+  const au = a.author || 'Άγνωστος'; const y = a.year || 'χ.χ.'; const t = a.title || ''; const pb = a.publisher || ''; const city = a.city || '';
+  const jr = a.journal ? `${a.journal}${a.volume ? ', ' + a.volume : ''}${a.issue ? '(' + a.issue + ')' : ''}${a.pagesRange ? ', ' + a.pagesRange : ''}` : '';
+  const url = a.url ? ` ${a.url}${a.accessed ? ` (πρόσβαση ${a.accessed})` : ''}` : '';
+  const ed = a.edition ? ` (${a.edition}η έκδ.)` : '';
+  const where = [city, pb].filter(Boolean).join(': ');
+  let out;
   switch (citeCfg.style) {
-    case 'mla': return `${au}. ${t ? `«${t}».` : ''} ${pb}${pb ? ', ' : ''}${y}.`.replace(/\s+/g, ' ').trim();
-    case 'chicago': return `${au}. ${y}. ${t ? t + '.' : ''} ${pb}${pb ? '.' : ''}`.replace(/\s+/g, ' ').trim();
-    case 'harvard': return `${au} (${y}) ${t ? t + '.' : ''} ${pb}${pb ? '.' : ''}`.replace(/\s+/g, ' ').trim();
-    case 'ieee': return `[${n || 1}] ${au}, ${t ? `«${t}»,` : ''} ${pb}${pb ? ', ' : ''}${y}.`.replace(/\s+/g, ' ').trim();
-    default: return `${au} (${y}). ${t ? t + '.' : ''} ${pb}`.replace(/\s+/g, ' ').trim();
+    case 'mla': case 'mla8': case 'mla9': out = `${au}. ${t ? (jr ? `«${t}». ` : `${t}. `) : ''}${jr ? jr + ', ' : ''}${pb ? pb + ', ' : ''}${y}.${url}`; break;
+    case 'chicago': case 'turabian': out = `${au}. ${t ? (jr ? `«${t}». ` : `${t}. `) : ''}${jr ? jr + ' ' : ''}${where ? where + ', ' : ''}${y}.${url}`; break;
+    case 'harvard': out = `${au} (${y}) ${t ? t + '.' : ''}${ed} ${jr ? jr + '.' : ''} ${where ? where + '.' : ''}${url}`; break;
+    case 'ieee': out = `[${n || 1}] ${au}, ${t ? (jr ? `«${t}», ` : `${t}, `) : ''}${jr ? jr + ', ' : ''}${where ? where + ', ' : ''}${y}.${url}`; break;
+    case 'gb7714': out = `[${n || 1}] ${au}. ${t}[${a.type === 'article' ? 'J' : a.type === 'web' ? 'EB/OL' : a.type === 'thesis' ? 'D' : a.type === 'conference' ? 'C' : 'M'}]. ${where ? where + ', ' : ''}${jr ? jr + ', ' : ''}${y}.${url}`; break;
+    case 'gost-name': case 'gost-title': out = `${au} ${t}${ed}. — ${where ? where + ', ' : ''}${y}.${jr ? ' — ' + jr + '.' : ''}${url}`; break;
+    case 'iso690': out = `${au.toLocaleUpperCase('el-GR')}. ${t}.${ed} ${where ? where + ', ' : ''}${y}.${jr ? ' ' + jr + '.' : ''}${url}`; break;
+    case 'iso690num': out = `${n || 1}. ${au.toLocaleUpperCase('el-GR')}. ${t}. ${where ? where + ', ' : ''}${y}.${url}`; break;
+    case 'sist02': out = `${n || 1}) ${au}. ${t}. ${where ? where + ', ' : ''}${y}, ${jr}${url}`; break;
+    case 'apa6': out = `${au} (${y}). ${t}${ed}. ${jr ? jr + '. ' : ''}${where ? where + '.' : ''}${url ? ' Ανακτήθηκε από' + url : ''}`; break;
+    default: out = `${au} (${y}). ${t ? t + (TYPE_LABEL[a.type] ? ' ' + TYPE_LABEL[a.type] : '') + '.' : ''}${ed} ${jr ? jr + '.' : ''} ${pb}${pb ? '.' : ''}${url}`;
   }
+  return out.replace(/\s+/g, ' ').replace(/\s+([.,])/g, '$1').trim();
 };
 export function collectSources(doc) {
   const seen = new Map();
+  const add = (a0) => {
+    const a = resolveSource(a0);
+    if (a.placeholder && !a.author && !a.title) { const k = 'ph|' + a.placeholder; if (!seen.has(k)) seen.set(k, a); return; }
+    const k = `${a.author}|${a.year}|${a.title}`;
+    if (!seen.has(k)) seen.set(k, a);
+  };
   doc.descendants((n) => {
     if (n.type.name !== 'citation') return;
-    if (n.attrs.placeholder && !n.attrs.author) { const k = 'ph|' + n.attrs.placeholder; if (!seen.has(k)) seen.set(k, n.attrs); return; }
-    const k = `${n.attrs.author}|${n.attrs.year}|${n.attrs.title}`;
-    if (!seen.has(k)) seen.set(k, n.attrs);
+    add(n.attrs); (n.attrs.more || []).forEach((m) => add(typeof m === 'string' ? { srcId: m } : m));
   });
+  // πηγές της λίστας «Τρέχουσα λίστα» που δεν έχουν αναφερθεί εμφανίζονται κι αυτές (όπως στο Word)
+  if (citeCfg.includeUncited) citeCfg.sources().forEach((s) => add({ srcId: s.id }));
   const arr = [...seen.values()];
-  return citeCfg.style === 'ieee' ? arr : arr.sort((a, b) => (a.author || a.placeholder || '').localeCompare(b.author || b.placeholder || '', 'el'));
+  return NUMERIC.includes(citeCfg.style) ? arr : arr.sort((a, b) => (a.author || a.placeholder || '').localeCompare(b.author || b.placeholder || '', 'el'));
 }
 
-function autoListNode(name, tag, title, build) {
+function autoListNode(name, tag, title, build, extraAttrs = {}) {
   return Node.create({
     name,
     group: 'block',
     atom: true,
     selectable: true,
-    addAttributes() { return { title: { default: title, parseHTML: (el) => el.getAttribute('data-title') || title } }; },
+    addAttributes() { return { title: { default: title, parseHTML: (el) => el.getAttribute('data-title') || title }, ...extraAttrs }; },
     parseHTML() { return [{ tag: `div[${tag}]` }]; },
-    renderHTML({ HTMLAttributes }) { return ['div', { [tag]: '', 'data-title': HTMLAttributes.title, class: 'auto-list' }]; },
+    renderHTML({ node }) { const ex = {}; for (const k of Object.keys(extraAttrs)) if (node.attrs[k] != null) ex['data-' + k] = node.attrs[k]; return ['div', { [tag]: '', 'data-title': node.attrs.title, ...ex, class: 'auto-list' }]; },
     addNodeView() {
       return ({ editor, node }) => {
         const dom = document.createElement('div');
@@ -123,7 +189,7 @@ function autoListNode(name, tag, title, build) {
         dom.setAttribute(tag, '');
         dom.contentEditable = 'false';
         let cur = node;
-        const render = () => { dom.innerHTML = `<div class="toc-title">${esc(cur.attrs.title)}</div>` + build(editor.state.doc, editor); };
+        const render = () => { dom.innerHTML = `<div class="toc-title">${esc(cur.attrs.title)}</div>` + build(editor.state.doc, editor, cur); };
         render();
         const u = debounce(render, 250);
         const t = ({ transaction }) => { if (transaction.getMeta('tocRefresh')) setTimeout(render, 150); };
@@ -155,31 +221,58 @@ export const IndexEntry = Node.create({
   group: 'inline',
   inline: true,
   atom: true,
-  addAttributes() { return { term: { default: '', parseHTML: (el) => el.getAttribute('data-term') || '' }, kind: { default: 'index', parseHTML: (el) => el.getAttribute('data-kind') || 'index' } }; },
+  addAttributes() {
+    const s = (k, d = null) => ({ default: d, parseHTML: (el) => el.getAttribute('data-' + k) ?? d });
+    return {
+      term: { default: '', parseHTML: (el) => el.getAttribute('data-term') || '' }, kind: { default: 'index', parseHTML: (el) => el.getAttribute('data-kind') || 'index' },
+      sub: s('sub'), see: s('see'), bm: s('bm'), level: { default: null, parseHTML: (el) => (el.getAttribute('data-level') ? +el.getAttribute('data-level') : null) },
+      bold: { default: false, parseHTML: (el) => el.hasAttribute('data-bold') }, italic: { default: false, parseHTML: (el) => el.hasAttribute('data-italic') },
+      cat: s('cat'),
+    };
+  },
   parseHTML() { return [{ tag: 'span[data-index-entry]' }]; },
-  renderHTML({ HTMLAttributes: a }) { return ['span', { 'data-index-entry': '', 'data-term': a.term, 'data-kind': a.kind, class: 'index-entry' }, `"${a.term}"`]; },
+  renderHTML({ node }) {
+    const a = node.attrs; const o = { 'data-index-entry': '', 'data-term': a.term, 'data-kind': a.kind, class: 'index-entry' };
+    for (const k of ['sub', 'see', 'bm', 'cat']) if (a[k]) o['data-' + k] = a[k];
+    if (a.level) o['data-level'] = a.level; if (a.bold) o['data-bold'] = ''; if (a.italic) o['data-italic'] = '';
+    return ['span', o, `{ ${a.kind === 'tc' ? 'TC' : a.kind === 'authority' ? 'TA' : 'XE'} "${a.term}${a.sub ? ':' + a.sub : ''}" }`];
+  },
 });
-function entriesWithPages(doc, editor, kind) {
-  const map = new Map();
+function entriesWithPages(doc, editor, kind, cat = null) {
+  const map = new Map(); const bms = {};
+  doc.descendants((n, pos) => { if (n.type.name === 'bookmark') bms[n.attrs.name] = pos; });
   doc.descendants((n, pos) => {
-    if (n.type.name === 'indexEntry' && n.attrs.kind === kind) {
-      const p = pageOfPos(editor, pos);
-      if (!map.has(n.attrs.term)) map.set(n.attrs.term, new Set());
-      map.get(n.attrs.term).add(p);
+    if (n.type.name === 'indexEntry' && n.attrs.kind === kind && (!cat || (n.attrs.cat || '') === cat)) {
+      const key = n.attrs.term + (n.attrs.sub ? '\u0001' + n.attrs.sub : '');
+      if (!map.has(key)) map.set(key, { term: n.attrs.term, sub: n.attrs.sub, pages: new Map(), see: null });
+      const e = map.get(key);
+      if (n.attrs.see) { e.see = n.attrs.see; return; }
+      const p = pageOfPos(editor, pos); let label = String(p);
+      if (n.attrs.bm && bms[n.attrs.bm] != null) { const p2 = pageOfPos(editor, bms[n.attrs.bm]); if (p2 !== p) label = `${Math.min(p, p2)}–${Math.max(p, p2)}`; }
+      e.pages.set(label, { bold: n.attrs.bold, italic: n.attrs.italic });
     }
   });
-  return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0], 'el'));
+  return [...map.values()].sort((a, b) => a.term.localeCompare(b.term, 'el') || (a.sub || '').localeCompare(b.sub || '', 'el'));
 }
+export const indexCfg = { get: () => ({}) };
+const pageList = (e) => [...e.pages.entries()].sort((a, b) => parseInt(a[0], 10) - parseInt(b[0], 10)).map(([p, f]) => { let x = esc(p); if (f.bold) x = `<b>${x}</b>`; if (f.italic) x = `<i>${x}</i>`; return x; }).join(', ') + (e.see ? `${e.pages.size ? '. ' : ''}<i>Βλέπε</i> ${esc(e.see)}` : '');
 export const IndexList = autoListNode('indexList', 'data-index-list', 'Ευρετήριο', (doc, editor) => {
+  const c = { type: 'indent', cols: 2, right: false, leader: 'dots', headings: true, ...(indexCfg.get() || {}) };
   const e = entriesWithPages(doc, editor, 'index');
   if (!e.length) return '<div class="toc-empty">Επίλεξε λέξεις και πάτα «Σήμανση καταχώρισης» για να εμφανιστούν εδώ.</div>';
-  let last = ''; let html = '<div class="index-cols">';
-  for (const [t, pages] of e) { const L = t[0].toLocaleUpperCase('el'); if (L !== last) { html += `<div class="ix-letter">${esc(L)}</div>`; last = L; } html += `<div class="ix">${esc(t)}, ${[...pages].sort((a, b) => a - b).join(', ')}</div>`; }
+  let last = ''; let lastMain = null; let html = `<div class="index-cols ix-${c.type}${c.right ? ' ix-right ix-lead-' + c.leader : ''}" style="column-count:${c.cols}">`;
+  const line = (label, pages, sub) => (c.right ? `<div class="ix${sub ? ' ix-sub' : ''}"><span>${label}</span><span class="dots"></span><span>${pages}</span></div>` : `<div class="ix${sub ? ' ix-sub' : ''}">${label}${pages ? ', ' + pages : ''}</div>`);
+  for (const x of e) {
+    const L = x.term[0].toLocaleUpperCase('el'); if (L !== last && c.headings) { html += `<div class="ix-letter">${esc(L)}</div>`; last = L; }
+    if (!x.sub) { html += line(esc(x.term), pageList(x)); lastMain = x.term; continue; }
+    if (lastMain !== x.term) { html += line(esc(x.term), ''); lastMain = x.term; }
+    html += c.type === 'runin' ? `<span class="ix-runin">; ${esc(x.sub)}, ${pageList(x)}</span>` : line(esc(x.sub), pageList(x), true);
+  }
   return html + '</div>';
 });
 export const AuthoritiesList = autoListNode('authoritiesList', 'data-authorities', 'Πίνακας πηγών', (doc, editor) => {
   const e = entriesWithPages(doc, editor, 'authority');
-  return e.length ? e.map(([t, p]) => `<p class="bib">${esc(t)} ……… ${[...p].join(', ')}</p>`).join('') : '<div class="toc-empty">Επίλεξε μια πηγή (π.χ. νόμο ή απόφαση) και πάτα «Σήμανση πηγής».</div>';
+  return e.length ? e.map((x) => `<p class="bib">${esc(x.term)} ……… ${pageList(x)}</p>`).join('') : '<div class="toc-empty">Επίλεξε μια πηγή (π.χ. νόμο ή απόφαση) και πάτα «Σήμανση πηγής».</div>';
 });
 
 export function listCaptions(doc, kind) {
@@ -190,7 +283,8 @@ export function listCaptions(doc, kind) {
   return out;
 }
 export const CAPTION_LABEL = { figure: 'Εικόνα', table: 'Πίνακας', equation: 'Εξίσωση' };
-export const TableOfFigures = autoListNode('tableOfFigures', 'data-tof', 'Πίνακας εικόνων', (doc) => {
-  const c = listCaptions(doc, 'figure');
-  return c.length ? c.map((x) => `<p class="bib">Εικόνα ${x.n}: ${esc(x.text)}</p>`).join('') : '<div class="toc-empty">Πρόσθεσε λεζάντες σε εικόνες για να εμφανιστούν εδώ.</div>';
-});
+export const TableOfFigures = autoListNode('tableOfFigures', 'data-tof', 'Πίνακας εικόνων', (doc, editor, node) => {
+  const kind = node?.attrs?.label || 'figure'; const name = CAPTION_LABEL[kind] || kind;
+  const c = listCaptions(doc, kind);
+  return c.length ? c.map((x) => `<p class="bib">${esc(name)} ${x.n}: ${esc(x.text)}</p>`).join('') : `<div class="toc-empty">Πρόσθεσε λεζάντες «${esc(name)}» για να εμφανιστούν εδώ.</div>`;
+}, { label: { default: 'figure', parseHTML: (el) => el.getAttribute('data-label') || 'figure' } });

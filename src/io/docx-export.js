@@ -3,7 +3,7 @@ import {
   Document, Packer, Paragraph, TextRun, ImageRun, ExternalHyperlink, Table, TableRow, TableCell,
   WidthType, AlignmentType, HeadingLevel, LevelFormat, PageBreak, ShadingType, BorderStyle, PageOrientation, LineRuleType,
   InsertedTextRun, DeletedTextRun, CommentRangeStart, CommentRangeEnd, CommentReference, FootnoteReferenceRun,
-  Header, Footer, PageNumber, SectionType, TabStopType, UnderlineType, ColumnBreak, Bookmark, InternalHyperlink, LeaderType, SimpleField, TextWrappingType,
+  Header, Footer, PageNumber, SectionType, TabStopType, UnderlineType, ColumnBreak, Bookmark, InternalHyperlink, LeaderType, SimpleField, TextWrappingType, EndnoteReferenceRun,
 } from 'docx';
 import { LEGACY_KIND } from '../editor/fieldengine.js';
 import { computeGrid } from '../editor/sheet.js';
@@ -59,6 +59,7 @@ async function imageData(src) {
 }
 
 const NUMFMT = { decimal: LevelFormat.DECIMAL, 'decimal-leading-zero': LevelFormat.DECIMAL_ZERO, 'lower-alpha': LevelFormat.LOWER_LETTER, 'upper-alpha': LevelFormat.UPPER_LETTER, 'lower-greek': LevelFormat.LOWER_LETTER, 'lower-roman': LevelFormat.LOWER_ROMAN, 'upper-roman': LevelFormat.UPPER_ROMAN, 'greek-ordinal': LevelFormat.ORDINAL, 'greek-words': LevelFormat.CARDINAL_TEXT, 'english-words': LevelFormat.CARDINAL_TEXT };
+const NOTE_FMT = { decimal: 'decimal', 'lower-alpha': 'lowerLetter', 'upper-alpha': 'upperLetter', 'lower-roman': 'lowerRoman', 'upper-roman': 'upperRoman', symbol: 'chicago' };
 const docxStyleId = (id) => (id.startsWith('w_') ? id.slice(2) : id).replace(/[^A-Za-z0-9_-]/g, '') || 'Style';
 /** Δικά μας στυλ (παραγράφου/συνδεδεμένα/χαρακτήρα) → ορισμοί styles.xml */
 function customStyleDefs(styles = {}) {
@@ -106,7 +107,7 @@ export async function htmlDocToDocx(json, page) {
   let revId = 1;
   const commentIds = new Map(); // id → αριθμός
   const commentDefs = [];
-  const footnoteDefs = {};
+  const footnoteDefs = {}; const endnoteDefs = {}; let enCounter = 0;
   let fnCounter = 0;
   let openComments = [];
 
@@ -124,13 +125,19 @@ export async function htmlDocToDocx(json, page) {
     for (const n of nodes) {
       if (n.type === 'hardBreak') { out.push(new TextRun({ break: 1 })); continue; }
       if (n.type === 'footnote') {
+        if (n.attrs.kind === 'en') { const id = ++enCounter; endnoteDefs[id] = { children: [new Paragraph({ children: [new TextRun(n.attrs.text || '')] })] }; out.push(new EndnoteReferenceRun(id)); continue; }
         const id = ++fnCounter;
         footnoteDefs[id] = { children: [new Paragraph({ children: [new TextRun(n.attrs.text || '')] })] };
         out.push(new FootnoteReferenceRun(id));
         continue;
       }
       if (n.type === 'equation') { out.push(latexToOmml(n.attrs.latex)); continue; }
-      if (n.type === 'citation') { out.push(new TextRun({ text: citationText(n.attrs, sources.findIndex((x) => x.author === n.attrs.author && x.title === n.attrs.title && x.year === n.attrs.year) + 1), ...extra })); continue; }
+      if (n.type === 'citation') {
+        const txt = citationText(n.attrs, sources.findIndex((x) => x.author === n.attrs.author && x.title === n.attrs.title && x.year === n.attrs.year) + 1);
+        const tag = n.attrs.srcId; const sw = [n.attrs.pages ? `\\p ${n.attrs.pages}` : '', n.attrs.noAuthor ? '\\n' : '', n.attrs.noYear ? '\\y' : '', n.attrs.noTitle ? '\\t' : '', ...(n.attrs.more || []).map((m) => `\\m ${typeof m === 'string' ? m : m.srcId}`)].filter(Boolean).join(' ');
+        out.push(tag ? new SimpleField(`CITATION ${tag} \\l 1032 ${sw}`.trim(), txt) : new TextRun({ text: txt, ...extra }));
+        continue;
+      }
       if (n.type === 'indexEntry') continue;
       if (n.type === 'mergeField') { out.push(new TextRun({ text: `«${n.attrs.name}»`, ...extra })); continue; }
       if (n.type === 'fileObject') { out.push(new TextRun({ text: `📎 ${n.attrs.caption || n.attrs.name}`, ...extra })); continue; }
@@ -509,6 +516,7 @@ export async function htmlDocToDocx(json, page) {
     comments: { children: commentDefs },
     ...(su.oddEven ? { evenAndOddHeaderAndFooters: true } : {}),
     footnotes: footnoteDefs,
+    ...(enCounter ? { endnotes: endnoteDefs } : {}),
     sections: sectionChildren.map((sec, i) => ({
       properties: {
         ...(i > 0 ? { type: { nextPage: SectionType.NEXT_PAGE, evenPage: SectionType.EVEN_PAGE, oddPage: SectionType.ODD_PAGE }[sec.type] || SectionType.CONTINUOUS } : {}),
@@ -521,6 +529,8 @@ export async function htmlDocToDocx(json, page) {
         ...(sec.cols > 1 ? { column: { count: sec.cols, space: 708, equalWidth: true } } : {}),
         ...(design.lineNumbers ? { lineNumbers: { countBy: 1, restart: 'continuous' } } : {}),
         ...(su.firstDiff ? { titlePage: true } : {}),
+        ...(page.notes && (page.notes.fnFmt || page.notes.fnStart > 1 || page.notes.restart) ? { footnoteProperties: { numberFormat: { type: NOTE_FMT[page.notes.fnFmt] || 'decimal' }, start: page.notes.fnStart || 1, ...(page.notes.restart === 'page' ? { restart: 'eachPage' } : page.notes.restart === 'section' ? { restart: 'eachSect' } : {}) } } : {}),
+        ...(page.notes && (page.notes.enFmt || page.notes.enStart > 1) ? { endnoteProperties: { numberFormat: { type: NOTE_FMT[page.notes.enFmt] || 'lowerRoman' }, start: page.notes.enStart || 1 } } : {}),
         ...(su.vAlign ? { verticalAlign: su.vAlign } : {}),
         ...(su.grid ? { grid: { type: su.grid.type === 'linesChars' ? 'linesAndChars' : 'lines', linePitch: Math.round(((page.hTw - (page.margins?.t ?? 1440) - (page.margins?.b ?? 1440)) / su.grid.lines)) } } : {}),
       },

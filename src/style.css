@@ -1387,3 +1387,26 @@ body.draw-table .ProseMirror { cursor: crosshair; } body.erase-table .ProseMirro
 .ProseMirror div.section-break-cont::after { content: "Αλλαγή ενότητας (Συνεχής)"; position: absolute; left: 0; right: 0; top: 5px; text-align: center; border-top: 3px double color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); font: 10px "Segoe UI", sans-serif; opacity: .8; }
 .ProseMirror div.section-break-cont.ProseMirror-selectednode::after { opacity: 1; }
 @media print { .ProseMirror div.section-break-cont { height: 0; } .ProseMirror div.section-break-cont::after { display: none; } }
+/* ---------- Αναφορές (συμπληρώματα) ---------- */
+.ProseMirror .toc.toc-lead-dashes a .dots { border-bottom-style: dashed; }
+.ProseMirror .toc.toc-lead-line a .dots { border-bottom-style: solid; }
+.ProseMirror .toc.toc-lead-none a .dots { border-bottom: 0; }
+.ProseMirror .toc.toc-noright a .dots { flex: 0 0 8px; border: 0; }
+.ProseMirror .toc .toc-l4 { padding-left: 42pt; font-size: 10pt; } .ProseMirror .toc .toc-l5 { padding-left: 56pt; font-size: 10pt; } .ProseMirror .toc .toc-l6, .ProseMirror .toc .toc-l7, .ProseMirror .toc .toc-l8, .ProseMirror .toc .toc-l9 { padding-left: 70pt; font-size: 9.5pt; }
+.ProseMirror .toc.toc-fmt-classic .toc-l1 { font-variant: small-caps; font-weight: 600; } .ProseMirror .toc.toc-fmt-formal .toc-l1 { text-transform: uppercase; letter-spacing: .5pt; }
+.ProseMirror .toc.toc-fmt-modern .toc-l1 { font-weight: 700; color: var(--h1); } .ProseMirror .toc.toc-fmt-fancy .toc-l1 { font-style: italic; font-family: Georgia, serif; font-size: 12pt; }
+.ProseMirror .toc.toc-fmt-distinctive .toc-l1 { border-bottom: 1px solid var(--h2); } .ProseMirror .toc.toc-fmt-simple { border: 0; background: none; padding: 0; }
+.dlg .toc-styles { display: grid; grid-template-columns: 1fr 70px; gap: 4px 10px; max-height: 160px; overflow: auto; margin-top: 6px; } .dlg .toc-styles label { margin: 0; }
+.dlg .toc-prev .tp { display: flex; gap: 4px; } .dlg .toc-prev .tp i { flex: 1; border-bottom: 1px dotted #888; margin-bottom: 4px; } .dlg .toc-prev .tp-dashes i { border-bottom-style: dashed; } .dlg .toc-prev .tp-line i { border-bottom-style: solid; } .dlg .toc-prev .tp-none i { border: 0; } .dlg .toc-prev .tp-noright i { flex: 0 0 8px; border: 0; }
+.ProseMirror .footnotes.sep-full > hr, .ProseMirror .footnotes.sep-full .endnotes > hr { width: 100%; } .ProseMirror .footnotes.sep-none > hr, .ProseMirror .footnotes.sep-none .endnotes > hr { display: none; }
+.ProseMirror .footnotes .fn-item { cursor: pointer; border-radius: 3px; } .ProseMirror .footnotes .fn-item:hover { background: rgba(27,92,184,.06); } .ProseMirror .footnotes .fn-item.flash { background: #fff3a0; }
+.ProseMirror .endnotes { margin-top: 12pt; } .ProseMirror .endnotes .en-title { font-weight: 600; margin-bottom: 4pt; }
+.dlg .src-fields { display: grid; grid-template-columns: 170px 1fr; gap: 4px 10px; align-items: center; max-height: 300px; overflow: auto; } .dlg .src-fields label { margin: 0; }
+.dlg .sm-grid { display: grid; grid-template-columns: 1fr 120px 1fr; gap: 10px; margin: 8px 0; }
+.dlg .sm-list { height: 200px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; padding: 4px; }
+.dlg .sm-row { padding: 4px 6px; border-radius: 5px; cursor: pointer; font-size: 12px; } .dlg .sm-row.on { background: var(--accent-soft); }
+.dlg .sm-mid { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+.index-cols .ix-sub { padding-left: 14pt; } .index-cols.ix-right .ix { display: flex; gap: 4px; } .index-cols.ix-right .ix .dots { flex: 1; border-bottom: 1px dotted #999; margin-bottom: 4px; }
+.index-cols.ix-lead-dashes .ix .dots { border-bottom-style: dashed; } .index-cols.ix-lead-line .ix .dots { border-bottom-style: solid; } .index-cols.ix-lead-none .ix .dots { border: 0; }
+.search-pane { width: 300px; } .search-pane .sx-body { overflow: auto; flex: 1; }
+.search-pane .searchmatch { font-weight: 700; }

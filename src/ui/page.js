@@ -1,5 +1,5 @@
 // Σελίδα: διαστάσεις, περιθώρια, κεφαλίδες/υποσέλιδα, χάρακες, ζουμ, γραμμή κατάστασης.
-import { $, $$, MARGINS, PAGE_SIZES, debounce, escHtml, state, store } from '../app/context.js';
+import { $, $$, MARGINS, PAGE_SIZES, commands, debounce, escHtml, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { dialog, setDirty } from '../app/ui.js';
 import { icons } from '../core/icons.js';
@@ -77,6 +77,7 @@ export function applyPage() {
   drawRuler();
   applyDesign();
   applyGrid();
+  commands.refsSync?.();
   refreshStyles();
   setTimeout(() => { setZoom(state.zoom); layoutPageBreaks(editor); refreshStatus(); }, 50);
 }
