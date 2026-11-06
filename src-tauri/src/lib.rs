@@ -94,12 +94,15 @@ fn start_dictation() -> Result<(), String> {
     }
 }
 
+/// Το πρώτο όρισμα της γραμμής εντολών που είναι υπαρκτό αρχείο.
+fn file_arg<I: IntoIterator<Item = String>>(args: I) -> Option<String> {
+    args.into_iter().skip(1).find(|a| !a.starts_with('-') && std::path::Path::new(a).is_file())
+}
+
 /// Το αρχείο με το οποίο ανοίχτηκε η εφαρμογή (διπλό κλικ σε .docx).
 #[tauri::command]
 fn startup_file() -> Option<String> {
-    std::env::args()
-        .skip(1)
-        .find(|a| !a.starts_with('-') && std::path::Path::new(a).is_file())
+    file_arg(std::env::args())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -107,12 +110,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             // Αν ο χρήστης άνοιξε άλλο αρχείο ενώ η εφαρμογή τρέχει, το στέλνουμε στο ίδιο παράθυρο
-            if let Some(file) = args
-                .iter()
-                .skip(1)
-                .find(|a| !a.starts_with('-') && std::path::Path::new(a).is_file())
-            {
-                let _ = app.emit("open-file", file.clone());
+            if let Some(file) = file_arg(args) {
+                let _ = app.emit("open-file", file);
             }
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.unminimize();

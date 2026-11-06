@@ -60,12 +60,13 @@ npm run tauri build    # πρόγραμμα εγκατάστασης (σε Windo
 Απαιτήσεις: Node 20+, Rust stable, (Windows) Visual Studio Build Tools «Desktop development with C++».
 
 Δομή:
-- `src/main.js`: διεπαφή, κορδέλα εργαλείων, αρχεία, συντομεύσεις
-- `src/docx-import.js`: ανάγνωση .docx (δικός μας parser του ECMA-376 XML)
-- `src/docx-export.js`: εγγραφή .docx (βιβλιοθήκη `docx`)
-- `src/doc-import.js`: ανάγνωση παλιών .doc (MS-CFB / MS-DOC)
-- `src/features.js`: παρακολούθηση αλλαγών, σχόλια, υποσημειώσεις, στήλες, πίνακας περιεχομένων, αλλαγή σελίδας
-- `src/updates.js`: πρόγραμμα ελέγχου & εγκατάσταση ενημερώσεων
+- `src/main.js`: εκκίνηση· συνδέει τα modules και τα γεγονότα του επεξεργαστή
+- `src/app/`: κοινή κατάσταση & σταθερές (`context.js`), δημιουργία επεξεργαστή (`editor.js`), ειδοποιήσεις/διάλογοι/μενού (`ui.js`)
+- `src/ui/`: ένα module ανά περιοχή της διεπαφής (home, insert, design, page, references, mailings, review, view, file, options, claude, …)· το καθένα εξάγει `init()`
+- `src/editor/`: επεκτάσεις TipTap (παρακολούθηση αλλαγών, σχόλια, υποσημειώσεις, παραπομπές, πεδία, στήλες, πίνακας περιεχομένων, αυτόματη διόρθωση, αναζήτηση)
+- `src/io/`: ανάγνωση .docx (δικός μας parser ECMA-376), εγγραφή .docx (βιβλιοθήκη `docx`), ανάγνωση .doc (MS-CFB/MS-DOC), εξισώσεις OMML, σύγκριση κειμένων
+- `src/graphics/`: γραφήματα, σχήματα και SmartArt σε SVG
+- `src/core/`: πλατφόρμα (Tauri/browser), ενημερώσεις, εικονίδια (δημιουργούνται από το `scripts/gen-icons.mjs`)
 - `src-tauri/`: το πρόγραμμα των Windows (Rust/Tauri)
 
 ### Προστασία κώδικα

@@ -6,7 +6,7 @@ import {
   Header, Footer, PageNumber, SectionType, TabStopType, UnderlineType, ColumnBreak, Bookmark, InternalHyperlink,
 } from 'docx';
 import { latexToOmml } from './latex-omml.js';
-import { latexToText, citationText, bibEntry, collectSources, CAPTION_LABEL, citeCfg } from './features2.js';
+import { citationText, bibEntry, collectSources, CAPTION_LABEL, citeCfg } from '../editor/references.js';
 
 const HEADINGS = [null, HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6];
 const ALIGN = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED };

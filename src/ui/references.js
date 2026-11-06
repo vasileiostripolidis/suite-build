@@ -1,0 +1,120 @@
+// Αναφορές: πίνακας περιεχομένων, υποσημειώσεις, παραπομπές, λεζάντες, ευρετήριο.
+import { $, $$, ch, commands, escHtml, state } from '../app/context.js';
+import { editor } from '../app/editor.js';
+import { closeMenus, dialog, gotoPos, setDirty, toast } from '../app/ui.js';
+import { bibEntry, citeCfg, collectSources, pageOfPos } from '../editor/references.js';
+import { inTable } from './home.js';
+
+export function renderCitationMenu() {
+  const s = collectSources(editor.state.doc).filter((x) => !x.placeholder);
+  $('#citationMenu').innerHTML = (s.length ? '<div class="menu-h">Πηγές του εγγράφου</div>' + s.map((x, i) => `<button data-cite-src="${i}"><b>${escHtml(x.author || '—')}</b><small>${escHtml([x.title, x.year].filter(Boolean).join(', '))}</small></button>`).join('') + '<div class="menu-sep"></div>' : '')
+    + '<button data-cmd="citation"><b>Προσθήκη νέας πηγής…</b></button><button data-cmd="citePlaceholder"><b>Προσθήκη κράτησης θέσης…</b><small>Βάλε την πηγή αργότερα</small></button>';
+  $$('#citationMenu [data-cite-src]').forEach((b) => b.addEventListener('click', () => { closeMenus(); ch().insertContent({ type: 'citation', attrs: s[+b.dataset.citeSrc] }).run(); }));
+}
+
+/** Συνδέει τα στοιχεία της διεπαφής (καλείται μία φορά στην εκκίνηση). */
+export function init() {
+  /* ---------- Αναφορές ---------- */
+  Object.assign(commands, {
+    updateToc: () => { editor.view.dispatch(editor.state.tr.setMeta('tocRefresh', true)); toast('Ο πίνακας περιεχομένων ενημερώθηκε.'); },
+    addTextLevel: async () => {
+      const r = await dialog('Προσθήκη κειμένου στον πίνακα περιεχομένων', `<select id="atl"><option value="0">Να μην εμφανίζεται στον πίνακα</option><option value="1">Επίπεδο 1</option><option value="2">Επίπεδο 2</option><option value="3">Επίπεδο 3</option></select>`, [{ label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }]);
+      if (r !== 'ok') return; const l = +$('#atl').value;
+      if (l) ch().setHeading({ level: l }).run(); else ch().setParagraph().run();
+    },
+    endnote: async () => {
+      const r = await dialog('Σημείωση τέλους', '<textarea id="fnText" placeholder="Κείμενο σημείωσης…"></textarea>', [{ label: 'Άκυρο', value: 'cancel' }, { label: 'Εισαγωγή', value: 'ok', primary: true }]);
+      const text = ($('#fnText')?.value || '').trim();
+      if (r === 'ok' && text) ch().insertContent({ type: 'footnote', attrs: { text } }).run();
+    },
+    nextFootnote: () => {
+      const pos = editor.state.selection.from; let target = null; let first = null;
+      editor.state.doc.descendants((n, p) => { if (n.type.name === 'footnote') { if (first == null) first = p; if (target == null && p > pos) target = p; } });
+      const t = target ?? first; if (t == null) return toast('Δεν υπάρχουν υποσημειώσεις.');
+      gotoPos(t + 1);
+    },
+    citation: async () => {
+      const sources = collectSources(editor.state.doc);
+      const r = await dialog('Εισαγωγή παραπομπής', `
+        ${sources.length ? `<label>Υπάρχουσα πηγή</label><select id="ciSrc"><option value="">— Νέα πηγή —</option>${sources.map((s, i) => `<option value="${i}">${escHtml(bibEntry(s))}</option>`).join('')}</select>` : ''}
+        <div class="grid2"><div><label>Συγγραφέας</label><input type="text" id="ciA" placeholder="π.χ. Παπαδόπουλος, Γ."></div><div><label>Έτος</label><input type="text" id="ciY" placeholder="2024"></div></div>
+        <label>Τίτλος</label><input type="text" id="ciT"><label>Εκδότης / περιοδικό / ιστότοπος</label><input type="text" id="ciP">`,
+      [{ label: 'Άκυρο', value: 'cancel' }, { label: 'Εισαγωγή', value: 'ok', primary: true }]);
+      if (r !== 'ok') return;
+      const sel = $('#ciSrc')?.value;
+      const attrs = sel ? sources[+sel] : { author: $('#ciA').value.trim(), year: $('#ciY').value.trim(), title: $('#ciT').value.trim(), publisher: $('#ciP').value.trim() };
+      if (!attrs.author && !attrs.title) return;
+      ch().insertContent({ type: 'citation', attrs }).run();
+    },
+    manageSources: () => {
+      const s = collectSources(editor.state.doc);
+      dialog('Πηγές του εγγράφου', s.length ? `<table class="src"><tr><th>Συγγραφέας</th><th>Έτος</th><th>Τίτλος</th><th>Εκδότης</th></tr>${s.map((x) => `<tr><td>${escHtml(x.author)}</td><td>${escHtml(x.year)}</td><td>${escHtml(x.title)}</td><td>${escHtml(x.publisher)}</td></tr>`).join('')}</table>` : '<p class="muted">Δεν υπάρχουν πηγές ακόμα. Χρησιμοποίησε «Εισαγωγή παραπομπής».</p>', [{ label: 'Κλείσιμο', value: 'ok', primary: true }]);
+    },
+    bibliography: () => ch().insertContent({ type: 'bibliography' }).run(),
+    tableOfFigures: () => ch().insertContent({ type: 'tableOfFigures' }).run(),
+    caption: async () => {
+      const isImg = editor.state.selection.node?.type.name === 'image';
+      const r = await dialog('Λεζάντα', `<div class="grid2"><div><label>Ετικέτα</label><select id="cpK"><option value="figure">Εικόνα</option><option value="table">Πίνακας</option><option value="equation">Εξίσωση</option></select></div><div></div></div>
+        <label>Κείμενο λεζάντας</label><input type="text" id="cpT" placeholder="π.χ. Διάγραμμα πωλήσεων">`, [{ label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }], (d) => { d.querySelector('#cpK').value = inTable() ? 'table' : 'figure'; });
+      if (r !== 'ok') return;
+      const { $to } = editor.state.selection;
+      let pos = isImg ? editor.state.selection.to : $to.after(1);
+      if (inTable()) { for (let dd = $to.depth; dd > 0; dd--) if ($to.node(dd).type.name === 'table') { pos = $to.after(dd); break; } }
+      editor.chain().focus().insertContentAt(pos, { type: 'paragraph', attrs: { caption: $('#cpK').value }, content: $('#cpT').value.trim() ? [{ type: 'text', text: $('#cpT').value.trim() }] : [] }).run();
+    },
+  });
+  /* ---------- Αναφορές ---------- */
+  Object.assign(commands, {
+    tocSimple: () => ch().insertContent({ type: 'toc', attrs: { maxLevel: 2 } }).run(),
+    removeToc: () => { const tr = editor.state.tr; const del = []; editor.state.doc.descendants((n, p) => { if (n.type.name === 'toc') del.push([p, p + n.nodeSize]); }); del.reverse().forEach(([a, b]) => tr.delete(a, b)); editor.view.dispatch(tr); },
+    prevFootnote: () => {
+      const pos = editor.state.selection.from; let t = null; let last = null;
+      editor.state.doc.descendants((n, p) => { if (n.type.name === 'footnote') { if (p < pos - 1) t = p; last = p; } });
+      if ((t ?? last) == null) return toast('Δεν υπάρχουν υποσημειώσεις.'); gotoPos((t ?? last) + 1);
+    },
+    showNotes: () => { const f = editor.view.dom.querySelector('.footnotes'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'center' }); else toast('Δεν υπάρχουν υποσημειώσεις.'); },
+    crossRef: async () => {
+      const targets = [];
+      editor.state.doc.descendants((n, pos) => {
+        if (n.type.name === 'heading') targets.push({ kind: 'Επικεφαλίδα', text: n.textContent, pos });
+        if (n.type.name === 'bookmark') targets.push({ kind: 'Σελιδοδείκτης', text: n.attrs.name, pos, bm: n.attrs.name });
+        if (n.type.name === 'paragraph' && n.attrs.caption) targets.push({ kind: 'Λεζάντα', text: n.textContent, pos });
+      });
+      if (!targets.length) return toast('Δεν υπάρχουν επικεφαλίδες, σελιδοδείκτες ή λεζάντες για παραπομπή.');
+      const r = await dialog('Παραπομπή', `<label>Παραπομπή σε</label><select id="xrT" size="8" style="height:auto">${targets.map((t, i) => `<option value="${i}" ${i ? '' : 'selected'}>${t.kind}: ${escHtml(t.text.slice(0, 70))}</option>`).join('')}</select>
+        <label>Εισαγωγή αναφοράς σε</label><select id="xrM"><option value="text">Κείμενο</option><option value="page">Αριθμό σελίδας</option><option value="both">Κείμενο και σελίδα</option></select>`, [{ label: 'Άκυρο', value: 'cancel' }, { label: 'Εισαγωγή', value: 'ok', primary: true }]);
+      if (r !== 'ok') return;
+      const t = targets[+$('#xrT').value]; const mode = $('#xrM').value;
+      let name = t.bm;
+      if (!name) { name = 'ref_' + Math.random().toString(36).slice(2, 7); editor.chain().insertContentAt(t.pos + 1, { type: 'bookmark', attrs: { name } }).run(); }
+      const page = pageOfPos(editor, t.pos);
+      const label = mode === 'page' ? String(page) : mode === 'both' ? `${t.text} (σελ. ${page})` : t.text;
+      ch().insertContent({ type: 'text', text: label, marks: [{ type: 'link', attrs: { href: '#bm-' + name } }] }).run();
+    },
+    markEntry: async () => {
+      const { from, to, empty } = editor.state.selection;
+      const sel = empty ? '' : editor.state.doc.textBetween(from, to, ' ');
+      const r = await dialog('Σήμανση καταχώρισης ευρετηρίου', `<label>Κύρια καταχώριση</label><input type="text" id="ixT" value="${escHtml(sel)}"><div class="checks2"><label><input type="checkbox" id="ixAll"> Σήμανση όλων των εμφανίσεων</label></div>`, [{ label: 'Άκυρο', value: 'cancel' }, { label: 'Σήμανση', value: 'ok', primary: true }]);
+      const term = $('#ixT')?.value.trim(); if (r !== 'ok' || !term) return;
+      if ($('#ixAll').checked) {
+        const pos = []; editor.state.doc.descendants((n, p) => { if (n.isText) { let i = n.text.indexOf(term); while (i >= 0) { pos.push(p + i + term.length); i = n.text.indexOf(term, i + 1); } } });
+        const tr = editor.state.tr; pos.reverse().forEach((p) => tr.insert(p, editor.schema.nodes.indexEntry.create({ term }))); editor.view.dispatch(tr);
+        toast(`Σημάνθηκαν ${pos.length} εμφανίσεις.`);
+      } else editor.chain().focus().insertContentAt(to, { type: 'indexEntry', attrs: { term } }).run();
+    },
+    insertIndex: () => ch().insertContent({ type: 'indexList' }).run(),
+    markAuthority: async () => {
+      const { from, to, empty } = editor.state.selection;
+      const r = await dialog('Σήμανση πηγής', `<label>Πηγή (π.χ. ν. 4624/2019, απόφαση ΣτΕ 123/2020)</label><input type="text" id="taT" value="${escHtml(empty ? '' : editor.state.doc.textBetween(from, to, ' '))}">`, [{ label: 'Άκυρο', value: 'cancel' }, { label: 'Σήμανση', value: 'ok', primary: true }]);
+      const term = $('#taT')?.value.trim(); if (r === 'ok' && term) editor.chain().focus().insertContentAt(to, { type: 'indexEntry', attrs: { term, kind: 'authority' } }).run();
+    },
+    insertAuthorities: () => ch().insertContent({ type: 'authoritiesList' }).run(),
+  });
+  commands.citePlaceholder = async () => {
+    closeMenus();
+    const r = await dialog('Κράτηση θέσης', '<label>Όνομα κράτησης θέσης</label><input type="text" id="phN" value="Πηγή1">', [{ label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }]);
+    const n = $('#phN')?.value.trim(); if (r === 'ok' && n) ch().insertContent({ type: 'citation', attrs: { placeholder: n } }).run();
+  };
+  $('#citeStyle').addEventListener('change', (e) => { state.page.design.citeStyle = e.target.value; citeCfg.style = e.target.value; editor.emit('citeStyle'); setDirty(true); });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-bib]'); if (b) { closeMenus(); ch().insertContent({ type: 'bibliography', attrs: { title: b.dataset.bib } }).run(); } });
+}

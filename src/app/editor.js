@@ -1,0 +1,62 @@
+// Δημιουργία του επεξεργαστή. Οι αντιδράσεις στα γεγονότα του ορίζονται από τα modules της διεπαφής μέσω του `hooks`.
+import { Editor } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import { TextStyleKit } from '@tiptap/extension-text-style';
+import TextAlign from '@tiptap/extension-text-align';
+import Highlight from '@tiptap/extension-highlight';
+import Image from '@tiptap/extension-image';
+import { TableKit } from '@tiptap/extension-table';
+import { TaskList, TaskItem } from '@tiptap/extension-list';
+import Subscript from '@tiptap/extension-subscript';
+import Superscript from '@tiptap/extension-superscript';
+import { CharacterCount, Placeholder } from '@tiptap/extensions';
+import { PaginationPlus } from 'tiptap-pagination-plus';
+
+import { $, store, setEditor } from './context.js';
+import { Search } from '../editor/search.js';
+import { Insertion, Deletion, TrackChanges } from '../editor/track-changes.js';
+import { Comment } from '../editor/comments.js';
+import { Columns, PageBreak, ColumnBreak } from '../editor/layout.js';
+import { TableOfContents } from '../editor/toc.js';
+import { TableExtra, ParagraphFormat, CharFormat, ParagraphExtra } from '../editor/formatting.js';
+import { Equation, TextBox, Bookmark, imageExtension } from '../editor/objects.js';
+import { Footnote, Citation, Bibliography, TableOfFigures, IndexEntry, IndexList, AuthoritiesList } from '../editor/references.js';
+import { DocField, MergeField } from '../editor/fields.js';
+import { AutoCorrect } from '../editor/autocorrect.js';
+
+/** update, selection, transaction, headerClick, footerClick */
+export const hooks = {};
+
+export const editor = new Editor({
+  element: $('#editor'),
+  extensions: [
+    StarterKit.configure({ link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: 'noopener', target: null } } }),
+    TextStyleKit.configure({ lineHeight: false }),
+    TextAlign.configure({ types: ['heading', 'paragraph'] }),
+    Highlight.configure({ multicolor: true }),
+    imageExtension(Image),
+    TableKit.configure({ table: { resizable: true } }),
+    TaskList, TaskItem.configure({ nested: true }),
+    Subscript, Superscript,
+    CharacterCount,
+    Placeholder.configure({ placeholder: 'Ξεκίνα να γράφεις…' }),
+    PaginationPlus.configure({
+      pageWidth: 794, pageHeight: 1123, pageGap: 28, pageGapBorderSize: 0, pageGapBorderColor: 'transparent',
+      pageBreakBackground: 'var(--bg)', marginTop: 48, marginBottom: 48, marginLeft: 96, marginRight: 96,
+      contentMarginTop: 30, contentMarginBottom: 30, headerLeft: '', headerRight: '', footerLeft: '', footerRight: '',
+      onHeaderClick: () => hooks.headerClick?.(), onFooterClick: () => hooks.footerClick?.(),
+    }),
+    PageBreak, ParagraphFormat, Search,
+    Insertion, Deletion, TrackChanges, Comment, Footnote, Columns, TableOfContents,
+    CharFormat, ParagraphExtra, Equation, TextBox, ColumnBreak, Bookmark, Citation, Bibliography, TableOfFigures, TableExtra,
+    IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect,
+  ],
+  content: '<p></p>',
+  autofocus: true,
+  editorProps: { attributes: { spellcheck: String(store.get('spell', true)), lang: 'el' } },
+  onUpdate: (p) => hooks.update?.(p),
+  onSelectionUpdate: (p) => hooks.selection?.(p),
+  onTransaction: (p) => hooks.transaction?.(p),
+});
+editor.storage.trackChanges.author = store.get('user', 'Χρήστης');
+setEditor(editor);
