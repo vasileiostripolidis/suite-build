@@ -1,0 +1,86 @@
+use tauri::ipc::{InvokeBody, Request, Response};
+use tauri::{Emitter, Manager};
+
+/// Αποκωδικοποίηση %XX (το path έρχεται URL-encoded μέσω header για να υποστηρίζονται ελληνικά ονόματα).
+fn percent_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
+            if let Ok(v) = u8::from_str_radix(hex, 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Διαβάζει ένα αρχείο και το επιστρέφει ως raw bytes (ArrayBuffer στη JS).
+#[tauri::command]
+fn read_file(path: String) -> Result<Response, String> {
+    std::fs::read(&path)
+        .map(Response::new)
+        .map_err(|e| format!("Δεν ήταν δυνατή η ανάγνωση: {e}"))
+}
+
+/// Γράφει raw bytes σε αρχείο. Το path δίνεται στο header `x-path`.
+#[tauri::command]
+fn write_file(request: Request<'_>) -> Result<(), String> {
+    let path = request
+        .headers()
+        .get("x-path")
+        .and_then(|v| v.to_str().ok())
+        .map(percent_decode)
+        .ok_or("Λείπει η διαδρομή αρχείου")?;
+    let InvokeBody::Raw(data) = request.body() else {
+        return Err("Μη έγκυρα δεδομένα".into());
+    };
+    // ασφαλής εγγραφή: πρώτα σε προσωρινό αρχείο και μετά μετονομασία
+    let tmp = format!("{path}.grafida-tmp");
+    std::fs::write(&tmp, data).map_err(|e| format!("Δεν ήταν δυνατή η αποθήκευση: {e}"))?;
+    std::fs::rename(&tmp, &path).or_else(|_| {
+        let r = std::fs::write(&path, data);
+        let _ = std::fs::remove_file(&tmp);
+        r
+    })
+    .map_err(|e| format!("Δεν ήταν δυνατή η αποθήκευση: {e}"))
+}
+
+/// Το αρχείο με το οποίο ανοίχτηκε η εφαρμογή (διπλό κλικ σε .docx).
+#[tauri::command]
+fn startup_file() -> Option<String> {
+    std::env::args()
+        .skip(1)
+        .find(|a| !a.starts_with('-') && std::path::Path::new(a).is_file())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // Αν ο χρήστης άνοιξε άλλο αρχείο ενώ η εφαρμογή τρέχει, το στέλνουμε στο ίδιο παράθυρο
+            if let Some(file) = args
+                .iter()
+                .skip(1)
+                .find(|a| !a.starts_with('-') && std::path::Path::new(a).is_file())
+            {
+                let _ = app.emit("open-file", file.clone());
+            }
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file])
+        .run(tauri::generate_context!())
+        .expect("error while running Grafida");
+}

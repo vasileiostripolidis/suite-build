@@ -1,0 +1,317 @@
+// Μετατροπή του εγγράφου του επεξεργαστή σε .docx (ECMA-376) με τη βιβλιοθήκη "docx" (MIT).
+import {
+  Document, Packer, Paragraph, TextRun, ImageRun, ExternalHyperlink, Table, TableRow, TableCell,
+  WidthType, AlignmentType, HeadingLevel, LevelFormat, PageBreak, ShadingType, BorderStyle, PageOrientation, LineRuleType,
+  InsertedTextRun, DeletedTextRun, CommentRangeStart, CommentRangeEnd, CommentReference, FootnoteReferenceRun,
+  Header, Footer, PageNumber, SectionType, TabStopType,
+} from 'docx';
+
+const HEADINGS = [null, HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6];
+const ALIGN = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED };
+
+function toHex(c) {
+  if (!c) return undefined;
+  c = c.trim();
+  if (c.startsWith('#')) {
+    let h = c.slice(1);
+    if (h.length === 3) h = h.split('').map((x) => x + x).join('');
+    return h.slice(0, 6).toUpperCase();
+  }
+  const m = c.match(/rgba?\(([^)]+)\)/);
+  if (m) return m[1].split(',').slice(0, 3).map((v) => (+v).toString(16).padStart(2, '0')).join('').toUpperCase();
+  const named = { red: 'FF0000', blue: '0000FF', green: '008000', yellow: 'FFFF00', black: '000000', white: 'FFFFFF', gray: '808080', orange: 'FFA500', purple: '800080' };
+  return named[c.toLowerCase()];
+}
+
+function toHalfPoints(size) {
+  if (!size) return undefined;
+  const v = parseFloat(size);
+  if (!v) return undefined;
+  const pt = /px$/.test(size) ? v * 0.75 : v;
+  return Math.round(pt * 2);
+}
+
+function firstFont(f) { return f ? f.split(',')[0].replace(/["']/g, '').trim() : undefined; }
+
+async function imageData(src) {
+  const res = await fetch(src);
+  const buf = new Uint8Array(await res.arrayBuffer());
+  const mime = res.headers.get('content-type') || (src.match(/^data:([^;,]+)/) || [])[1] || '';
+  let type = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/gif': 'gif', 'image/bmp': 'bmp' }[mime];
+  if (!type) {
+    // μετατροπή άλλων μορφών (webp, svg…) σε PNG
+    const blob = new Blob([buf], { type: mime });
+    const bmp = await createImageBitmap(blob);
+    const cv = document.createElement('canvas');
+    cv.width = bmp.width; cv.height = bmp.height;
+    cv.getContext('2d').drawImage(bmp, 0, 0);
+    const pngBlob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    return { data: new Uint8Array(await pngBlob.arrayBuffer()), type: 'png', w: bmp.width, h: bmp.height };
+  }
+  const bmp = await createImageBitmap(new Blob([buf], { type: mime })).catch(() => null);
+  return { data: buf, type, w: bmp?.width || 400, h: bmp?.height || 300 };
+}
+
+export async function htmlDocToDocx(json, page) {
+  const contentWidthPx = page.contentWidthPx; // πλάτος κειμένου σε px (96dpi)
+  let listInstance = 0;
+  let revId = 1;
+  const commentIds = new Map(); // id → αριθμός
+  const commentDefs = [];
+  const footnoteDefs = {};
+  let fnCounter = 0;
+  let openComments = [];
+
+  function commentNum(attrs) {
+    if (!commentIds.has(attrs.id)) {
+      const num = commentIds.size;
+      commentIds.set(attrs.id, num);
+      commentDefs.push({ id: num, author: attrs.author || 'Χρήστης', date: attrs.date ? new Date(attrs.date) : new Date(), children: (attrs.text || '').split('\n').map((t) => new Paragraph({ children: [new TextRun(t)] })) });
+    }
+    return commentIds.get(attrs.id);
+  }
+
+  function runsFrom(nodes = [], extra = {}) {
+    const out = [];
+    for (const n of nodes) {
+      if (n.type === 'hardBreak') { out.push(new TextRun({ break: 1 })); continue; }
+      if (n.type === 'footnote') {
+        const id = ++fnCounter;
+        footnoteDefs[id] = { children: [new Paragraph({ children: [new TextRun(n.attrs.text || '')] })] };
+        out.push(new FootnoteReferenceRun(id));
+        continue;
+      }
+      if (n.type !== 'text') continue;
+      // σχόλια: αρχή / τέλος περιοχής
+      const here = (n.marks || []).filter((m) => m.type === 'comment').map((m) => m.attrs);
+      for (const c of openComments.filter((c) => !here.some((h) => h.id === c.id))) {
+        const num = commentNum(c);
+        out.push(new CommentRangeEnd(num), new TextRun({ children: [new CommentReference(num)] }));
+      }
+      for (const c of here.filter((h) => !openComments.some((o) => o.id === h.id))) out.push(new CommentRangeStart(commentNum(c)));
+      openComments = here;
+      const o = { text: n.text, ...extra };
+      let link = null; let rev = null;
+      for (const m of n.marks || []) {
+        switch (m.type) {
+          case 'bold': o.bold = true; break;
+          case 'italic': o.italics = true; break;
+          case 'underline': o.underline = {}; break;
+          case 'strike': o.strike = true; break;
+          case 'superscript': o.superScript = true; break;
+          case 'subscript': o.subScript = true; break;
+          case 'code': o.font = 'Consolas'; break;
+          case 'highlight': {
+            const hx = toHex(m.attrs?.color) || 'FFFF00';
+            o.shading = { type: ShadingType.CLEAR, color: 'auto', fill: hx };
+            break;
+          }
+          case 'textStyle': {
+            const a = m.attrs || {};
+            if (a.color) o.color = toHex(a.color);
+            if (a.fontSize) o.size = toHalfPoints(a.fontSize);
+            if (a.fontFamily) o.font = firstFont(a.fontFamily);
+            if (a.backgroundColor) o.shading = { type: ShadingType.CLEAR, color: 'auto', fill: toHex(a.backgroundColor) };
+            break;
+          }
+          case 'link': link = m.attrs?.href; break;
+          case 'insertion': case 'deletion': rev = m; break;
+        }
+      }
+      let run;
+      if (rev) {
+        const ra = { id: revId++, author: rev.attrs.author || 'Χρήστης', date: rev.attrs.date || new Date().toISOString().replace(/\.\d+Z$/, 'Z') };
+        if (rev.type === 'insertion') run = new InsertedTextRun({ ...o, ...ra });
+        else { const { text, ...rest } = o; run = new DeletedTextRun({ ...rest, ...ra, children: [text] }); }
+      } else run = new TextRun(link ? { ...o, style: 'Hyperlink' } : o);
+      out.push(link ? new ExternalHyperlink({ link, children: [run] }) : run);
+    }
+    return out;
+  }
+
+  function closeComments() {
+    const out = [];
+    for (const c of openComments) { const num = commentNum(c); out.push(new CommentRangeEnd(num), new TextRun({ children: [new CommentReference(num)] })); }
+    openComments = [];
+    return out;
+  }
+
+  function paraOpts(node, extra = {}) {
+    const a = node.attrs || {};
+    const o = { ...extra };
+    if (a.textAlign && ALIGN[a.textAlign]) o.alignment = ALIGN[a.textAlign];
+    const sp = {};
+    if (a.lineHeight) { const lh = parseFloat(a.lineHeight); if (lh) { sp.line = Math.round(lh * 240); sp.lineRule = LineRuleType.AUTO; } }
+    if (a.spaceBefore != null) sp.before = Math.round(a.spaceBefore * 20);
+    if (a.spaceAfter != null) sp.after = Math.round(a.spaceAfter * 20);
+    if (Object.keys(sp).length) o.spacing = { ...(o.spacing || {}), ...sp };
+    if (a.indent && !o.numbering) o.indent = { left: a.indent * 720 };
+    return o;
+  }
+
+  async function block(node, ctx = {}) {
+    switch (node.type) {
+      case 'paragraph': {
+        const o = paraOpts(node, ctx.para);
+        if (node.attrs?.titleStyle) o.heading = HeadingLevel.TITLE;
+        return [new Paragraph({ ...o, children: runsFrom(node.content, ctx.run) })];
+      }
+      case 'heading':
+        return [new Paragraph({ ...paraOpts(node, ctx.para), heading: HEADINGS[node.attrs.level] || HeadingLevel.HEADING_1, children: runsFrom(node.content, ctx.run) })];
+      case 'blockquote': {
+        const out = [];
+        for (const c of node.content || []) out.push(...(await block(c, { para: { indent: { left: 720 }, border: { left: { style: BorderStyle.SINGLE, size: 12, color: '8B7CFF', space: 8 } } }, run: { italics: true, color: '555555' } })));
+        return out;
+      }
+      case 'codeBlock':
+        return (node.content?.[0]?.text || '').split('\n').map((line) => new Paragraph({
+          spacing: { after: 0 }, shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'F3F2F8' },
+          children: [new TextRun({ text: line, font: 'Consolas', size: 20 })],
+        }));
+      case 'horizontalRule':
+        return [new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: '999999', space: 1 } }, children: [] })];
+      case 'pageBreak':
+        return [new Paragraph({ children: [new PageBreak()] })];
+      case 'toc': {
+        const out = [new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun('Πίνακας περιεχομένων')] })];
+        for (const h of headingsList) out.push(new Paragraph({ indent: { left: (h.level - 1) * 360 }, spacing: { after: 60 }, children: [new TextRun(h.text)] }));
+        return out;
+      }
+      case 'bulletList': case 'orderedList': {
+        const ref = node.type === 'bulletList' ? 'bullets' : 'numbers';
+        const level = ctx.level ?? 0;
+        const instance = node.type === 'orderedList' && level === 0 ? ++listInstance : (ctx.instance ?? 0);
+        const out = [];
+        for (const li of node.content || []) {
+          let first = true;
+          for (const c of li.content || []) {
+            if (c.type === 'bulletList' || c.type === 'orderedList') {
+              out.push(...(await block(c, { level: level + 1, instance })));
+            } else if (first && (c.type === 'paragraph' || c.type === 'heading')) {
+              out.push(new Paragraph({ ...paraOpts(c), spacing: { after: 40, ...(paraOpts(c).spacing || {}) }, numbering: { reference: ref, level: Math.min(level, 8), instance }, children: runsFrom(c.content) }));
+              first = false;
+            } else {
+              out.push(...(await block(c, { para: { indent: { left: 720 * (level + 1) } } })));
+            }
+          }
+        }
+        return out;
+      }
+      case 'image': {
+        try {
+          const img = await imageData(node.attrs.src);
+          let w = +node.attrs.width || img.w; let h = +node.attrs.height || Math.round((img.h / img.w) * w);
+          if (w > contentWidthPx) { h = Math.round(h * (contentWidthPx / w)); w = contentWidthPx; }
+          return [new Paragraph({ children: [new ImageRun({ type: img.type, data: img.data, transformation: { width: w, height: h } })] })];
+        } catch (e) {
+          console.warn('image export failed', e);
+          return [];
+        }
+      }
+      case 'table': {
+        const rows = node.content || [];
+        const cols = Math.max(1, ...rows.map((r) => (r.content || []).reduce((s, c) => s + (c.attrs?.colspan || 1), 0)));
+        const totalTw = Math.round(contentWidthPx * 15); // px → twips
+        const colW = Math.floor(totalTw / cols);
+        const trs = [];
+        for (const r of rows) {
+          const cells = [];
+          for (const c of r.content || []) {
+            const kidsBlocks = [];
+            for (const k of c.content || []) kidsBlocks.push(...(await block(k)));
+            if (!kidsBlocks.length) kidsBlocks.push(new Paragraph({ children: [] }));
+            const span = c.attrs?.colspan || 1;
+            cells.push(new TableCell({
+              children: kidsBlocks,
+              columnSpan: span > 1 ? span : undefined,
+              rowSpan: (c.attrs?.rowspan || 1) > 1 ? c.attrs.rowspan : undefined,
+              width: { size: colW * span, type: WidthType.DXA },
+              shading: c.type === 'tableHeader' ? { type: ShadingType.CLEAR, color: 'auto', fill: 'ECEBFF' } : undefined,
+            }));
+          }
+          trs.push(new TableRow({ children: cells, tableHeader: (r.content || []).every((c) => c.type === 'tableHeader') }));
+        }
+        return [new Table({ rows: trs, width: { size: colW * cols, type: WidthType.DXA }, columnWidths: Array(cols).fill(colW) })];
+      }
+      default:
+        if (node.content) {
+          const out = [];
+          for (const c of node.content) out.push(...(await block(c, ctx)));
+          return out;
+        }
+        return [];
+    }
+  }
+
+  const headingsList = [];
+  (function walk(n) { if (n.type === 'heading' && n.attrs.level <= 3) headingsList.push({ level: n.attrs.level, text: (n.content || []).map((c) => c.text || '').join('') }); (n.content || []).forEach(walk); })(json);
+
+  // ενότητες: οι περιοχές με στήλες γίνονται ξεχωριστές ενότητες (συνεχόμενες)
+  const groups = [];
+  for (const n of json.content || []) {
+    if (n.type === 'columns') groups.push({ cols: n.attrs.count || 2, nodes: n.content || [] });
+    else if (groups.length && groups[groups.length - 1].cols === 1) groups[groups.length - 1].nodes.push(n);
+    else groups.push({ cols: 1, nodes: [n] });
+  }
+  if (!groups.length) groups.push({ cols: 1, nodes: [] });
+  const sectionChildren = [];
+  for (const g of groups) {
+    const ch = [];
+    for (const n of g.nodes) ch.push(...(await block(n)));
+    if (!ch.length || ch[ch.length - 1] instanceof Table) ch.push(new Paragraph({ children: [] }));
+    sectionChildren.push({ cols: g.cols, children: ch });
+  }
+  const tail = closeComments();
+  if (tail.length) sectionChildren[sectionChildren.length - 1].children.push(new Paragraph({ children: tail }));
+
+  // κεφαλίδα / υποσέλιδο
+  const hfRuns = (text) => {
+    const parts = String(text || '').split(/(\{page\}|\{total\})/);
+    const kids = parts.filter(Boolean).map((p) => (p === '{page}' ? PageNumber.CURRENT : p === '{total}' ? PageNumber.TOTAL_PAGES : p));
+    return kids.length ? [new TextRun({ children: kids, color: '666666', size: 18 })] : [];
+  };
+  const hfPara = (hf) => new Paragraph({
+    tabStops: [{ type: TabStopType.RIGHT, position: Math.round(contentWidthPx * 15) }],
+    children: [...hfRuns(hf.left), ...(hf.right ? [new TextRun({ children: ['\t'], size: 18 }), ...hfRuns(hf.right)] : [])],
+  });
+  const hdr = page.header && (page.header.left || page.header.right) ? { default: new Header({ children: [hfPara(page.header)] }) } : undefined;
+  const ftr = page.footer && (page.footer.left || page.footer.right) ? { default: new Footer({ children: [hfPara(page.footer)] }) } : undefined;
+
+  const bulletChars = ['•', '◦', '▪', '•', '◦', '▪', '•', '◦', '▪'];
+  const numFormats = [LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN];
+
+  const doc = new Document({
+    creator: 'Γραφίδα',
+    styles: {
+      default: {
+        document: { run: { font: 'Calibri', size: 22 }, paragraph: { spacing: { after: 160, line: 276, lineRule: LineRuleType.AUTO } } },
+        heading1: { run: { size: 32, bold: true, color: '2F2A8A' }, paragraph: { spacing: { before: 240, after: 80 } } },
+        heading2: { run: { size: 26, bold: true, color: '2F2A8A' }, paragraph: { spacing: { before: 200, after: 80 } } },
+        heading3: { run: { size: 24, bold: true, color: '3D3A5C' }, paragraph: { spacing: { before: 160, after: 60 } } },
+        title: { run: { size: 56 }, paragraph: { spacing: { after: 240 } } },
+        hyperlink: { run: { color: '1A5FD0', underline: {} } },
+      },
+    },
+    numbering: {
+      config: [
+        { reference: 'bullets', levels: bulletChars.map((ch, i) => ({ level: i, format: LevelFormat.BULLET, text: ch, alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 720 * (i + 1), hanging: 360 } } } })) },
+        { reference: 'numbers', levels: bulletChars.map((_, i) => ({ level: i, format: numFormats[i % 3], text: `%${i + 1}.`, alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 720 * (i + 1), hanging: 360 } } } })) },
+      ],
+    },
+    comments: { children: commentDefs },
+    footnotes: footnoteDefs,
+    sections: sectionChildren.map((sec, i) => ({
+      properties: {
+        ...(i > 0 ? { type: SectionType.CONTINUOUS } : {}),
+        page: {
+          size: { width: page.wTw, height: page.hTw, orientation: page.landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT },
+          margin: { top: page.marginTw, bottom: page.marginTw, left: page.marginTw, right: page.marginTw, header: 708, footer: 708 },
+        },
+        ...(sec.cols > 1 ? { column: { count: sec.cols, space: 708, equalWidth: true } } : {}),
+      },
+      headers: hdr, footers: ftr,
+      children: sec.children,
+    })),
+  });
+  return Packer.toBlob(doc);
+}

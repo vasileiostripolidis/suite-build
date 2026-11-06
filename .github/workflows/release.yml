@@ -1,0 +1,44 @@
+# Χτίζει το πρόγραμμα εγκατάστασης για Windows και το δημοσιεύει στο ΔΗΜΟΣΙΟ
+# αποθετήριο «grafida-releases». Ο κώδικας μένει σε αυτό το ΙΔΙΩΤΙΚΟ αποθετήριο.
+name: Έκδοση Windows
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          # Personal Access Token με δικαίωμα "Contents: Read and write" στο grafida-releases
+          GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          owner: ${{ github.repository_owner }}
+          repo: grafida-releases
+          tagName: v__VERSION__
+          releaseName: Γραφίδα v__VERSION__
+          releaseBody: Κατέβασε το αρχείο που τελειώνει σε «-setup.exe» και άνοιξέ το για εγκατάσταση. Αν έχεις ήδη τη Γραφίδα, θα ενημερωθεί μόνη της.
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true

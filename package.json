@@ -1,0 +1,42 @@
+{
+  "name": "grafida",
+  "version": "1.0.0",
+  "description": "Γραφίδα — ελαφρύς επεξεργαστής κειμένου",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "tauri": "tauri",
+    "setup": "node scripts/setup.mjs",
+    "release": "node scripts/release.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.12.4",
+    "@tauri-apps/plugin-dialog": "^2.8.4",
+    "@tauri-apps/plugin-fs": "^2.7.1",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
+    "@tiptap/core": "^3.33.0",
+    "@tiptap/extension-character-count": "^3.33.0",
+    "@tiptap/extension-highlight": "^3.33.0",
+    "@tiptap/extension-image": "^3.33.0",
+    "@tiptap/extension-placeholder": "^3.33.0",
+    "@tiptap/extension-subscript": "^3.33.0",
+    "@tiptap/extension-superscript": "^3.33.0",
+    "@tiptap/extension-table": "^3.33.0",
+    "@tiptap/extension-text-align": "^3.33.0",
+    "@tiptap/extension-text-style": "^3.33.0",
+    "@tiptap/pm": "^3.33.0",
+    "@tiptap/starter-kit": "^3.33.0",
+    "docx": "^9.15.2",
+    "jszip": "^3.10.2",
+    "lucide": "^1.70.0",
+    "tiptap-pagination-plus": "^3.1.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.4",
+    "terser": "^5.51.2",
+    "vite": "^8.3.6"
+  },
+  "private": true,
+  "type": "module"
+}

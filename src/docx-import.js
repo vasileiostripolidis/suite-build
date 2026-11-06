@@ -1,0 +1,512 @@
+// Μετατροπή .docx (Office Open XML / ECMA-376) σε HTML για τον επεξεργαστή.
+// Γραμμένο από την αρχή — διαβάζει απευθείας το XML του αρχείου.
+import JSZip from 'jszip';
+
+const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+const WP = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
+const V = 'urn:schemas-microsoft-com:vml';
+
+const HIGHLIGHT = {
+  yellow: '#ffff00', green: '#00ff00', cyan: '#00ffff', magenta: '#ff00ff', blue: '#0000ff', red: '#ff0000',
+  darkBlue: '#000080', darkCyan: '#008080', darkGreen: '#008000', darkMagenta: '#800080', darkRed: '#800000',
+  darkYellow: '#808000', darkGray: '#808080', lightGray: '#c0c0c0', black: '#000000', white: '#ffffff',
+};
+
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const kids = (el, local) => (el ? Array.from(el.childNodes).filter((n) => n.nodeType === 1 && (!local || n.localName === local)) : []);
+const kid = (el, local) => kids(el, local)[0] || null;
+const wAttr = (el, name) => (el ? el.getAttributeNS(W, name) ?? el.getAttribute('w:' + name) : null);
+const onOff = (el) => {
+  if (!el) return null;
+  const v = wAttr(el, 'val');
+  return !(v === '0' || v === 'false' || v === 'off' || v === 'none');
+};
+
+function parseXml(str) { return new DOMParser().parseFromString(str, 'application/xml'); }
+
+function mimeOf(path) {
+  const ext = path.split('.').pop().toLowerCase();
+  return { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', svg: 'image/svg+xml', webp: 'image/webp', tif: 'image/tiff', tiff: 'image/tiff', emf: 'image/emf', wmf: 'image/wmf' }[ext] || 'application/octet-stream';
+}
+
+function bytesToB64(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+export async function docxToHtml(arrayBuffer) {
+  const zip = await JSZip.loadAsync(arrayBuffer);
+  const read = async (p) => (zip.file(p) ? zip.file(p).async('string') : null);
+
+  const docXml = await read('word/document.xml');
+  if (!docXml) throw new Error('Το αρχείο δεν είναι έγκυρο .docx');
+  const doc = parseXml(docXml);
+
+  // relationships
+  const rels = {};
+  const relXml = await read('word/_rels/document.xml.rels');
+  if (relXml) {
+    for (const r of parseXml(relXml).getElementsByTagName('Relationship')) {
+      rels[r.getAttribute('Id')] = { target: r.getAttribute('Target'), mode: r.getAttribute('TargetMode') };
+    }
+  }
+
+  // styles: id -> {heading level, name, rPr, pPr, basedOn}
+  const styles = {};
+  let defaultRun = {};
+  const stylesXml = await read('word/styles.xml');
+  if (stylesXml) {
+    const sd = parseXml(stylesXml);
+    const rPrDefault = sd.getElementsByTagNameNS(W, 'rPrDefault')[0];
+    if (rPrDefault) defaultRun = runProps(kid(rPrDefault, 'rPr'), null);
+    for (const s of sd.getElementsByTagNameNS(W, 'style')) {
+      const id = wAttr(s, 'styleId');
+      const name = (wAttr(kid(s, 'name'), 'val') || '').toLowerCase();
+      const outline = wAttr(kid(kid(s, 'pPr'), 'outlineLvl'), 'val');
+      let level = null;
+      const m = name.match(/^heading\s*(\d)$/) || (id || '').match(/^Heading(\d)$/i);
+      if (m) level = +m[1];
+      else if (outline != null && +outline < 6) level = +outline + 1;
+      styles[id] = {
+        name, level, type: wAttr(s, 'type'),
+        title: name === 'title' || id === 'Title',
+        basedOn: wAttr(kid(s, 'basedOn'), 'val'),
+        rPr: kid(s, 'rPr'), pPr: kid(s, 'pPr'),
+      };
+    }
+  }
+
+  // numbering: numId -> ilvl -> 'ul' | 'ol'
+  const numbering = {};
+  const numXml = await read('word/numbering.xml');
+  if (numXml) {
+    const nd = parseXml(numXml);
+    const abstract = {};
+    for (const an of nd.getElementsByTagNameNS(W, 'abstractNum')) {
+      const lv = {};
+      for (const l of kids(an, 'lvl')) {
+        const fmt = wAttr(kid(l, 'numFmt'), 'val');
+        lv[wAttr(l, 'ilvl')] = fmt === 'bullet' || fmt === 'none' ? 'ul' : 'ol';
+      }
+      abstract[wAttr(an, 'abstractNumId')] = lv;
+    }
+    for (const n of nd.getElementsByTagNameNS(W, 'num')) {
+      numbering[wAttr(n, 'numId')] = abstract[wAttr(kid(n, 'abstractNumId'), 'val')] || {};
+    }
+  }
+
+  // σχόλια
+  const comments = {};
+  const comXml = await read('word/comments.xml');
+  if (comXml) {
+    for (const c of parseXml(comXml).getElementsByTagNameNS(W, 'comment')) {
+      const text = Array.from(c.getElementsByTagNameNS(W, 'p')).map((p) => Array.from(p.getElementsByTagNameNS(W, 't')).map((t) => t.textContent).join('')).join('\n');
+      comments[wAttr(c, 'id')] = { author: wAttr(c, 'author') || '', date: wAttr(c, 'date') || '', text };
+    }
+  }
+  // υποσημειώσεις
+  const footnotes = {};
+  const fnXml = await read('word/footnotes.xml');
+  if (fnXml) {
+    for (const f of parseXml(fnXml).getElementsByTagNameNS(W, 'footnote')) {
+      const t = wAttr(f, 'type');
+      if (t === 'separator' || t === 'continuationSeparator' || t === 'continuationNotice') continue;
+      footnotes[wAttr(f, 'id')] = Array.from(f.getElementsByTagNameNS(W, 'p')).map((p) => Array.from(p.getElementsByTagNameNS(W, 't')).map((x) => x.textContent).join('')).join(' ').trim();
+    }
+  }
+
+  // κεφαλίδα / υποσέλιδο → {left, right} (απλό κείμενο, {page} / {total} για αριθμούς)
+  async function headerFooter(sect, kind) {
+    if (!sect) return null;
+    const refs = kids(sect, kind + 'Reference');
+    const ref = refs.find((r) => wAttr(r, 'type') === 'default') || refs[0];
+    if (!ref) return null;
+    const rid = ref.getAttributeNS(R, 'id') || ref.getAttribute('r:id');
+    const rel = rels[rid];
+    if (!rel) return null;
+    const xml = await read('word/' + rel.target.replace(/^\/?(word\/)?/, ''));
+    if (!xml) return null;
+    const hd = parseXml(xml);
+    let left = []; let right = [];
+    for (const p of hd.getElementsByTagNameNS(W, 'p')) {
+      let txt = ''; let inInstr = false; let instr = '';
+      const walk = (el) => {
+        for (const c of kids(el)) {
+          if (c.localName === 'fldSimple') {
+            const ins = (wAttr(c, 'instr') || '').trim().toUpperCase();
+            txt += ins.startsWith('PAGE') ? '{page}' : ins.startsWith('NUMPAGES') ? '{total}' : c.textContent;
+          } else if (c.localName === 'fldChar') {
+            const t = wAttr(c, 'fldCharType');
+            if (t === 'begin') { inInstr = true; instr = ''; }
+            else if (t === 'separate') { inInstr = false; const u = instr.trim().toUpperCase(); if (u.startsWith('PAGE')) { txt += '{page}'; inInstr = 'skip'; } else if (u.startsWith('NUMPAGES')) { txt += '{total}'; inInstr = 'skip'; } }
+            else if (t === 'end') inInstr = false;
+          } else if (c.localName === 'instrText') instr += c.textContent;
+          else if (c.localName === 't') { if (!inInstr) txt += c.textContent; }
+          else if (c.localName === 'tab') { if (!inInstr) txt += '\t'; }
+          else if (['r', 'hyperlink', 'sdt', 'sdtContent', 'smartTag', 'ins'].includes(c.localName)) walk(c);
+        }
+      };
+      walk(p);
+      if (!txt.trim()) continue;
+      const jc = wAttr(kid(kid(p, 'pPr'), 'jc'), 'val');
+      const parts = txt.split('\t').map((x) => x.trim()).filter(Boolean);
+      if (parts.length > 1) { left.push(parts[0]); right.push(parts[parts.length - 1]); }
+      else if (jc === 'right' || jc === 'end' || jc === 'center') right.push(parts[0]);
+      else left.push(parts[0]);
+    }
+    if (!left.length && !right.length) return null;
+    return { left: left.join(' · '), right: right.join(' · ') };
+  }
+
+  // images
+  const imageCache = {};
+  async function imageSrc(rid) {
+    const rel = rels[rid];
+    if (!rel) return null;
+    if (rel.mode === 'External') return rel.target;
+    if (imageCache[rid]) return imageCache[rid];
+    let p = rel.target.replace(/^\//, '');
+    if (!p.startsWith('word/')) p = 'word/' + p;
+    const f = zip.file(p);
+    if (!f) return null;
+    const mime = mimeOf(p);
+    if (mime === 'image/emf' || mime === 'image/wmf' || mime === 'image/tiff') return null; // δεν εμφανίζονται σε browser
+    const data = await f.async('uint8array');
+    return (imageCache[rid] = `data:${mime};base64,${bytesToB64(data)}`);
+  }
+
+  function styleChainRPr(styleId) {
+    const chain = [];
+    let s = styles[styleId]; let guard = 0;
+    while (s && guard++ < 10) { if (s.rPr) chain.unshift(s.rPr); s = styles[s.basedOn]; }
+    return chain;
+  }
+
+  function runProps(rPr, base) {
+    const p = { ...(base || {}) };
+    if (!rPr) return p;
+    for (const c of kids(rPr)) {
+      switch (c.localName) {
+        case 'b': p.b = onOff(c); break;
+        case 'i': p.i = onOff(c); break;
+        case 'u': p.u = wAttr(c, 'val') !== 'none'; break;
+        case 'strike': case 'dstrike': p.s = onOff(c); break;
+        case 'vertAlign': p.va = wAttr(c, 'val'); break;
+        case 'color': { const v = wAttr(c, 'val'); if (v && v !== 'auto') p.color = '#' + v; break; }
+        case 'sz': p.sz = (+wAttr(c, 'val')) / 2; break;
+        case 'rFonts': { const f = wAttr(c, 'ascii') || wAttr(c, 'hAnsi') || wAttr(c, 'cs'); if (f) p.font = f; break; }
+        case 'highlight': { const v = wAttr(c, 'val'); if (HIGHLIGHT[v]) p.hl = HIGHLIGHT[v]; break; }
+        case 'shd': { const v = wAttr(c, 'fill'); if (v && v !== 'auto' && v !== 'FFFFFF') p.hl = '#' + v; break; }
+        case 'caps': p.caps = onOff(c); break;
+        case 'vanish': p.hidden = onOff(c); break;
+        case 'rStyle': {
+          if (/^hyperlink$/i.test(wAttr(c, 'val'))) break;
+          for (const r of styleChainRPr(wAttr(c, 'val'))) Object.assign(p, runProps(r, {}));
+          break;
+        }
+      }
+    }
+    return p;
+  }
+
+  let activeComments = new Set();
+  let trackCtx = null; // {type:'ins'|'del', author, date}
+  function wrapRun(text, p) {
+    if (!text) return '';
+    if (p.hidden) return '';
+    let h = esc(p.caps ? text.toLocaleUpperCase() : text).replace(/\t/g, '&emsp;');
+    h = decorate(h);
+    return styleRun(h, p);
+  }
+  function decorate(h) {
+    if (trackCtx) {
+      const a = `data-track data-author="${esc(trackCtx.author || '')}" data-date="${esc(trackCtx.date || '')}"`;
+      h = trackCtx.type === 'del' ? `<del ${a}>${h}</del>` : `<ins ${a}>${h}</ins>`;
+    }
+    for (const id of activeComments) {
+      const c = comments[id];
+      if (c) h = `<span data-comment-id="c${esc(id)}" data-comment-author="${esc(c.author)}" data-comment-date="${esc(c.date)}" data-comment-text="${esc(c.text)}">${h}</span>`;
+    }
+    return h;
+  }
+  function styleRun(h, p) {
+    const css = [];
+    if (p.color) css.push(`color:${p.color}`);
+    if (p.sz && Math.abs(p.sz - 11) > 0.01) css.push(`font-size:${p.sz}pt`);
+    if (p.font && !/^(\+|Calibri$)/.test(p.font)) css.push(`font-family:${esc(p.font)}`);
+    if (css.length) h = `<span style="${css.join(';')}">${h}</span>`;
+    if (p.hl) h = `<mark data-color="${p.hl}" style="background-color:${p.hl}">${h}</mark>`;
+    if (p.va === 'superscript') h = `<sup>${h}</sup>`;
+    if (p.va === 'subscript') h = `<sub>${h}</sub>`;
+    if (p.s) h = `<s>${h}</s>`;
+    if (p.u) h = `<u>${h}</u>`;
+    if (p.i) h = `<em>${h}</em>`;
+    if (p.b) h = `<strong>${h}</strong>`;
+    return h;
+  }
+
+  // Returns {html, pageBreak}
+  async function runsToHtml(container, baseProps, state) {
+    let out = '';
+    for (const n of kids(container)) {
+      switch (n.localName) {
+        case 'r': {
+          const p = runProps(kid(n, 'rPr'), baseProps);
+          for (const c of kids(n)) {
+            switch (c.localName) {
+              case 't': case 'delText': out += wrapRun(c.textContent, p); break;
+              case 'footnoteReference': {
+                const fid = wAttr(c, 'id');
+                const fn = footnotes[fid];
+                if (fn != null) out += `<sup data-footnote data-text="${esc(fn)}"></sup>`;
+                break;
+              }
+              case 'tab': out += '&emsp;'; break;
+              case 'noBreakHyphen': out += '‑'; break;
+              case 'sym': {
+                const code = parseInt(wAttr(c, 'char'), 16);
+                if (code) out += wrapRun(String.fromCharCode(code > 0xF000 ? code - 0xF000 : code), p);
+                break;
+              }
+              case 'br': {
+                if (wAttr(c, 'type') === 'page') state.breaks.push(out), (out = '');
+                else out += '<br>';
+                break;
+              }
+              case 'lastRenderedPageBreak': break;
+              case 'drawing': {
+                const blip = c.getElementsByTagNameNS(A, 'blip')[0];
+                const rid = blip && (blip.getAttributeNS(R, 'embed') || blip.getAttribute('r:embed'));
+                const src = rid && (await imageSrc(rid));
+                if (src) {
+                  const ext = c.getElementsByTagNameNS(WP, 'extent')[0];
+                  const w = ext ? Math.round(+ext.getAttribute('cx') / 9525) : null;
+                  const h = ext ? Math.round(+ext.getAttribute('cy') / 9525) : null;
+                  state.images.push(`<img src="${src}"${w ? ` width="${w}"` : ''}${h ? ` height="${h}"` : ''}>`);
+                }
+                break;
+              }
+              case 'pict': {
+                const im = c.getElementsByTagNameNS(V, 'imagedata')[0];
+                const rid = im && (im.getAttributeNS(R, 'id') || im.getAttribute('r:id'));
+                const src = rid && (await imageSrc(rid));
+                if (src) state.images.push(`<img src="${src}">`);
+                break;
+              }
+            }
+          }
+          break;
+        }
+        case 'hyperlink': {
+          const rid = n.getAttributeNS(R, 'id') || n.getAttribute('r:id');
+          const inner = await runsToHtml(n, baseProps, state);
+          const href = rid && rels[rid] ? rels[rid].target : null;
+          out += href ? `<a href="${esc(href)}">${inner}</a>` : inner;
+          break;
+        }
+        case 'fldSimple': case 'smartTag': case 'customXml': case 'sdtContent':
+          out += await runsToHtml(n, baseProps, state); break;
+        case 'sdt': out += await runsToHtml(kid(n, 'sdtContent'), baseProps, state); break;
+        case 'ins': case 'del': case 'moveTo': case 'moveFrom': {
+          const prev = trackCtx;
+          trackCtx = { type: n.localName === 'del' || n.localName === 'moveFrom' ? 'del' : 'ins', author: wAttr(n, 'author') || '', date: wAttr(n, 'date') || '' };
+          out += await runsToHtml(n, baseProps, state);
+          trackCtx = prev;
+          break;
+        }
+        case 'commentRangeStart': activeComments.add(wAttr(n, 'id')); break;
+        case 'commentRangeEnd': activeComments.delete(wAttr(n, 'id')); break;
+      }
+    }
+    return out;
+  }
+
+  async function paragraph(p) {
+    const pPr = kid(p, 'pPr');
+    const styleId = wAttr(kid(pPr, 'pStyle'), 'val');
+    const st = styles[styleId] || {};
+    // base run props: doc defaults → paragraph style chain
+    let base = { ...defaultRun };
+    for (const r of styleChainRPr(styleId)) base = runProps(r, base);
+    if (st.level) { delete base.color; delete base.sz; delete base.b; delete base.font; }
+    if (st.title) { delete base.sz; delete base.font; }
+
+    // paragraph props (style chain then direct)
+    const pprChain = [];
+    let s = st; let g = 0;
+    while (s && g++ < 10) { if (s.pPr) pprChain.unshift(s.pPr); s = styles[s.basedOn]; }
+    if (pPr) pprChain.push(pPr);
+    let spaceBefore = null; let spaceAfter = null;
+    const dsp = kid(pPr, 'spacing');
+    if (dsp) {
+      if (wAttr(dsp, 'before') != null) spaceBefore = +wAttr(dsp, 'before') / 20;
+      if (wAttr(dsp, 'after') != null) spaceAfter = +wAttr(dsp, 'after') / 20;
+    }
+    let align = null; let lineHeight = null; let indent = 0; let numId = null; let ilvl = 0; let pageBreakBefore = false;
+    for (const pp of pprChain) {
+      const jc = wAttr(kid(pp, 'jc'), 'val');
+      if (jc) align = { both: 'justify', distribute: 'justify', center: 'center', right: 'right', end: 'right', left: 'left', start: 'left' }[jc] || null;
+      const sp = kid(pp, 'spacing');
+      if (sp && wAttr(sp, 'line') && (wAttr(sp, 'lineRule') || 'auto') === 'auto') lineHeight = (+wAttr(sp, 'line') / 240).toFixed(2).replace(/\.?0+$/, '');
+      const ind = kid(pp, 'ind');
+      if (ind) { const l = +(wAttr(ind, 'left') || wAttr(ind, 'start') || 0); indent = Math.round(l / 720); }
+      const np = kid(pp, 'numPr');
+      if (np) { numId = wAttr(kid(np, 'numId'), 'val'); ilvl = +(wAttr(kid(np, 'ilvl'), 'val') || 0); }
+      if (kid(pp, 'pageBreakBefore') && onOff(kid(pp, 'pageBreakBefore'))) pageBreakBefore = true;
+    }
+    if (numId === '0') numId = null;
+
+    const state = { breaks: [], images: [] };
+    let inner = await runsToHtml(p, base, state);
+
+    const attrs = [];
+    const css = [];
+    if (align && align !== 'left') css.push(`text-align:${align}`);
+    if (lineHeight && lineHeight !== '1') css.push(`line-height:${lineHeight}`);
+    if (indent && !numId) css.push(`margin-left:${indent * 36}pt`);
+    if (spaceBefore != null && spaceBefore !== 0) css.push(`margin-top:${spaceBefore}pt`);
+    if (spaceAfter != null && spaceAfter !== 8) css.push(`margin-bottom:${spaceAfter}pt`);
+    if (css.length) attrs.push(`style="${css.join(';')}"`);
+    let tag = 'p';
+    if (st.level) tag = 'h' + Math.min(st.level, 6);
+    if (st.title) attrs.push('class="doc-title-style"');
+    const a = attrs.length ? ' ' + attrs.join(' ') : '';
+
+    const blocks = [];
+    if (pageBreakBefore) blocks.push({ html: '<div class="page-break"></div>' });
+    for (const b of state.breaks) {
+      if (b) blocks.push({ html: `<${tag}${a}>${b}</${tag}>` });
+      blocks.push({ html: '<div class="page-break"></div>' });
+    }
+    for (const img of state.images) blocks.push({ html: img, isImage: true });
+    if (inner || (!state.images.length && !state.breaks.length)) {
+      blocks.push({
+        html: `<${tag}${a}>${inner}</${tag}>`,
+        list: numId && !st.level ? { type: (numbering[numId] || {})[ilvl] || 'ul', level: ilvl, numId } : null,
+      });
+    }
+    return blocks;
+  }
+
+  async function table(tbl) {
+    const rows = kids(tbl, 'tr');
+    // compute grid with vertical merges
+    const grid = [];
+    for (const tr of rows) {
+      const cells = [];
+      for (const tc of kids(tr).flatMap((n) => (n.localName === 'tc' ? [n] : n.localName === 'sdt' ? kids(kid(n, 'sdtContent'), 'tc') : []))) {
+        const tcPr = kid(tc, 'tcPr');
+        const span = +(wAttr(kid(tcPr, 'gridSpan'), 'val') || 1);
+        const vm = kid(tcPr, 'vMerge');
+        const vMerge = vm ? (wAttr(vm, 'val') === 'restart' ? 'restart' : 'continue') : null;
+        const shd = wAttr(kid(tcPr, 'shd'), 'fill');
+        cells.push({ tc, span, vMerge, shd, rowspan: 1 });
+      }
+      grid.push(cells);
+    }
+    // resolve rowspans by column position
+    const colPos = (row, idx) => row.slice(0, idx).reduce((s, c) => s + c.span, 0);
+    for (let r = 0; r < grid.length; r++) {
+      grid[r].forEach((cell, i) => {
+        if (cell.vMerge !== 'restart') return;
+        const col = colPos(grid[r], i);
+        for (let k = r + 1; k < grid.length; k++) {
+          const j = grid[k].findIndex((c, jj) => colPos(grid[k], jj) === col);
+          if (j >= 0 && grid[k][j].vMerge === 'continue') { cell.rowspan++; grid[k][j].skip = true; } else break;
+        }
+      });
+    }
+    let html = '<table><tbody>';
+    for (const row of grid) {
+      html += '<tr>';
+      for (const c of row) {
+        if (c.skip) continue;
+        const inner = await blocksToHtml(c.tc);
+        const at = [];
+        if (c.span > 1) at.push(`colspan="${c.span}"`);
+        if (c.rowspan > 1) at.push(`rowspan="${c.rowspan}"`);
+        html += `<td${at.length ? ' ' + at.join(' ') : ''}>${inner || '<p></p>'}</td>`;
+      }
+      html += '</tr>';
+    }
+    return html + '</tbody></table>';
+  }
+
+  function buildLists(blocks) {
+    // blocks: [{html, list?}] → html string with nested lists
+    let out = '';
+    let stack = []; // [{type, level}]
+    const closeTo = (lvl) => {
+      while (stack.length && stack[stack.length - 1].level >= lvl) out += `</li></${stack.pop().type}>`;
+    };
+    for (const b of blocks) {
+      if (!b.list) { closeTo(0); out += b.html; continue; }
+      const { type, level } = b.list;
+      const top = stack[stack.length - 1];
+      if (!top || level > top.level) {
+        out += `<${type}><li>${b.html}`; stack.push({ type, level });
+      } else {
+        closeTo(level + 1);
+        const t = stack[stack.length - 1];
+        if (t && t.level === level && t.type === type) out += `</li><li>${b.html}`;
+        else { closeTo(level); out += `<${type}><li>${b.html}`; stack.push({ type, level }); }
+      }
+    }
+    closeTo(0);
+    return out;
+  }
+
+  async function blocksToHtml(container) {
+    const blocks = [];
+    for (const n of kids(container)) {
+      if (n.localName === 'p') blocks.push(...(await paragraph(n)));
+      else if (n.localName === 'tbl') blocks.push({ html: await table(n) });
+      else if (n.localName === 'sdt') blocks.push({ html: await blocksToHtml(kid(n, 'sdtContent')) });
+      else if (n.localName === 'customXml') blocks.push({ html: await blocksToHtml(n) });
+    }
+    return buildLists(blocks);
+  }
+
+  const body = doc.getElementsByTagNameNS(W, 'body')[0];
+  // ενότητες με στήλες
+  const sectionsHtml = [];
+  let segment = [];
+  const colsOf = (sp) => +(wAttr(kid(sp, 'cols'), 'num') || 1);
+  const flush = (cols) => {
+    const h = buildLists(segment);
+    segment = [];
+    if (!h) return;
+    sectionsHtml.push(cols > 1 ? `<div data-columns="${Math.min(cols, 4)}">${h}</div>` : h);
+  };
+  for (const n of kids(body)) {
+    if (n.localName === 'p') {
+      segment.push(...(await paragraph(n)));
+      const sp = kid(kid(n, 'pPr'), 'sectPr');
+      if (sp) flush(colsOf(sp));
+    } else if (n.localName === 'tbl') segment.push({ html: await table(n) });
+    else if (n.localName === 'sdt') segment.push({ html: await blocksToHtml(kid(n, 'sdtContent')) });
+    else if (n.localName === 'customXml') segment.push({ html: await blocksToHtml(n) });
+  }
+  flush(colsOf(kids(body, 'sectPr').pop()));
+  const html = sectionsHtml.join('');
+
+  // page setup
+  const sect = kids(body, 'sectPr').pop();
+  let page = null;
+  if (sect) {
+    const pgSz = kid(sect, 'pgSz');
+    const pgMar = kid(sect, 'pgMar');
+    page = {
+      w: pgSz ? +wAttr(pgSz, 'w') : 11906,
+      h: pgSz ? +wAttr(pgSz, 'h') : 16838,
+      landscape: wAttr(pgSz, 'orient') === 'landscape',
+      margin: pgMar ? +(wAttr(pgMar, 'left') || 1440) : 1440,
+      header: await headerFooter(sect, 'header'),
+      footer: await headerFooter(sect, 'footer'),
+    };
+  }
+  return { html, page };
+}
