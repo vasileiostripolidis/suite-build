@@ -16,12 +16,17 @@ async function T() {
 }
 
 const FILTERS = [
-  { name: 'Όλα τα υποστηριζόμενα', extensions: ['docx', 'docm', 'dotx', 'dotm', 'doc', 'txt', 'html', 'htm', 'md'] },
+  { name: 'Όλα τα υποστηριζόμενα', extensions: ['docx', 'docm', 'dotx', 'dotm', 'doc', 'dot', 'txt', 'html', 'htm', 'md', 'rtf', 'odt', 'xml', 'mht', 'mhtml'] },
   { name: 'Έγγραφο Word (.docx)', extensions: ['docx', 'docm', 'dotx', 'dotm'] },
   { name: 'Έγγραφο Word 97-2003 (.doc)', extensions: ['doc'] },
   { name: 'Κείμενο (.txt)', extensions: ['txt'] },
   { name: 'Ιστοσελίδα (.html)', extensions: ['html', 'htm'] },
   { name: 'Markdown (.md)', extensions: ['md'] },
+  { name: 'Μορφή εμπλουτισμένου κειμένου (.rtf)', extensions: ['rtf'] },
+  { name: 'Κείμενο OpenDocument (.odt)', extensions: ['odt'] },
+  { name: 'Έγγραφο XML του Word (.xml)', extensions: ['xml'] },
+  { name: 'Ιστοσελίδα μονού αρχείου (.mht)', extensions: ['mht', 'mhtml'] },
+  { name: 'Όλα τα αρχεία (*.*)', extensions: ['*'] },
 ];
 
 export const baseName = (p) => (p || '').split(/[\\/]/).pop();

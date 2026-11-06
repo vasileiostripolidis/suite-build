@@ -111,7 +111,7 @@ function recordStart() {
   if (rec) return recordStop();
   dialog('Καταγραφή ενέργειας', `<label>Όνομα ενέργειας</label><input type="text" id="mcName" value="Ενέργεια${macros().length + 1}"><label>Ανάθεση σε πλήκτρα (προαιρετικό)</label><input type="text" id="mcKey" placeholder="Πάτησε συνδυασμό, π.χ. Ctrl+Alt+1" readonly><label class="tg"><input type="checkbox" id="mcQat"> Κουμπί στη γραμμή γρήγορης πρόσβασης</label><label>Περιγραφή</label><input type="text" id="mcDesc">
     <p class="muted small">Καταγράφονται οι εντολές της κορδέλας και το κείμενο που πληκτρολογείς. Δεν εκτελείται κώδικας — μόνο ενέργειες του DOC.</p>`, [{ label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }], (d) => {
-    d.querySelector('#mcKey').addEventListener('keydown', (e) => { e.preventDefault(); e.stopPropagation(); if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return; e.target.value = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.key.length === 1 ? e.key.toUpperCase() : e.key].filter(Boolean).join('+'); });
+    const mk = d.querySelector('#mcKey'); mk.dataset.captureKeys = '1'; mk._onKey = (e) => { if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return; mk.value = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.key.length === 1 ? e.key.toUpperCase() : e.key].filter(Boolean).join('+'); };
   }).then((r) => {
     if (r !== 'ok') return;
     rec = { name: $('#mcName').value.trim() || 'Ενέργεια', key: $('#mcKey').value || null, qat: $('#mcQat').checked, desc: $('#mcDesc').value, steps: [] };

@@ -17,6 +17,7 @@ const docKey = () => state.path || ('name:' + (state.name || 'Χωρίς τίτ�
 const MAX_PER_DOC = 25;
 export async function addVersion(bytes, note = '') {
   if (!store.get('keepVersions', true) || !bytes?.byteLength) return;
+  if (bytes[0] === 0xd0 && bytes[1] === 0xcf) return; // κρυπτογραφημένο: δεν κρατάμε αποκρυπτογραφημένα αντίγραφα
   const key = docKey();
   try {
     const list = await listVersions(key);

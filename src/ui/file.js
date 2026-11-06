@@ -83,10 +83,16 @@ export function setDocContent(html) {
   refreshSides();
 }
 export async function loadFile(f) {
-  const ext = f.name.split('.').pop().toLowerCase();
+  let ext = f.name.split('.').pop().toLowerCase();
+  let pre = null;
+  try {
+    const conv = await (await import('./formats18.js')).preOpen(f, ext);
+    if (conv === false) return;
+    if (conv?.docx) { f = { ...f, data: conv.docx }; ext = 'docx'; } else if (conv?.html != null) pre = conv.html;
+  } catch (e) { console.warn('preOpen', e); }
   try {
     state.page = defaultPage(); state.readOnly = false;
-    if (['docx', 'docm', 'dotx', 'dotm'].includes(ext)) {
+    if (pre != null) { setDocContent(pre); } else if (['docx', 'docm', 'dotx', 'dotm'].includes(ext)) {
       const { docxToHtml } = await import('../io/docx-import.js');
       const { html, page } = await docxToHtml(f.data);
       setDocContent(html);
@@ -114,12 +120,12 @@ export async function loadFile(f) {
           if (mt.sources?.length) state.page.sources = mt.sources;
           if (mt.docState && typeof mt.docState === 'object') {
             const ds = mt.docState;
-            for (const k of ['setup', 'notes', 'sources', 'captionLabels', 'captionFmt', 'indexCfg', 'themeDefs', 'listDefs', 'docVars', 'sens']) if (ds[k] != null) state.page[k] = ds[k];
+            for (const k of ['setup', 'notes', 'sources', 'captionLabels', 'captionFmt', 'indexCfg', 'themeDefs', 'listDefs', 'docVars', 'sens', 'autoLinks', 'noSpell']) if (ds[k] != null) state.page[k] = ds[k];
             if (ds.design) state.page.design = { ...state.page.design, ...ds.design };
             if (ds.styles) state.page.styles = { ...(state.page.styles || {}), ...ds.styles };
             if (Array.isArray(ds.objs) && ds.objs.length) {
               const imgs = []; editor.state.doc.descendants((n, pos) => { if (n.type.name === 'image') imgs.push(pos); return true; });
-              const tr = editor.state.tr; for (const o of ds.objs) { const pos = imgs[o.i]; const n = pos != null && tr.doc.nodeAt(pos); if (n) tr.setNodeMarkup(pos, undefined, { ...n.attrs, chart: o.chart || null, shape: o.shape || null, icon: o.icon || null, smartart: o.smartart || null, fx: o.fx || null }); }
+              const tr = editor.state.tr; for (const o of ds.objs) { const pos = imgs[o.i]; const n = pos != null && tr.doc.nodeAt(pos); if (n) tr.setNodeMarkup(pos, undefined, { ...n.attrs, chart: o.chart || null, shape: o.shape || null, icon: o.icon || null, smartart: o.smartart || null, fx: o.fx || null, ink: o.ink || null, decorative: !!o.decorative }); }
               tr.setMeta('addToHistory', false); editor.view.dispatch(tr);
             }
             if (Array.isArray(ds.ccs) && ds.ccs.length) {
@@ -178,13 +184,15 @@ export const SAVE_FORMATS = [
   { id: 'dotx', ext: 'dotx', name: 'Πρότυπο Word (*.dotx)', desc: 'Πρότυπο για νέα έγγραφα.', read: true },
   { id: 'dotm', ext: 'dotm', name: 'Πρότυπο Word με δυνατότητα μακροεντολών (*.dotm)', desc: 'Πρότυπο με μακροεντολές.', read: true },
   { id: 'pdf', ext: 'pdf', name: 'PDF (*.pdf)', desc: 'Για αποστολή και εκτύπωση· φαίνεται ίδιο σε κάθε υπολογιστή.' },
-  { id: 'mht', ext: 'mht', name: 'Ιστοσελίδα μονού αρχείου (*.mht; *.mhtml)', desc: 'Η σελίδα και οι εικόνες της σε ένα αρχείο.' },
+  { id: 'mht', ext: 'mht', name: 'Ιστοσελίδα μονού αρχείου (*.mht; *.mhtml)', desc: 'Η σελίδα και οι εικόνες της σε ένα αρχείο.', read: true },
   { id: 'html', ext: 'htm', name: 'Ιστοσελίδα (*.htm; *.html)', desc: 'Για δημοσίευση στο διαδίκτυο.', read: true },
   { id: 'htmlf', ext: 'htm', name: 'Ιστοσελίδα, φιλτραρισμένη (*.htm; *.html)', desc: 'Καθαρή HTML, χωρίς σχόλια, αλλαγές και ειδικές πληροφορίες της εφαρμογής.', read: true },
-  { id: 'rtf', ext: 'rtf', name: 'Μορφή εμπλουτισμένου κειμένου (*.rtf)', desc: 'Ανοίγει σχεδόν σε κάθε επεξεργαστή κειμένου (WordPad, παλιές εκδόσεις Word).' },
-  { id: 'txt', ext: 'txt', name: 'Απλό κείμενο (*.txt)', desc: 'Μόνο το κείμενο, χωρίς μορφοποίηση (UTF-8).', read: true },
-  { id: 'xml', ext: 'xml', name: 'Έγγραφο XML του Word (*.xml)', desc: 'Όλο το έγγραφο Word σε ένα αρχείο XML.' },
-  { id: 'odt', ext: 'odt', name: 'Κείμενο OpenDocument (*.odt)', desc: 'Για LibreOffice, OpenOffice και Google Docs.' },
+  { id: 'rtf', ext: 'rtf', read: true, name: 'Μορφή εμπλουτισμένου κειμένου (*.rtf)', desc: 'Ανοίγει σχεδόν σε κάθε επεξεργαστή κειμένου (WordPad, παλιές εκδόσεις Word).' },
+  { id: 'txt', ext: 'txt', name: 'Απλό κείμενο (*.txt)', desc: 'Μόνο το κείμενο, χωρίς μορφοποίηση (επιλογή κωδικοποίησης στις Επιλογές αποθήκευσης).', read: true },
+  { id: 'xml', ext: 'xml', name: 'Έγγραφο XML του Word (*.xml)', desc: 'Όλο το έγγραφο Word σε ένα αρχείο XML.', read: true },
+  { id: 'xml2003', ext: 'xml', name: 'Έγγραφο XML του Word 2003 (*.xml)', desc: 'Η παλιά μορφή XML του Word 2003 (βασική μορφοποίηση).', read: true },
+  { id: 'strict', ext: 'docx', name: 'Έγγραφο Strict Open XML (*.docx)', desc: 'Η αυστηρή εκδοχή του προτύπου ISO/IEC 29500.', read: true },
+  { id: 'odt', ext: 'odt', name: 'Κείμενο OpenDocument (*.odt)', desc: 'Για LibreOffice, OpenOffice και Google Docs.', read: true },
   { id: 'md', ext: 'md', name: 'Markdown (*.md)', desc: 'Απλό κείμενο με σήμανση μορφοποίησης.', read: true },
 ];
 const fmtByExt = (ext) => SAVE_FORMATS.find((f) => f.ext === ext || (ext === 'html' && f.id === 'html') || (ext === 'mhtml' && f.id === 'mht'));
@@ -196,27 +204,31 @@ export async function serialize(name, formatId) {
   const title = name.replace(/\.[^.]+$/, '');
   commands.syncFields?.();
   const F = () => import('../io/formats.js');
-  if (id === 'txt') return new TextEncoder().encode(editor.getText({ blockSeparator: '\n' }));
+  if (id === 'txt') { const { encodeText } = await import('../io/formats2.js'); return encodeText(editor.getText({ blockSeparator: '\n' }), store.get('txtEnc', 'utf-8'), { bom: store.get('txtBom', false), eol: store.get('txtEol', 'crlf') }); }
+  if (id === 'xml2003') { const { jsonToWord2003 } = await import('../io/formats2.js'); return new TextEncoder().encode(jsonToWord2003(editor.getJSON(), state.page.props || {})); }
   if (id === 'md') return new TextEncoder().encode(jsonToMd(editor.getJSON()));
-  if (id === 'html' || id === 'htmlf') return new TextEncoder().encode((await F()).htmlPage(editor.getHTML(), title, id === 'htmlf'));
+  if (id === 'html' || id === 'htmlf') { const enc = store.get('webEnc', 'utf-8'); let page = (await F()).htmlPage(editor.getHTML(), title, id === 'htmlf'); if (enc !== 'utf-8') page = page.replace(/charset=["']?utf-8["']?/i, `charset=${enc}`); if (store.get('webScreen', '')) page = page.replace('</head>', `<style>body{max-width:${store.get('webScreen')}px;margin:0 auto}</style></head>`); const { encodeText } = await import('../io/formats2.js'); return enc === 'utf-8' ? new TextEncoder().encode(page) : encodeText(page, enc, { eol: 'lf' }); }
   if (id === 'mht') { const f = await F(); return f.htmlToMht(f.htmlPage(editor.getHTML(), title)); }
   if (id === 'rtf') return (await F()).jsonToRtf(editor.getJSON(), pageForExport());
   if (id === 'odt') return (await F()).jsonToOdt(editor.getJSON(), pageForExport());
   const { htmlDocToDocx } = await import('../io/docx-export.js');
   const blob = await htmlDocToDocx(editor.getJSON(), pageForExport());
   const { patchDocx } = await import('../io/docprops.js');
-  const DOC_KEYS = ['design', 'setup', 'notes', 'sources', 'captionLabels', 'captionFmt', 'indexCfg', 'themeDefs', 'listDefs', 'docVars', 'styles', 'sens'];
+  const DOC_KEYS = ['design', 'setup', 'notes', 'sources', 'captionLabels', 'captionFmt', 'indexCfg', 'themeDefs', 'listDefs', 'docVars', 'styles', 'sens', 'autoLinks', 'noSpell'];
   const docState = Object.fromEntries(DOC_KEYS.filter((k) => state.page[k] != null).map((k) => [k, state.page[k]]));
   // επεξεργάσιμα δεδομένα αντικειμένων (γραφήματα, σχήματα, εικονίδια, SmartArt, εφέ εικόνας) ανά σειρά εικόνας
-  const objs = []; let oi = 0; editor.state.doc.descendants((n) => { if (n.type.name === 'image') { const a = n.attrs; if (a.chart || a.shape || a.icon || a.smartart || a.fx) objs.push({ i: oi, chart: a.chart, shape: a.shape, icon: a.icon, smartart: a.smartart, fx: a.fx }); oi++; } return true; });
+  const objs = []; let oi = 0; editor.state.doc.descendants((n) => { if (n.type.name === 'image') { const a = n.attrs; if (a.chart || a.shape || a.icon || a.smartart || a.fx || a.ink || a.decorative) objs.push({ i: oi, chart: a.chart, shape: a.shape, icon: a.icon, smartart: a.smartart, fx: a.fx, ink: a.ink, decorative: a.decorative }); oi++; } return true; });
   if (objs.length) docState.objs = objs;
   const { lastCcs } = await import('../io/docx-export.js'); const { ccDisplay } = await import('../editor/contentcontrol.js');
   if (lastCcs.length) docState.ccs = lastCcs;
   if (state.page.template) docState.template = state.page.template;
   const docx = await patchDocx(new Uint8Array(await blob.arrayBuffer()), { props: state.page.props, stats: state.page.stats, customProps: state.page.customProps || [], paperSrc: state.page.paperSrc, setup: state.page.setup || {}, docState, sources: state.page.sources || null, ccs: lastCcs, ccText: ccDisplay });
-  if (id === 'xml') return (await F()).docxToFlatXml(docx);
-  if (['docm', 'dotx', 'dotm'].includes(id)) return (await F()).docxAs(docx, id);
-  return docx;
+  let out = docx;
+  try { out = await (await import('./formats18.js')).postDocx(out); } catch (e) { console.warn('postDocx', e); }
+  if (id === 'xml') return (await F()).docxToFlatXml(out);
+  if (id === 'strict') return (await import('../io/formats2.js')).transitionalToStrict(out);
+  if (['docm', 'dotx', 'dotm'].includes(id)) out = await (await F()).docxAs(out, id);
+  return (await import('./sec20.js')).encryptIfNeeded(out);
 }
 
 /** PDF: στην εφαρμογή Windows γράφεται κατευθείαν σε αρχείο· στον browser μέσω εκτύπωσης. */
@@ -387,7 +399,7 @@ export function init() {
   document.addEventListener('drop', async (e) => {
     const f = e.dataTransfer?.files?.[0];
     if (!f || f.type.startsWith('image/')) return;
-    if (!/\.(docx|docm|dotx|dotm|doc|txt|html?|md)$/i.test(f.name)) return;
+    if (!/\.(docx|docm|dotx|dotm|doc|txt|html?|md|rtf|odt|xml|mht|mhtml)$/i.test(f.name)) return;
     e.preventDefault();
     if (!(await confirmDiscard())) return;
     loadFile({ name: f.name, path: null, data: await f.arrayBuffer() });

@@ -1630,3 +1630,53 @@ body.ribbon-min:not(.ribbon-peek) .ribbon { display: none; }
 body.ribbon-min.ribbon-peek .ribbon { position: absolute; left: 0; right: 0; z-index: 900; box-shadow: 0 8px 20px rgba(0,0,0,.18); }
 .keytip { position: fixed; z-index: 5000; min-width: 16px; padding: 0 3px; height: 16px; line-height: 16px; text-align: center; font: 600 11px/16px "Segoe UI", sans-serif; background: #2b2b2b; color: #fff; border-radius: 3px; box-shadow: 0 1px 3px rgba(0,0,0,.4); pointer-events: none; }
 .ProseMirror img[data-decorative] { outline: 1px dotted rgba(128,128,128,.4); }
+
+/* §17 σχέδιο/μελάνι */
+.ink-tools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 8px; max-width: 900px; }
+.ink-stage { position: relative; border: 1px solid var(--border); background: #fff; overflow: auto; max-width: 86vw; max-height: 62vh; background-image: linear-gradient(45deg, #f4f4f4 25%, transparent 25%, transparent 75%, #f4f4f4 75%), linear-gradient(45deg, #f4f4f4 25%, transparent 25%, transparent 75%, #f4f4f4 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+.ink-stage #inkSvg { position: absolute; inset: 0; pointer-events: none; line-height: 0; }
+.ink-stage canvas { position: relative; display: block; touch-action: none; cursor: crosshair; }
+.ink-pen { padding: 2px 4px; } .ink-pen.on { background: var(--hover, #e6eefb); }
+body.ink-hidden .ProseMirror img[data-ink] { visibility: hidden; }
+@media print { body.ink-noprint .ProseMirror img[data-ink] { display: none !important; } }
+.lk-table { width: 100%; min-width: 520px; } .lk-table td { vertical-align: top; }
+.enc-prev { max-height: 160px; overflow: auto; background: var(--hover, #f4f6fa); padding: 8px; font-size: 12px; white-space: pre-wrap; min-width: 520px; }
+
+/* §19 προσαρμογή και διεπαφή */
+.tellme { position: fixed; top: 48px; left: 50%; transform: translateX(-50%); width: 520px; z-index: 4000; background: var(--panel, #fff); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.25); padding: 8px; }
+.tellme input { width: 100%; padding: 8px 10px; font-size: 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg, #fff); color: var(--text); }
+.tm-res { max-height: 360px; overflow: auto; margin-top: 6px; }
+.tm-h { font-size: 11px; color: var(--muted, #888); padding: 6px 8px 2px; text-transform: uppercase; letter-spacing: .04em; }
+.tm-item { padding: 6px 10px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
+.tm-item.on, .tm-item:hover { background: var(--hover, #eef3fb); }
+.tellme-pill { margin-left: 6px; }
+.hlp-res { max-height: 50vh; overflow: auto; margin-top: 8px; min-width: 520px; } .hlp-res details { padding: 6px 0; border-bottom: 1px solid var(--border); } .hlp-res summary { cursor: pointer; font-weight: 600; }
+.ribbon { position: relative; } .rb-mode { position: absolute; right: 6px; bottom: 4px; } .rb-mode > .btn { opacity: .6; } .rb-mode > .btn:hover { opacity: 1; }
+body.ribbon-auto .tabs, body.ribbon-auto .ribbon { display: none; }
+body.ribbon-auto.ribbon-auto-show .tabs { display: flex; } body.ribbon-auto.ribbon-auto-show .ribbon { display: block; position: absolute; left: 0; right: 0; z-index: 900; box-shadow: 0 8px 20px rgba(0,0,0,.18); }
+body.ribbon-simple .ribbon .group > label { display: none; }
+body.ribbon-simple .ribbon .btn.big { flex-direction: row; min-height: 0; height: 30px; }
+body.ribbon-simple .ribbon .btn.big svg { width: 16px; height: 16px; }
+body.ribbon-simple .ribbon .col { flex-direction: row; }
+body.touch-mode .btn, body.touch-mode .qbtn, body.touch-mode .tab { padding-top: 6px !important; padding-bottom: 6px !important; min-height: 34px; }
+body.touch-mode .menu button { padding: 9px 14px; }
+body.no-page-gap .rm-pagination-gap { height: 2px !important; min-height: 2px !important; background: #ccc; }
+body.hide-highlight .ProseMirror mark { background: transparent !important; color: inherit; }
+body.field-shade-always .ProseMirror .doc-field, body.field-shade-always .ProseMirror .merge-field { background: #d9d9d9; }
+body.field-shade-never .ProseMirror .doc-field, body.field-shade-never .ProseMirror .merge-field { background: none; }
+body.bm-brackets .ProseMirror .bookmark::before { content: "I"; color: #808080; font-weight: 700; font-family: monospace; }
+body.crop-marks .rm-page-header, body.crop-marks .rm-page-footer { position: relative; }
+body.crop-marks .ProseMirror { background-image: linear-gradient(#999, #999), linear-gradient(#999, #999), linear-gradient(#999, #999), linear-gradient(#999, #999); background-repeat: no-repeat; background-size: 1px 22px, 22px 1px, 1px 22px, 22px 1px; background-position: calc(var(--ml, 96px) - 1px) calc(var(--mt, 96px) - 22px), calc(var(--ml, 96px) - 22px) calc(var(--mt, 96px) - 1px), calc(100% - var(--mr, 96px)) calc(var(--mt, 96px) - 22px), calc(100% - var(--mr, 96px) + 1px) calc(var(--mt, 96px) - 1px); }
+body.pic-placeholders .ProseMirror img { opacity: 0; } body.pic-placeholders .ProseMirror [data-resize-container], body.pic-placeholders .ProseMirror img { outline: 1px solid #999; background: #f0f0f0; }
+body.no-scrollbars #canvas::-webkit-scrollbar { display: none; } body.no-scrollbars #canvas { scrollbar-width: none; }
+body.kb-pick [data-cmd] { cursor: crosshair !important; }
+.cr-grid { min-width: 720px; } .cr-tabs { max-height: 300px; overflow: auto; } .cr-row { display: flex; gap: 6px; align-items: center; margin: 2px 0; } .cr-row input[type=text] { flex: 1; }
+
+/* §20 ασφάλεια */
+.sec-bar { display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-size: 13px; border-bottom: 1px solid rgba(0,0,0,.1); }
+.sec-bar.pv { background: #fff4ce; color: #3b2f00; } .sec-bar.final { background: #fff4ce; color: #3b2f00; } .sec-bar.ro { background: #e8f0fe; color: #0b2a5b; }
+.sec-bar b { letter-spacing: .03em; } .sec-bar span { flex: 1; } .sec-bar .sb-x { background: none; border: 0; font-size: 16px; cursor: pointer; color: inherit; }
+.sec-bar svg { width: 16px; height: 16px; }
+#protectMenu button { text-align: left; white-space: normal; } #protectMenu small { color: var(--muted, #777); }
+.tc-list code { font-size: 12px; }
+.err { color: #c62828; }

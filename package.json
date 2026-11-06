@@ -1,6 +1,6 @@
 {
   "name": "grafida",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "description": "Γραφίδα — ελαφρύς επεξεργαστής κειμένου",
   "scripts": {
     "dev": "vite",
@@ -30,6 +30,7 @@
     "@tiptap/extension-text-style": "^3.33.0",
     "@tiptap/pm": "^3.33.0",
     "@tiptap/starter-kit": "^3.33.0",
+    "cfb": "^1.2.2",
     "docx": "^9.15.2",
     "jszip": "^3.10.2",
     "lucide": "^1.70.0",
@@ -37,7 +38,8 @@
     "pptxgenjs": "^4.0.1",
     "qrcode-generator": "^2.0.4",
     "temml": "^0.14.0",
-    "tiptap-pagination-plus": "^3.1.0"
+    "tiptap-pagination-plus": "^3.1.0",
+    "utif": "^3.1.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.4",

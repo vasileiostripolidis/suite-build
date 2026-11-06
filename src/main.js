@@ -34,6 +34,10 @@ import { init as initEditing12 } from './ui/editing12.js';
 import { init as initCollab13 } from './ui/collab13.js';
 import { init as initLang15 } from './ui/lang15.js';
 import { init as initA11y16 } from './ui/a11y16.js';
+import { init as initDraw17 } from './ui/draw17.js';
+import { init as initFormats18 } from './ui/formats18.js';
+import { init as initCustomize19 } from './ui/customize19.js';
+import { init as initSec20 } from './ui/sec20.js';
 import { highlightActiveComment, refreshSidesSoon } from './ui/panes.js';
 import { renderReviewPaneSoon } from './ui/review.js';
 import * as P from './core/platform.js';
@@ -98,6 +102,10 @@ initEditing12();
 initCollab13();
 initLang15();
 initA11y16();
+initDraw17();
+initFormats18();
+initCustomize19();
+initSec20();
 
 if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands, pdfTools: () => import('./ui/print.js').then((m) => m.pdfTools), pdfLib: () => import('pdf-lib'), docx: async () => ({ ...(await import('./io/docx-export.js')), ...(await import('./io/docx-import.js')) }), pageForExport: () => import('./ui/file.js').then((m) => m.pageForExport?.()) };
 /* ================= Startup ================= */
