@@ -73,7 +73,8 @@ jobs:
           cp src-tauri/target/release/bundle/nsis/*-setup.exe src-tauri/target/release/bundle/nsis/*-setup.exe.sig /tmp/out/v$VER/
           git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
           git fetch origin builds || true
-          if git rev-parse --verify origin/builds >/dev/null 2>&1; then git checkout -B builds origin/builds; else git checkout --orphan builds; git rm -rf . >/dev/null; fi
+          git stash -u >/dev/null 2>&1 || true
+          if git rev-parse --verify origin/builds >/dev/null 2>&1; then git checkout -f -B builds origin/builds; else git checkout -f --orphan builds; git rm -rf . >/dev/null; fi
           git clean -fdx -e node_modules -e src-tauri/target >/dev/null || true
           mkdir -p "v$VER" && cp /tmp/out/v$VER/* "v$VER/"
           git add "v$VER" && git commit -m "Build v$VER" && git push origin builds
