@@ -1,0 +1,212 @@
+// Χάρακες όπως στο Word.
+// Οριζόντιος: γκρι περιθώρια, αρίθμηση από το αριστερό περιθώριο, σημάδια εσοχών της τρέχουσας παραγράφου
+// (πρώτη γραμμή ▽, προεξοχή △, αριστερή εσοχή ▭, δεξιά εσοχή △) που σέρνονται, και όρια περιθωρίων που σέρνονται.
+// Κατακόρυφος: πάνω/κάτω περιθώριο κάθε σελίδας, με όρια που σέρνονται.
+import { $, ch, commands, state, store } from '../app/context.js';
+import { editor } from '../app/editor.js';
+import { setDirty } from '../app/ui.js';
+import { pageCount } from './home.js';
+import { applyPage, pageDims } from './page.js';
+
+const H = 24; // ύψος οριζόντιου χάρακα
+const GAP = 28; // κενό ανάμεσα στις σελίδες
+const MIN_TEXT = 72; // ελάχιστο πλάτος/ύψος κειμένου (px)
+
+const unitPx = () => (store.get('unit', 'cm') === 'in' ? 96 : 96 / 2.54);
+const fmt = (px) => {
+  const inch = store.get('unit', 'cm') === 'in';
+  return (px / (inch ? 96 : 96 / 2.54)).toFixed(2).replace(/\.?0+$/, '').replace('.', ',') + (inch ? '″' : ' cm');
+};
+const colors = () => {
+  const dark = document.documentElement.classList.contains('dark');
+  return dark
+    ? { margin: '#2b2b2b', text: '#3a3a3a', tick: '#a8a8a8', mark: '#d0d0d0', markEdge: '#6a6a6a', accent: '#6ea8ff' }
+    : { margin: '#dde3ec', text: '#ffffff', tick: '#5f6b80', mark: '#ffffff', markEdge: '#6b7a90', accent: '#1b5cb8' };
+};
+
+/** Εσοχές της παραγράφου στον κέρσορα, σε px: L αριστερά, F πρώτη γραμμή (σχετικά με L), R δεξιά. */
+function currentIndents() {
+  const p = editor.state.selection.$from.parent;
+  const a = p.isTextblock ? p.attrs : {};
+  return { L: (a.indent || 0) * 48, F: ((a.firstLine || 0) * 4) / 3, R: ((a.indentRight || 0) * 4) / 3 };
+}
+
+/* ---------------- Οριζόντιος ---------------- */
+let hDrag = null;
+let queued = false;
+export function drawRuler() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; paintH(); });
+}
+function paintH() {
+  const cv = $('#ruler'); if (!cv) return;
+  const d = pageDims(); const z = state.zoom / 100; const c = colors();
+  const W = Math.round(d.w * z); const dpr = window.devicePixelRatio || 1;
+  if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const ml = hDrag?.ml ?? d.ml; const mr = hDrag?.mr ?? d.mr;
+  g.fillStyle = c.margin; g.fillRect(0, 0, W, H);
+  g.fillStyle = c.text; g.fillRect(ml * z, 3, (d.w - ml - mr) * z, H - 6);
+  // υποδιαιρέσεις: αρίθμηση από το αριστερό περιθώριο, προς τις δύο κατευθύνσεις
+  g.fillStyle = c.tick; g.strokeStyle = c.tick; g.lineWidth = 1;
+  g.font = '9px "Segoe UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const step = unitPx() / 4;
+  for (let i = -Math.floor(ml / step); ml + i * step <= d.w; i++) {
+    const x = Math.round((ml + i * step) * z) + 0.5;
+    if (i % 4 === 0) { const n = Math.abs(i / 4); if (n) g.fillText(String(n), x, H / 2); }
+    else { const h = i % 2 ? 2 : 5; g.beginPath(); g.moveTo(x, H / 2 - h / 2); g.lineTo(x, H / 2 + h / 2); g.stroke(); }
+  }
+  // σημάδια εσοχών
+  const ind = hDrag?.ind || currentIndents();
+  const xL = (ml + ind.L) * z; const xF = (ml + ind.L + ind.F) * z; const xR = (d.w - mr - ind.R) * z;
+  g.fillStyle = c.mark; g.strokeStyle = c.markEdge;
+  const tri = (x, down) => {
+    g.beginPath();
+    if (down) { g.moveTo(x - 5, 0.5); g.lineTo(x + 5, 0.5); g.lineTo(x, 7); }
+    else { g.moveTo(x - 5, 14); g.lineTo(x + 5, 14); g.lineTo(x, 7.5); }
+    g.closePath(); g.fill(); g.stroke();
+  };
+  tri(xF, true); tri(xL, false);
+  g.fillRect(xL - 5, 14.5, 10, 6); g.strokeRect(xL - 5 + 0.5, 14.5, 9, 6);
+  tri(xR, false);
+}
+
+function hitH(e) {
+  const cv = $('#ruler'); const r = cv.getBoundingClientRect();
+  const z = state.zoom / 100; const d = pageDims(); const ind = currentIndents();
+  const x = (e.clientX - r.left) / z; const y = e.clientY - r.top;
+  const near = (v) => Math.abs(x - v) <= 6 / z;
+  const xL = d.ml + ind.L; const xF = xL + ind.F; const xR = d.w - d.mr - ind.R;
+  // όπως στο Word: ▽ πάνω = πρώτη γραμμή, △ κάτω = προεξοχή, ▭ = αριστερή εσοχή,
+  // η λωρίδα ανάμεσα στα τρίγωνα πάνω στο όριο γκρι/λευκού = περιθώριο
+  if (y <= 7 && near(xF)) return 'first';
+  if (y >= 15 && near(xL)) return 'left';
+  if (y >= 11 && near(xL)) return 'hanging';
+  if (y >= 11 && near(xR)) return 'right';
+  if (Math.abs(x - d.ml) <= 4 / z) return 'ml';
+  if (Math.abs(x - (d.w - d.mr)) <= 4 / z) return 'mr';
+  if (y > 7 && near(xL)) return 'hanging';
+  if (y > 7 && near(xR)) return 'right';
+  return null;
+}
+const TIPS = { first: 'Εσοχή πρώτης γραμμής', hanging: 'Προεξοχή', left: 'Αριστερή εσοχή', right: 'Δεξιά εσοχή', ml: 'Αριστερό περιθώριο', mr: 'Δεξί περιθώριο' };
+
+/* ---------------- Κατακόρυφος ---------------- */
+let vDrag = null;
+export function drawVRuler() {
+  const cv = $('#vruler'); if (!cv || $('#vrulerWrap').hidden) return;
+  const d = pageDims(); const z = state.zoom / 100; const c = colors();
+  const total = pageCount(); const stride = d.h + GAP;
+  const Hh = Math.round((total * stride - GAP) * z);
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = 22 * dpr; cv.height = Math.min(Hh, 32000) * dpr; cv.style.width = '22px'; cv.style.height = Hh + 'px';
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const mt = vDrag?.mt ?? d.mt; const mb = vDrag?.mb ?? d.mb;
+  g.font = '9px "Segoe UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const step = unitPx() / 4;
+  for (let p = 0; p < total; p++) {
+    const y0 = p * stride * z; const ph = d.h * z;
+    g.fillStyle = c.margin; g.fillRect(0, y0, 22, ph);
+    g.fillStyle = c.text; g.fillRect(3, y0 + mt * z, 16, ph - (mt + mb) * z);
+    g.fillStyle = c.tick; g.strokeStyle = c.tick;
+    for (let i = -Math.floor(mt / step); mt + i * step <= d.h; i++) {
+      const y = Math.round(y0 + (mt + i * step) * z) + 0.5;
+      if (i % 4 === 0) { const n = Math.abs(i / 4); if (n) g.fillText(String(n), 11, y); }
+      else { const w = i % 2 ? 2 : 5; g.beginPath(); g.moveTo(11 - w / 2, y); g.lineTo(11 + w / 2, y); g.stroke(); }
+    }
+  }
+}
+function hitV(e) {
+  const cv = $('#vruler'); const r = cv.getBoundingClientRect();
+  const z = state.zoom / 100; const d = pageDims(); const stride = d.h + GAP;
+  const yPage = (e.clientY - r.top) / z; const p = Math.floor(yPage / stride); const y = yPage - p * stride;
+  if (Math.abs(y - d.mt) <= 4 / z) return { kind: 'mt', page: p };
+  if (Math.abs(y - (d.h - d.mb)) <= 4 / z) return { kind: 'mb', page: p };
+  return null;
+}
+
+/* ---------------- Οδηγός & ετικέτα κατά το σύρσιμο ---------------- */
+let guide; let tip;
+function showGuide(vertical, pos, text, e) {
+  if (!guide) { guide = document.createElement('div'); guide.className = 'ruler-guide'; document.body.appendChild(guide); tip = document.createElement('div'); tip.className = 'ruler-tip'; document.body.appendChild(tip); }
+  const cr = $('#canvas').getBoundingClientRect();
+  guide.hidden = false; tip.hidden = false;
+  guide.classList.toggle('h', !vertical);
+  if (vertical) Object.assign(guide.style, { left: pos + 'px', top: cr.top + 'px', width: '0px', height: cr.height + 'px' });
+  else Object.assign(guide.style, { top: pos + 'px', left: cr.left + 'px', height: '0px', width: cr.width + 'px' });
+  tip.textContent = text;
+  tip.style.left = Math.min(window.innerWidth - 220, e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 16) + 'px';
+}
+const hideGuide = () => { if (guide) { guide.hidden = true; tip.hidden = true; } };
+
+function setMargins(patch) {
+  const d = pageDims();
+  state.page.margins = 'custom';
+  state.page.custom = { t: d.mt, b: d.mb, l: d.ml, r: d.mr, ...patch };
+  applyPage(); setDirty(true);
+}
+
+export function init() {
+  const cv = $('#ruler'); const vcv = $('#vruler');
+  const snap = (v, e) => (e.altKey ? v : Math.round(v / (unitPx() / 8)) * (unitPx() / 8));
+
+  cv.addEventListener('mousemove', (e) => {
+    if (hDrag) return;
+    const k = hitH(e);
+    cv.style.cursor = k === 'ml' || k === 'mr' ? 'col-resize' : k ? 'pointer' : 'default';
+    cv.title = k ? TIPS[k] : 'Διπλό κλικ: Διαμόρφωση σελίδας';
+  });
+  cv.addEventListener('mousedown', (e) => {
+    const kind = hitH(e); if (!kind) return;
+    e.preventDefault();
+    const d = pageDims();
+    hDrag = { kind, ml: d.ml, mr: d.mr, ind: { ...currentIndents() }, start: { ...currentIndents() } };
+    const r = cv.getBoundingClientRect(); const z = state.zoom / 100;
+    const move = (ev) => {
+      const raw = (ev.clientX - r.left) / z; const x = hDrag.ml + snap(raw - hDrag.ml, ev);
+      const s = hDrag.start; const ind = hDrag.ind; let label = '';
+      if (kind === 'ml') { hDrag.ml = Math.max(0, Math.min(d.w - hDrag.mr - MIN_TEXT, snap(raw, ev))); label = fmt(hDrag.ml); }
+      else if (kind === 'mr') { hDrag.mr = Math.max(0, Math.min(d.w - hDrag.ml - MIN_TEXT, d.w - snap(raw, ev))); label = fmt(hDrag.mr); }
+      else if (kind === 'first') { ind.F = Math.max(-s.L, Math.min(x - hDrag.ml - ind.L, d.w - hDrag.ml - hDrag.mr - ind.R - 20 - ind.L)); label = fmt(ind.F); }
+      else if (kind === 'hanging') { const L = Math.max(0, Math.min(x - hDrag.ml, d.w - hDrag.ml - hDrag.mr - ind.R - 20)); ind.F = s.L + s.F - L; ind.L = L; label = fmt(L); }
+      else if (kind === 'left') { ind.L = Math.max(Math.max(0, -s.F), Math.min(x - hDrag.ml, d.w - hDrag.ml - hDrag.mr - ind.R - 20)); label = fmt(ind.L); }
+      else if (kind === 'right') { ind.R = Math.max(0, Math.min(d.w - hDrag.mr - x, d.w - hDrag.ml - hDrag.mr - ind.L - 20)); label = fmt(ind.R); }
+      const gx = r.left + (kind === 'ml' ? hDrag.ml : kind === 'mr' ? d.w - hDrag.mr : kind === 'right' ? d.w - hDrag.mr - ind.R : kind === 'first' ? hDrag.ml + ind.L + ind.F : hDrag.ml + ind.L) * z;
+      showGuide(true, gx, `${TIPS[kind]}: ${label}`, ev);
+      drawRuler();
+    };
+    const up = () => {
+      document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up);
+      hideGuide();
+      const k = hDrag.kind; const ind = hDrag.ind; const dd = hDrag; hDrag = null;
+      if (k === 'ml' || k === 'mr') { if (dd.ml !== d.ml || dd.mr !== d.mr) setMargins({ l: Math.round(dd.ml), r: Math.round(dd.mr) }); else drawRuler(); return; }
+      ch().setParagraphSpacing({ indent: ind.L / 48, firstLine: Math.round(ind.F * 0.75 * 10) / 10 || null, indentRight: Math.round(ind.R * 0.75 * 10) / 10 || null }).run();
+      drawRuler();
+    };
+    document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+  });
+  cv.addEventListener('dblclick', () => commands.pageSetupDialog?.());
+
+  vcv.addEventListener('mousemove', (e) => { if (!vDrag) { const h = hitV(e); vcv.style.cursor = h ? 'row-resize' : 'default'; vcv.title = h ? (h.kind === 'mt' ? 'Πάνω περιθώριο' : 'Κάτω περιθώριο') : ''; } });
+  vcv.addEventListener('mousedown', (e) => {
+    const h = hitV(e); if (!h) return;
+    e.preventDefault();
+    const d = pageDims(); const z = state.zoom / 100; const r = vcv.getBoundingClientRect(); const top = r.top + h.page * (d.h + GAP) * z;
+    vDrag = { mt: d.mt, mb: d.mb };
+    const move = (ev) => {
+      const y = snap((ev.clientY - top) / z, ev);
+      if (h.kind === 'mt') vDrag.mt = Math.max(0, Math.min(d.h - vDrag.mb - MIN_TEXT, y));
+      else vDrag.mb = Math.max(0, Math.min(d.h - vDrag.mt - MIN_TEXT, d.h - y));
+      const yy = top + (h.kind === 'mt' ? vDrag.mt : d.h - vDrag.mb) * z;
+      showGuide(false, yy, `${h.kind === 'mt' ? 'Πάνω' : 'Κάτω'} περιθώριο: ${fmt(h.kind === 'mt' ? vDrag.mt : vDrag.mb)}`, ev);
+      drawVRuler();
+    };
+    const up = () => {
+      document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up);
+      hideGuide(); const v = vDrag; vDrag = null;
+      if (v.mt !== d.mt || v.mb !== d.mb) setMargins({ t: Math.round(v.mt), b: Math.round(v.mb) }); else drawVRuler();
+    };
+    document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+  });
+}

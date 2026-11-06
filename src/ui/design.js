@@ -1,5 +1,5 @@
 // Σχεδίαση: θέματα, χρώματα, γραμματοσειρές, υδατογράφημα, χρώμα/περίγραμμα σελίδας.
-import { $, $$, PAGE_SIZES, cmToPt, commands, defaultPage, escHtml, ptToCm, state, store } from '../app/context.js';
+import { $, $$, PAGE_SIZES, commands, defaultPage, escHtml, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, setDirty, toast } from '../app/ui.js';
 import { citeCfg } from '../editor/references.js';
@@ -76,14 +76,18 @@ export function init() {
     hyphenation: () => { state.page.design.hyphen = !state.page.design.hyphen; applyDesign(); setDirty(true); },
     pageSetupDialog: async () => {
       closeMenus();
-      const cur = ptToCm(pageDims().m * 0.75);
-      const r = await dialog('Διαμόρφωση σελίδας', `<div class="grid2">
-        <div><label>Περιθώρια (cm, όλες οι πλευρές)</label><input type="number" id="psM" step="0.1" min="0.5" max="8" value="${cur.toFixed(2)}"></div>
+      const pd = pageDims(); const cmv = (px) => (px / (96 / 2.54)).toFixed(2);
+      const r = await dialog('Διαμόρφωση σελίδας', `<label>Περιθώρια (cm)</label><div class="grid2">
+        <div><label>Πάνω</label><input type="number" id="psT" step="0.1" min="0" max="15" value="${cmv(pd.mt)}"></div>
+        <div><label>Κάτω</label><input type="number" id="psB" step="0.1" min="0" max="15" value="${cmv(pd.mb)}"></div>
+        <div><label>Αριστερά</label><input type="number" id="psL" step="0.1" min="0" max="15" value="${cmv(pd.ml)}"></div>
+        <div><label>Δεξιά</label><input type="number" id="psR" step="0.1" min="0" max="15" value="${cmv(pd.mr)}"></div></div><div class="grid2">
         <div><label>Προσανατολισμός</label><select id="psO"><option value="portrait">Κατακόρυφος</option><option value="landscape">Οριζόντιος</option></select></div>
         <div><label>Μέγεθος χαρτιού</label><select id="psS">${Object.keys(PAGE_SIZES).map((k) => `<option>${k}</option>`).join('')}</select></div></div>`,
       [{ label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }], (d) => { d.querySelector('#psO').value = state.page.orientation; d.querySelector('#psS').value = state.page.size; });
       if (r !== 'ok') return;
-      state.page.margins = 'custom'; state.page.custom = Math.round((cmToPt(+$('#psM').value) / 0.75)); state.page.orientation = $('#psO').value; state.page.size = $('#psS').value;
+      const px = (id) => Math.round(Math.max(0, +$(id).value || 0) * (96 / 2.54));
+      state.page.margins = 'custom'; state.page.custom = { t: px('#psT'), b: px('#psB'), l: px('#psL'), r: px('#psR') }; state.page.orientation = $('#psO').value; state.page.size = $('#psS').value;
       applyPage(); setDirty(true);
     },
   });

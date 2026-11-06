@@ -72,7 +72,7 @@ async function smartArtDialog(existing) {
   if (r !== 'ok') return;
   data = { kind: data.kind, items: $('#saItems').value.split('\n').filter((x) => x.trim()), color: $('#saColor').value };
   const svg = smartArtSvg(data.kind, data.items, data.color);
-  const w = Math.min(+svg.match(/width="(\d+)"/)[1], pageDims().w - 2 * pageDims().m);
+  const w = Math.min(+svg.match(/width="(\d+)"/)[1], pageDims().w - pageDims().ml - pageDims().mr);
   if (existing) ch().updateAttributes('image', { src: svgToDataUrl(svg), smartart: JSON.stringify(data), width: w, height: null }).run();
   else ch().setImage({ src: svgToDataUrl(svg), width: w }).updateAttributes('image', { smartart: JSON.stringify(data), alt: data.items.join(', ') }).run();
 }

@@ -23,6 +23,9 @@
     "core:window:allow-is-maximized",
     "core:webview:allow-create-webview-window",
     "core:window:allow-create",
-    "opener:allow-open-url"
+    "opener:allow-open-url",
+    "core:window:allow-maximize",
+    "core:window:allow-set-size",
+    "core:window:allow-set-position"
   ]
 }

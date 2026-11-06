@@ -74,7 +74,7 @@ export function init() {
     lang: (v) => { state.lang = v; editor.view.dom.setAttribute('lang', v); $('#stLang').textContent = { el: 'Ελληνικά', en: 'English', de: 'Deutsch', fr: 'Français', es: 'Español', it: 'Italiano' }[v]; toast('Η γλώσσα επιμέλειας άλλαξε. Ο ορθογραφικός έλεγχος χρησιμοποιεί τα λεξικά των Windows.'); },
     frameSet: (v) => ch().updateAttributes('image', { frame: v || null }).run(),
     imgSize: (v) => {
-      const d = pageDims(); const w = Math.round(((d.w - 2 * d.m) * +v) / 100);
+      const d = pageDims(); const w = Math.round(((d.w - d.ml - d.mr) * +v) / 100);
       const n = editor.state.selection.node; if (!n) return;
       const ratio = n.attrs.height && n.attrs.width ? n.attrs.height / n.attrs.width : null;
       ch().updateAttributes('image', { width: w, height: ratio ? Math.round(w * ratio) : null }).run();

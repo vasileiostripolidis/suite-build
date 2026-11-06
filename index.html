@@ -866,7 +866,7 @@
         <label>Ζουμ</label>
       </div>
       <div class="group">
-        <div class="row"><button class="btn big" data-cmd="theme"><i data-lucide="moon"></i><span>Σκούρο θέμα</span></button></div>
+        <div class="row"><button class="btn big" data-cmd="theme"><i data-lucide="moon"></i><span>Σκούρο θέμα</span></button><button class="btn big" data-cmd="switchModes" title="Εναλλαγή της σελίδας ανάμεσα σε σκούρο και λευκό χρώμα"><i data-lucide="contrast"></i><span>Εναλλαγή λειτουργιών</span></button></div>
         <label>Θέμα</label>
       </div>
       <div class="group">
@@ -1166,7 +1166,8 @@
               <h3>Προσωποποίηση</h3>
               <div class="setting"><div><b>Όνομα χρήστη</b><small>Εμφανίζεται στα σχόλια και στις παρακολουθούμενες αλλαγές.</small></div><input id="userName" class="select" style="width:220px" /></div>
               <div class="setting"><div><b>Αρχικά</b></div><input id="userInitials" class="select" style="width:80px" maxlength="4" /></div>
-              <div class="setting"><div><b>Θέμα εφαρμογής</b></div><select id="appTheme" class="select"><option value="light">Φωτεινό</option><option value="dark">Σκούρο</option><option value="system">Όπως το σύστημα</option></select></div>
+              <div class="setting"><div><b>Θέμα εφαρμογής</b></div><select id="appTheme" class="select"><option value="system">Χρήση ρύθμισης συστήματος</option><option value="light">Λευκό</option><option value="gray">Σκούρο γκρι</option><option value="black">Μαύρο</option></select></div>
+              <div class="setting"><div><b>Να μην αλλάζει ποτέ το χρώμα σελίδας του εγγράφου</b><small>Με σκούρο θέμα, η σελίδα μένει λευκή. Μπορείς να την αλλάζεις και από Προβολή → Εναλλαγή λειτουργιών.</small></div><label class="switch"><input type="checkbox" id="optNeverPageDark" /><span></span></label></div>
               <h3>Επιλογές διασύνδεσης χρήστη</h3>
               <div class="setting"><div><b>Εμφάνιση μίνι γραμμής εργαλείων κατά την επιλογή</b><small>Μικρή γραμμή με τις βασικές εντολές πάνω από το επιλεγμένο κείμενο.</small></div><label class="switch"><input type="checkbox" id="optMiniBar" checked /><span></span></label></div>
               <div class="setting"><div><b>Εμφάνιση της αρχικής οθόνης κατά την εκκίνηση</b></div><label class="switch"><input type="checkbox" id="optStartScreen" /><span></span></label></div>
@@ -1251,17 +1252,28 @@
   </div>
 
   <div class="mini-toolbar" id="miniBar" hidden>
-    <button data-cmd="bold" title="Έντονα"><i data-lucide="bold"></i></button>
-    <button data-cmd="italic" title="Πλάγια"><i data-lucide="italic"></i></button>
-    <button data-cmd="underline" title="Υπογράμμιση"><i data-lucide="underline"></i></button>
-    <button data-cmd="applyHighlight" title="Επισήμανση"><i data-lucide="highlighter"></i></button>
-    <button data-cmd="applyColor" title="Χρώμα"><i data-lucide="baseline"></i></button>
-    <button data-cmd="growFont" title="Μεγαλύτερο"><span class="txt-ico">A<sup>▲</sup></span></button>
-    <button data-cmd="shrinkFont" title="Μικρότερο"><span class="txt-ico">A<sup>▼</sup></span></button>
-    <span class="mb-sep"></span>
-    <button data-cmd="addComment" title="Σχόλιο"><i data-lucide="message-square-plus"></i></button>
-    <button data-cmd="link" title="Σύνδεσμος"><i data-lucide="link"></i></button>
-    <button data-cmd="claudeOnSelection" title="Ρώτα το Claude"><i data-lucide="sparkles"></i></button>
+    <div class="mb-row">
+      <input id="mbFont" class="mb-font" list="defaultFontList" title="Γραμματοσειρά" spellcheck="false" />
+      <select id="mbSize" class="mb-size" title="Μέγεθος γραμματοσειράς"></select>
+      <button data-cmd="growFont" title="Αύξηση μεγέθους"><span class="txt-ico">A<sup>▲</sup></span></button>
+      <button data-cmd="shrinkFont" title="Μείωση μεγέθους"><span class="txt-ico">A<sup>▼</sup></span></button>
+      <button data-cmd="painter" title="Πινέλο μορφοποίησης"><i data-lucide="paintbrush"></i></button>
+      <select id="mbStyle" class="mb-style" title="Στυλ"><option value="p">Κανονικό</option><option value="h1">Επικεφαλίδα 1</option><option value="h2">Επικεφαλίδα 2</option><option value="h3">Επικεφαλίδα 3</option><option value="title">Τίτλος</option><option value="subtitle">Υπότιτλος</option><option value="quote">Απόσπασμα</option><option value="nospacing">Χωρίς διάστιχο</option></select>
+    </div>
+    <div class="mb-row">
+      <button data-cmd="bold" title="Έντονα (Ctrl+B)"><i data-lucide="bold"></i></button>
+      <button data-cmd="italic" title="Πλάγια (Ctrl+I)"><i data-lucide="italic"></i></button>
+      <button data-cmd="underline" title="Υπογράμμιση (Ctrl+U)"><i data-lucide="underline"></i></button>
+      <button data-cmd="applyHighlight" title="Χρώμα επισήμανσης κειμένου"><i data-lucide="highlighter"></i></button>
+      <button data-cmd="applyColor" title="Χρώμα γραμματοσειράς"><i data-lucide="baseline"></i></button>
+      <button data-cmd="bulletList" title="Κουκκίδες"><i data-lucide="list"></i></button>
+      <button data-cmd="orderedList" title="Αρίθμηση"><i data-lucide="list-ordered"></i></button>
+      <button data-cmd="alignCenter" title="Στοίχιση στο κέντρο"><i data-lucide="align-center"></i></button>
+      <span class="mb-sep"></span>
+      <button data-cmd="addComment" title="Νέο σχόλιο"><i data-lucide="message-square-plus"></i></button>
+      <button data-cmd="link" title="Σύνδεσμος"><i data-lucide="link"></i></button>
+      <button data-cmd="claudeOnSelection" title="Ρώτα το Claude"><i data-lucide="sparkles"></i></button>
+    </div>
   </div>
   <div class="toasts" id="toasts"></div>
   <dialog id="dlg"><form method="dialog" class="dlg"><h3 id="dlgTitle"></h3><div id="dlgBody"></div><div class="dlg-actions" id="dlgActions"></div></form></dialog>

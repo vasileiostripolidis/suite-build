@@ -8,7 +8,9 @@ import { hasPendingUpdate, installPending, scheduleUpdates } from './core/update
 import { layoutPageBreaks } from './editor/layout.js';
 import { clearDraft, confirmDiscard, loadFile, noteChange, serialize, setDocContent, updateUI } from './ui/file.js';
 import { refreshPages, refreshStatus, refreshToolbar, refreshWordsSoon } from './ui/home.js';
-import { applyPage, drawVRulerSoon, editHeaderFooter, setTheme, setZoom } from './ui/page.js';
+import { applyPage, applyTheme, drawRuler, drawVRulerSoon, editHeaderFooter, setZoom } from './ui/page.js';
+import { init as initRuler } from './ui/ruler.js';
+import { init as initContextMenu } from './ui/contextmenu.js';
 import { highlightActiveComment, refreshSidesSoon } from './ui/panes.js';
 import { renderReviewPaneSoon } from './ui/review.js';
 import * as P from './core/platform.js';
@@ -48,6 +50,8 @@ initMailings();
 initOptions();
 initRibbon();
 initPrint();
+initRuler();
+initContextMenu();
 
 if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands };
 /* ================= Startup ================= */
@@ -56,16 +60,21 @@ hooks.update = () => {
   refreshWordsSoon(); refreshPages(); refreshSidesSoon(); renderReviewPaneSoon(); drawVRulerSoon();
   layoutPageBreaks(editor);
 };
-hooks.selection = () => { refreshToolbar(); highlightActiveComment(); if (editor.state.selection.empty) $('#miniBar').hidden = true; };
-hooks.transaction = ({ transaction }) => { refreshToolbar(); if (transaction.getMeta('pageBreakLayout')) refreshPages(); };
+hooks.selection = () => { refreshToolbar(); drawRuler(); highlightActiveComment(); if (editor.state.selection.empty) $('#miniBar').hidden = true; };
+hooks.transaction = ({ transaction }) => { refreshToolbar(); if (transaction.docChanged) drawRuler(); if (transaction.getMeta('pageBreakLayout')) refreshPages(); };
 hooks.headerClick = () => editHeaderFooter('header');
 hooks.footerClick = () => editHeaderFooter('footer');
 (async function start() {
   icons();
-  if (P.isDesktop) $('#winctl').hidden = false;
+  if (P.isDesktop) { $('#winctl').hidden = false; P.fitWindowToScreen(); }
   else $$('[data-tauri-drag-region]').forEach((el) => el.removeAttribute('data-tauri-drag-region'));
   $('#rulerWrap').hidden = !store.get('ruler', true);
-  setTheme(store.get('dark', window.matchMedia?.('(prefers-color-scheme: dark)').matches || false));
+  if (store.get('appTheme', null) == null && store.get('dark', null) != null) store.set('appTheme', store.get('dark') ? 'black' : 'light');
+  applyTheme();
+  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+  // η εκτύπωση βγαίνει πάντα σε λευκό χαρτί
+  window.addEventListener('beforeprint', () => document.documentElement.classList.remove('page-dark'));
+  window.addEventListener('afterprint', applyTheme);
   applyPage(); setZoom(100); refreshToolbar(); refreshStatus();
   $('#appVersion').textContent = await P.appVersion().catch(() => '—');
 

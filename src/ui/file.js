@@ -1,5 +1,5 @@
 // Αρχεία: άνοιγμα, αποθήκευση, εξαγωγή, πρότυπα, πρόσφατα, Backstage, ανάκτηση.
-import { $, $$, commands, defaultPage, escHtml, state, store } from '../app/context.js';
+import { $, $$, MARGINS, commands, defaultPage, escHtml, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { dialog, setDirty, setDocName, toast } from '../app/ui.js';
 import { icons } from '../core/icons.js';
@@ -89,8 +89,13 @@ export async function loadFile(f) {
         state.page.orientation = page.landscape || page.w > page.h ? 'landscape' : 'portrait';
         const short = Math.min(page.w, page.h); const long = Math.max(page.w, page.h);
         state.page.size = Math.abs(short - 12240) < 100 ? (long > 18000 ? 'Legal' : 'Letter') : Math.abs(short - 8391) < 100 ? 'A5' : Math.abs(short - 16838) < 150 ? 'A3' : 'A4';
-        const m = page.margin;
-        state.page.margins = m <= 800 ? 'narrow' : m <= 1100 ? 'moderate' : m >= 2500 ? 'wide' : 'normal';
+        // περιθώρια: προκαθορισμένα αν ταιριάζουν, αλλιώς ακριβώς όπως στο αρχείο
+        const mg = page.margins; const px = (tw) => Math.round(tw / 15);
+        const side = (v, k) => (typeof v === 'number' ? v : v[k]) * 15;
+        const preset = mg && Object.entries(MARGINS).find(([, v]) => ['t', 'b', 'l', 'r'].every((k) => Math.abs(mg[k] - side(v, k)) < 30));
+        if (!mg) state.page.margins = 'normal';
+        else if (preset) state.page.margins = preset[0];
+        else { state.page.margins = 'custom'; state.page.custom = { t: px(mg.t), b: px(mg.b), l: px(mg.l), r: px(mg.r) }; }
         if (page.header) state.page.header = page.header;
         if (page.footer) state.page.footer = page.footer;
         if (page.pageColor) state.page.design.pageColor = page.pageColor;
@@ -133,7 +138,7 @@ export async function loadFile(f) {
 }
 function pageForExport() {
   const d = pageDims();
-  return { wTw: d.wTw, hTw: d.hTw, landscape: d.land, marginTw: d.m * 15, contentWidthPx: d.w - 2 * d.m, header: state.page.header, footer: state.page.footer, design: state.page.design, theme: THEMES[state.page.design?.theme] || THEMES.grafida, props: state.page.props, fieldValues: fieldCtx.values() };
+  return { wTw: d.wTw, hTw: d.hTw, landscape: d.land, marginTw: d.ml * 15, margins: { t: d.mt * 15, b: d.mb * 15, l: d.ml * 15, r: d.mr * 15 }, contentWidthPx: d.w - d.ml - d.mr, header: state.page.header, footer: state.page.footer, design: state.page.design, theme: THEMES[state.page.design?.theme] || THEMES.grafida, props: state.page.props, fieldValues: fieldCtx.values() };
 }
 /** Οι τύποι του «Αποθήκευση ως», με τη σειρά του Word. `read`: η εφαρμογή μπορεί να τον ξανανοίξει. */
 export const SAVE_FORMATS = [

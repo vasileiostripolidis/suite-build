@@ -11,7 +11,7 @@ import { listChanges, resolveChanges } from '../editor/track-changes.js';
 import { closeBackstage, newDoc, openBackstage, openDoc, refreshUser, save, updateUI } from './file.js';
 import { closeFind, openFind, runFind } from './find.js';
 import { colors, currentSize, pageCount, refreshToolbar, tg, useColor } from './home.js';
-import { editHeaderFooter, pageDims, setTheme, setZoom } from './page.js';
+import { applyTheme, editHeaderFooter, pageDims, setZoom } from './page.js';
 import { renderComments, renderNav } from './panes.js';
 import * as P from '../core/platform.js';
 
@@ -185,7 +185,8 @@ export function init() {
     zoomIn: () => setZoom(state.zoom + 10), zoomOut: () => setZoom(state.zoom - 10), zoom100: () => setZoom(100),
     zoomWidth: () => setZoom(Math.floor((($('#canvas').clientWidth - 60) / pageDims().w) * 10) * 10),
     focus: () => { document.body.classList.toggle('focus-mode'); if (document.body.classList.contains('focus-mode')) toast('Λειτουργία εστίασης. Πάτησε Esc για έξοδο.'); },
-    theme: () => setTheme(!document.documentElement.classList.contains('dark')),
+    theme: () => { store.set('appTheme', document.documentElement.classList.contains('dark') ? 'light' : 'black'); state.pageMode = 'auto'; applyTheme(); },
+    switchModes: () => { state.pageMode = document.documentElement.classList.contains('page-dark') ? 'light' : 'dark'; applyTheme(); },
     closeBackstage,
     checkUpdates: () => checkForUpdates(updateUI, true).then(() => openBackstage('settings')),
     winMin: () => winCall('minimize'), winMax: () => winCall('toggleMaximize'), winClose: () => winCall('close'),

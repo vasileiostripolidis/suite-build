@@ -420,7 +420,7 @@ export async function htmlDocToDocx(json, page) {
         ...(i > 0 ? { type: SectionType.CONTINUOUS } : {}),
         page: {
           size: { width: page.wTw, height: page.hTw, orientation: page.landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT },
-          margin: { top: page.marginTw, bottom: page.marginTw, left: page.marginTw, right: page.marginTw, header: 708, footer: 708 },
+          margin: { top: page.margins?.t ?? page.marginTw, bottom: page.margins?.b ?? page.marginTw, left: page.margins?.l ?? page.marginTw, right: page.margins?.r ?? page.marginTw, header: 708, footer: 708 },
           ...(pageBorders ? { borders: { ...pageBorders } } : {}),
         },
         ...(sec.cols > 1 ? { column: { count: sec.cols, space: 708, equalWidth: true } } : {}),

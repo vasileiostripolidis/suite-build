@@ -4,11 +4,11 @@ import { dialog, toast } from '../app/ui.js';
 import { acCfg } from '../editor/autocorrect.js';
 import { refreshClaudePane } from './claude.js';
 import { clearDraft, openBackstage, refreshUser, save } from './file.js';
-import { drawRuler, drawVRuler, setTheme } from './page.js';
+import { applyTheme, drawRuler, drawVRuler } from './page.js';
 import * as P from '../core/platform.js';
 
 const OPTS = {
-  userInitials: ['initials', ''], appTheme: ['appTheme', 'system'], optMiniBar: ['miniBar', true], optStartScreen: ['startScreen', false],
+  userInitials: ['initials', ''], appTheme: ['appTheme', 'system'], optNeverPageDark: ['neverPageDark', false], optMiniBar: ['miniBar', true], optStartScreen: ['startScreen', false],
   optMarks: ['alwaysMarks', false], optHidden: ['showHidden', true], optPrintBg: ['printBg', true], optPrintHidden: ['printHidden', false],
   acCaps: ['acCaps', true], acQuotes: ['acQuotes', true], acSymbols: ['acSymbols', true], acList: ['acList', 'κλπ = κ.λπ.\nπχ = π.χ.\nαπο = από\nκαι και = και'],
   autoSaveSec: ['autoSaveSec', '30'], defaultFormat: ['defaultFormat', 'docx'], optRecovery: ['recovery', true], defaultFont: ['defaultFont', 'Calibri'],
@@ -20,7 +20,7 @@ export function loadOptions() {
 }
 function applyOptions() {
   const t = store.get('appTheme', 'system');
-  setTheme(t === 'dark' || (t === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches));
+  applyTheme();
   document.body.classList.toggle('show-marks', !!store.get('alwaysMarks', false));
   document.body.classList.toggle('hide-hidden', !store.get('showHidden', true));
   document.body.classList.toggle('print-no-bg', !store.get('printBg', true));

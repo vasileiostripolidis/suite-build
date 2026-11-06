@@ -566,6 +566,7 @@ export async function docxToHtml(arrayBuffer) {
       h: pgSz ? +wAttr(pgSz, 'h') : 16838,
       landscape: wAttr(pgSz, 'orient') === 'landscape',
       margin: pgMar ? +(wAttr(pgMar, 'left') || 1440) : 1440,
+      margins: pgMar ? { t: Math.abs(+(wAttr(pgMar, 'top') || 1440)), b: Math.abs(+(wAttr(pgMar, 'bottom') || 1440)), l: +(wAttr(pgMar, 'left') || 1440), r: +(wAttr(pgMar, 'right') || 1440) } : null,
       lineNumbers: !!kid(sect, 'lnNumType'),
       pageBorder: kid(sect, 'pgBorders') ? (wAttr(kid(kid(sect, 'pgBorders'), 'top'), 'val') === 'double' ? 'double' : (+wAttr(kid(kid(sect, 'pgBorders'), 'top'), 'sz') || 4) >= 18 ? 'thick' : 'thin') : '',
       pageColor: (() => { const bg = doc.getElementsByTagNameNS(W, 'background')[0]; const c = bg && wAttr(bg, 'color'); return c && c !== 'auto' && c.toUpperCase() !== 'FFFFFF' ? '#' + c : ''; })(),

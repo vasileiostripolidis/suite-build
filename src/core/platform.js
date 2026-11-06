@@ -113,6 +113,17 @@ export async function openUrl(url) {
   window.open(url, '_blank', 'noopener');
 }
 
+/** Αν το παράθυρο είναι μεγαλύτερο από την οθόνη (π.χ. μετά από αλλαγή οθόνης/κλίμακας), το μεγιστοποιεί. */
+export async function fitWindowToScreen() {
+  if (!isDesktop) return;
+  try {
+    const { getCurrentWindow, currentMonitor } = await import('@tauri-apps/api/window');
+    const w = getCurrentWindow(); const m = await currentMonitor(); if (!m) return;
+    const area = m.workArea?.size || m.size; const s = await w.outerSize();
+    if (s.width > area.width + 16 || s.height > area.height + 16) await w.maximize();
+  } catch (e) { console.warn(e); }
+}
+
 export async function appVersion() {
   if (!isDesktop) return 'web';
   const { app } = await T();

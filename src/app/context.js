@@ -15,7 +15,8 @@ export const PAGE_SIZES = {
   A4: [794, 1123, 11906, 16838], Letter: [816, 1056, 12240, 15840], Legal: [816, 1344, 12240, 20160], A5: [559, 794, 8391, 11906],
   A3: [1123, 1587, 16838, 23811], B5: [665, 945, 9978, 14173], Executive: [696, 1008, 10440, 15120], DL: [831, 416, 12474, 6237],
 };
-export const MARGINS = { normal: 96, narrow: 48, moderate: 72, wide: 192 };
+// Προκαθορισμένα περιθώρια όπως στο Word (px στα 96 dpi): Κανονικά, Στενά, Μέτρια, Φαρδιά
+export const MARGINS = { normal: 96, narrow: 48, moderate: { t: 96, b: 96, l: 72, r: 72 }, wide: { t: 96, b: 96, l: 192, r: 192 } };
 export const FONTS = ['Calibri', 'Arial', 'Times New Roman', 'Cambria', 'Georgia', 'Segoe UI', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Garamond', 'Book Antiqua', 'Palatino Linotype', 'Century Gothic', 'Courier New', 'Consolas', 'Comic Sans MS', 'Impact', 'Candara', 'Constantia', 'Corbel', 'Aptos'];
 export const SIZES = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72];
 

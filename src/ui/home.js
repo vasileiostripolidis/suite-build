@@ -167,6 +167,11 @@ function placeMiniBar() {
   const bar = $('#miniBar');
   const { from, to, empty } = editor.state.selection;
   if (empty || !store.get('miniBar', true) || editor.state.selection.node || !editor.isEditable) { bar.hidden = true; return; }
+  const ts = editor.getAttributes('textStyle');
+  $('#mbFont').value = (ts.fontFamily || state.page.design?.bodyFont || 'Calibri').split(',')[0].replace(/["']/g, '');
+  const sz = String(Math.round(currentSize() * 2) / 2); if (![...$('#mbSize').options].some((o) => o.value === sz)) $('#mbSize').add(new Option(sz.replace('.', ','), sz)); $('#mbSize').value = sz;
+  const pa = editor.getAttributes('paragraph');
+  $('#mbStyle').value = editor.isActive('heading') ? 'h' + editor.getAttributes('heading').level : pa.titleStyle ? 'title' : pa.pstyle && [...$('#mbStyle').options].some((o) => o.value === pa.pstyle) ? pa.pstyle : 'p';
   const a = editor.view.coordsAtPos(from); const b = editor.view.coordsAtPos(to);
   bar.hidden = false;
   const x = Math.min(window.innerWidth - bar.offsetWidth - 8, Math.max(8, (a.left + b.left) / 2 - bar.offsetWidth / 2));
@@ -345,5 +350,11 @@ export function init() {
   editor.view.dom.addEventListener('mouseup', () => setTimeout(placeMiniBar, 10));
   document.addEventListener('keyup', (e) => { if (e.shiftKey && e.key.startsWith('Arrow')) placeMiniBar(); });
   $('#canvas').addEventListener('scroll', () => { $('#miniBar').hidden = true; }, { passive: true });
-  $('#miniBar').addEventListener('mousedown', (e) => e.preventDefault());
+  $('#miniBar').addEventListener('mousedown', (e) => { if (!e.target.closest('input, select')) e.preventDefault(); });
+  // μίνι γραμμή: γραμματοσειρά, μέγεθος, στυλ
+  $('#mbSize').innerHTML = SIZES.map((x) => `<option value="${x}">${String(x).replace('.', ',')}</option>`).join('');
+  $('#mbFont').addEventListener('change', (e) => { const f = e.target.value.trim(); if (f) applyFont(f); });
+  $('#mbFont').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.dispatchEvent(new Event('change')); } });
+  $('#mbSize').addEventListener('change', (e) => setFontSize(+e.target.value));
+  $('#mbStyle').addEventListener('change', (e) => applyStyle(e.target.value));
 }
