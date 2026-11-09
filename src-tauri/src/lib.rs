@@ -343,6 +343,75 @@ async fn metafiles_to_png(files: Vec<(String, String)>, scale: f64) -> Result<()
     }
 }
 
+/// Ψηφιακή υπογραφή .docx με πιστοποιητικό των Windows (πρότυπο OPC, System.IO.Packaging του .NET):
+/// εμφανίζει τον επιλογέα πιστοποιητικών των Windows και υπογράφει όλα τα μέρη του πακέτου.
+#[tauri::command]
+async fn opc_sign(path: String, purpose: String) -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let script = r#"$ErrorActionPreference='Stop'
+Add-Type -AssemblyName WindowsBase; Add-Type -AssemblyName System.Security
+$store = New-Object System.Security.Cryptography.X509Certificates.X509Store('My','CurrentUser'); $store.Open('ReadOnly')
+$certs = $store.Certificates.Find('FindByTimeValid',[DateTime]::Now,$false) | Where-Object { $_.HasPrivateKey }
+$col = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2Collection; foreach($c in $certs){ [void]$col.Add($c) }
+if ($col.Count -eq 0) { Write-Output 'NOCERT'; exit 0 }
+$sel = [System.Security.Cryptography.X509Certificates.X509Certificate2UI]::SelectFromCollection($col,'DOC','Επιλέξτε πιστοποιητικό για την ψηφιακή υπογραφή',0)
+if ($sel.Count -eq 0) { Write-Output 'CANCEL'; exit 0 }
+$cert = $sel[0]
+$pkg = [System.IO.Packaging.Package]::Open($env:DOC_SIGN_PATH,'Open','ReadWrite')
+try {
+  $dsm = New-Object System.IO.Packaging.PackageDigitalSignatureManager($pkg)
+  $dsm.CertificateOption = 'InSignaturePart'; $dsm.HashAlgorithm = 'http://www.w3.org/2001/04/xmlenc#sha256'
+  $parts = New-Object 'System.Collections.Generic.List[System.Uri]'
+  foreach($p in $pkg.GetParts()){ if ($p.Uri.OriginalString -notlike '/_xmlsignatures*' -and $p.Uri.OriginalString -notlike '*/_rels/*' -and $p.ContentType -notlike '*digital-signature*') { $parts.Add($p.Uri) } }
+  $sels = New-Object 'System.Collections.Generic.List[System.IO.Packaging.PackageRelationshipSelector]'; $seen = @{}
+  $addSel = { param($src, $rels) foreach($r in $rels){ $k = $src.OriginalString + '|' + $r.RelationshipType; if (-not $seen.ContainsKey($k) -and $r.RelationshipType -notlike '*digital-signature*') { $seen[$k] = 1; $sels.Add((New-Object System.IO.Packaging.PackageRelationshipSelector($src, [System.IO.Packaging.PackageRelationshipSelectorType]::Type, $r.RelationshipType))) } } }
+  & $addSel ([System.IO.Packaging.PackUriHelper]::PackageRootUri) $pkg.GetRelationships()
+  foreach($p in $pkg.GetParts()){ if ($p.Uri.OriginalString -notlike '/_xmlsignatures*' -and $p.Uri.OriginalString -notlike '*/_rels/*') { & $addSel $p.Uri $p.GetRelationships() } }
+  [void]$dsm.Sign($parts,$cert,$sels)
+  Write-Output ('OK|' + $cert.GetNameInfo('SimpleName',$false) + '|' + $cert.Thumbprint)
+} finally { $pkg.Close() }
+"#;
+        let out = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-Command", script])
+            .env("DOC_SIGN_PATH", &path).env("DOC_SIGN_PURPOSE", &purpose)
+            .creation_flags(0x0800_0000)
+            .output().map_err(|e| e.to_string())?;
+        let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if !out.status.success() && text.is_empty() { return Err(String::from_utf8_lossy(&out.stderr).to_string()); }
+        Ok(text)
+    }
+    #[cfg(not(windows))]
+    { let _ = (path, purpose); Err("not supported".into()) }
+}
+
+/// Έλεγχος των υπογραφών OPC ενός .docx: επιστρέφει γραμμές «κατάσταση|υπογράφων|ημερομηνία|αποτύπωμα».
+#[tauri::command]
+async fn opc_verify(path: String) -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let script = r#"$ErrorActionPreference='Stop'
+Add-Type -AssemblyName WindowsBase
+$pkg = [System.IO.Packaging.Package]::Open($env:DOC_SIGN_PATH,'Open','Read')
+try {
+  $dsm = New-Object System.IO.Packaging.PackageDigitalSignatureManager($pkg)
+  foreach($s in $dsm.Signatures){ $v = $s.Verify(); $c = $s.Signer; $n = ''; $t = ''; if ($c) { $c2 = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($c); $n = $c2.GetNameInfo('SimpleName',$false); $t = $c2.Thumbprint; $ok = $c2.Verify() } else { $ok = $false }
+    Write-Output ("$v|$n|$($s.SigningTime.ToString('o'))|$t|$ok") }
+} finally { $pkg.Close() }
+"#;
+        let out = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
+            .env("DOC_SIGN_PATH", &path)
+            .creation_flags(0x0800_0000)
+            .output().map_err(|e| e.to_string())?;
+        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    }
+    #[cfg(not(windows))]
+    { let _ = path; Err("not supported".into()) }
+}
+
 /// Πολιτικές διαχειριστή: %ProgramData%\DOC\policies.json (ή /etc/doc/policies.json) και, στα Windows,
 /// τιμές του μητρώου HKLM/HKCU\SOFTWARE\Policies\DOC (το HKLM υπερισχύει). Επιστρέφει JSON αντικείμενο.
 #[tauri::command]
@@ -535,7 +604,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies, xslt_transform, metafiles_to_png])
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies, xslt_transform, metafiles_to_png, opc_sign, opc_verify])
         .run(tauri::generate_context!())
         .expect("error while running DOC");
 }

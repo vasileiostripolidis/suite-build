@@ -7,6 +7,7 @@ import { editor } from '../app/editor.js';
 import { closeMenus, dialog, setDirty, toast } from '../app/ui.js';
 import { icons } from '../core/icons.js';
 import { svgToDataUrl } from '../graphics/svg.js';
+import * as P from '../core/platform.js';
 
 const enc = new TextEncoder();
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
@@ -114,6 +115,7 @@ async function signDialog(pos = null) {
     <div id="sgImg" hidden><input type="file" id="sgFile" accept="image/*"></div>` : ''}
     <label>Σκοπός υπογραφής ${s?.allowComments || !s ? '' : '(δεν επιτρέπεται από τη γραμμή)'}</label><input type="text" id="sgPurpose" ${s && !s.allowComments ? 'disabled' : ''} placeholder="π.χ. Έγκριση">
     <label>Τίτλος υπογράφοντος</label><input type="text" id="sgTitle" value="${escHtml(s?.title || '')}">
+    ${P.isDesktop ? '<label class="tg"><input type="checkbox" id="sgWin"> Υπογραφή με πιστοποιητικό των Windows (αναγνωρίζεται και από το Word· αποθηκεύει πρώτα το έγγραφο ως .docx)</label>' : ''}
     <p class="muted small">Υπογράφων: <b>${escHtml(store.get('user', '') || 'Χρήστης')}</b> · Αποτύπωμα κλειδιού: <code>${k.fp}</code></p>`,
   [{ label: 'Άκυρο', value: 'cancel' }, { label: 'Υπογραφή', value: 'ok', primary: true }], (d) => {
     if (!s) return;
@@ -139,8 +141,10 @@ async function signDialog(pos = null) {
     const cur = editor.state.doc.nodeAt(pos);
     editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...cur.attrs, ...siglineAttrs(ns) }));
   }
+  const useWin = !!$('#sgWin')?.checked;
   await signDocument({ purpose, title, lineId: s?.id || null, signer: ($('#sgText')?.value || '').trim() || null });
   await refresh(true);
+  if (useWin) return winSign(purpose);
   toast('Το έγγραφο υπογράφηκε ψηφιακά. Αποθήκευσέ το για να κρατηθεί η υπογραφή.');
 }
 
@@ -202,6 +206,35 @@ async function pane() {
   if (!p.hidden) renderPane(await verifyAll());
 }
 
+/* ---------- υπογραφές με πιστοποιητικό των Windows (OPC, συμβατές με το Word) ---------- */
+let opcSigned = false;
+async function winSign(purpose = '') {
+  if (!P.isDesktop) return toast('Χρειάζεται η εφαρμογή των Windows.');
+  if (!state.path || !/\.(docx|docm)$/i.test(state.path)) { toast('Αποθήκευσε πρώτα το έγγραφο ως .docx.'); const ok = await commands.saveAs?.(); if (!ok && !state.path) return; }
+  else await commands.save?.();
+  if (!state.path || !/\.(docx|docm)$/i.test(state.path)) return toast('Η υπογραφή με πιστοποιητικό χρειάζεται αρχείο .docx.');
+  try {
+    const { invoke } = await import('@tauri-apps/api/core'); const r = String(await invoke('opc_sign', { path: state.path, purpose }));
+    if (r === 'NOCERT') return dialog('Ψηφιακή υπογραφή', '<p>Δεν βρέθηκε έγκυρο πιστοποιητικό με ιδιωτικό κλειδί στο χώρο αποθήκευσης πιστοποιητικών των Windows.</p><p class="muted small">Μπορείς να αποκτήσεις ψηφιακό πιστοποιητικό από αρχή πιστοποίησης (π.χ. για πολίτες/επιχειρήσεις) ή να χρησιμοποιήσεις την υπογραφή του DOC.</p>', [{ label: 'OK', value: 'ok', primary: true }]);
+    if (r === 'CANCEL') return;
+    if (r.startsWith('OK|')) { const [, name] = r.split('|'); opcSigned = true; setDirty(false); toast(`Το έγγραφο υπογράφηκε με το πιστοποιητικό «${escHtml(name)}». Οποιαδήποτε αλλαγή και αποθήκευση θα ακυρώσει την υπογραφή.`); await verifyOpc(); return; }
+    toast('Η υπογραφή απέτυχε: ' + escHtml(r), null, true);
+  } catch (e) { toast('Η υπογραφή απέτυχε: ' + escHtml(String(e)), null, true); }
+}
+async function verifyOpc(data = null) {
+  // εμφάνιση των υπογραφών OPC που υπάρχουν στο αρχείο
+  let has = false;
+  try { if (data) { const JSZip = (await import('jszip')).default; const z = await JSZip.loadAsync(data); has = Object.keys(z.files).some((f) => /^_xmlsignatures\//.test(f)); } else has = opcSigned; } catch { /* */ }
+  if (!has) { opcSigned = false; return; }
+  opcSigned = true; let rows = [];
+  if (P.isDesktop && state.path) { try { const { invoke } = await import('@tauri-apps/api/core'); rows = String(await invoke('opc_verify', { path: state.path })).split(/\r?\n/).filter(Boolean).map((l) => { const [v, n, d, t, ok] = l.split('|'); return { valid: /^Success$/i.test(v), signer: n, date: d, fp: t, chain: /true/i.test(ok) }; }); } catch { /* */ } }
+  $('#sigBar')?.remove();
+  const okAll = rows.length && rows.every((r) => r.valid);
+  const txt = !rows.length ? 'Το έγγραφο περιέχει ψηφιακές υπογραφές με πιστοποιητικό (ο έλεγχός τους γίνεται στην εφαρμογή των Windows).' : okAll ? `Υπογραφή από ${rows.map((r) => escHtml(r.signer)).join(', ')}${rows.some((r) => !r.chain) ? ' (το πιστοποιητικό δεν είναι πλήρως αξιόπιστο)' : ''}.` : 'Κάποια υπογραφή δεν είναι έγκυρη: το έγγραφο άλλαξε μετά την υπογραφή.';
+  $('.workspace')?.insertAdjacentHTML('beforebegin', `<div id="sigBar" class="sec-bar ${okAll || !rows.length ? 'sig' : 'sigbad'}"><i data-lucide="signature"></i><b>${okAll ? 'ΥΠΟΓΕΓΡΑΜΜΕΝΟ' : rows.length ? 'ΜΗ ΕΓΚΥΡΗ ΥΠΟΓΡΑΦΗ' : 'ΥΠΟΓΕΓΡΑΜΜΕΝΟ'}</b><span>${txt} Η επεξεργασία θα αφαιρέσει τις υπογραφές.</span><button class="pill sm" id="sigEdit">Επεξεργασία ούτως ή άλλως</button><button class="btn sm sb-x" title="Κλείσιμο">×</button></div>`);
+  $('#sigBar .sb-x').onclick = () => $('#sigBar').remove(); $('#sigEdit').onclick = async () => { const r = await dialog('Επεξεργασία υπογεγραμμένου εγγράφου', '<p>Η επεξεργασία και η αποθήκευση θα αφαιρέσουν τις ψηφιακές υπογραφές. Συνέχεια;</p>', [{ label: 'Όχι', value: 'cancel' }, { label: 'Ναι', value: 'ok', primary: true }]); if (r === 'ok') { opcSigned = false; $('#sigBar').remove(); setLocked(false); } };
+  setLocked(true); icons();
+}
 export function init() {
   Object.assign(commands, {
     signature: () => siglineSetup(), signatureLine: () => siglineSetup(), signDoc: () => signDialog(), signaturesPane: pane,
@@ -214,7 +247,8 @@ export function init() {
   }, true);
   // δεξί κλικ / επεξεργασία ρύθμισης: Shift+διπλό κλικ
   editor.view.dom.addEventListener('dblclick', (e) => { if (!e.shiftKey) return; const img = e.target.closest('img'); if (!img) return; const pos = editor.view.posAtDOM(img.closest('[data-resize-container]') || img, 0); if (editor.state.doc.nodeAt(pos)?.attrs.sigline && !editor.state.doc.nodeAt(pos).attrs.sigline.signed) siglineSetup(pos); });
-  window.addEventListener('doc-opened', () => setTimeout(() => refresh(true), 50));
+  window.addEventListener('doc-opened', (e) => setTimeout(async () => { opcSigned = false; await refresh(true); if (/\.(docx|docm)$/i.test(e.detail?.name || '') && !(state.page.signatures || []).length) verifyOpc(e.detail?.data); }, 60));
+  commands.signWindows = () => winSign('');
   window.addEventListener('doc-new', () => { $('#sigBar')?.remove(); updateStatus([]); });
   // κάρτα Πληροφορίες → Προστασία: «Προσθήκη ψηφιακής υπογραφής»
   const pm = $('#protectMenu'); pm?.insertAdjacentHTML('beforeend', '<button data-cmd="signDoc"><b>Προσθήκη ψηφιακής υπογραφής</b><br><small>Διασφάλιση της ακεραιότητας του εγγράφου με μια αόρατη ψηφιακή υπογραφή.</small></button><button data-cmd="signaturesPane"><b>Προβολή υπογραφών</b><br><small>Έλεγχος των υπογραφών του εγγράφου.</small></button>');
