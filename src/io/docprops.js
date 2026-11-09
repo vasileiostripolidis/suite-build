@@ -34,7 +34,7 @@ function sdtXml(cc, rPr, i, shown) {
 }
 
 /** Γράφει τις ιδιότητες στο .docx που έφτιαξε η βιβλιοθήκη docx. */
-export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [], paperSrc = null, setup = {}, docState = null, sources = null, ccs = null, ccText = null, revs = null } = {}) {
+export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [], paperSrc = null, setup = {}, docState = null, sources = null, ccs = null, ccText = null, revs = null, repeats = null } = {}) {
   const zip = await JSZip.loadAsync(bytes);
   const ser = new XMLSerializer(); const parse = (x) => new DOMParser().parseFromString(x, 'application/xml');
   // core.xml
@@ -104,6 +104,22 @@ export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [
       if (after.startsWith('<w:trPr>')) after = after.replace('</w:trPr>', revTag(r) + '</w:trPr>'); else after = `<w:trPr>${revTag(r)}</w:trPr>` + after;
       docX = docX.slice(0, trStart) + head + after;
     }
+    zip.file('word/document.xml', docX);
+  }
+  // επαναλαμβανόμενες ενότητες → w:sdt με w15:repeatingSection / w15:repeatingSectionItem
+  if (repeats?.length) {
+    let docX = await zip.file('word/document.xml').async('string');
+    const escA = (t) => String(t || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const para = (tok) => new RegExp('<w:p(?: [^>]*)?>(?:(?!</w:p>).)*?<w:t(?: [^>]*)?>\u2060' + tok + '\u2060</w:t>(?:(?!</w:p>).)*?</w:p>', 's');
+    const item = '<w:sdt><w:sdtPr><w15:repeatingSectionItem/></w:sdtPr><w:sdtContent>'; const end = '</w:sdtContent></w:sdt>';
+    let id = 70000;
+    for (let guard = 0; guard < 2000; guard++) {
+      const m = docX.match(new RegExp('<w:p(?: [^>]*)?>(?:(?!</w:p>).)*?<w:t(?: [^>]*)?>\u2060RS(\\d+)\u2060</w:t>(?:(?!</w:p>).)*?</w:p>', 's')); if (!m) break;
+      const r = repeats[+m[1]] || {};
+      docX = docX.replace(m[0], `<w:sdt><w:sdtPr>${r.title ? `<w:alias w:val="${escA(r.title)}"/>` : ''}${r.tag ? `<w:tag w:val="${escA(r.tag)}"/>` : ''}<w:id w:val="${id++}"/><w15:repeatingSection/></w:sdtPr><w:sdtContent>${item}`);
+    }
+    docX = docX.replace(new RegExp(para('RI').source, 'gs'), end + item).replace(new RegExp(para('RE').source, 'gs'), end + end);
+    if (!/xmlns:w15=/.test(docX.slice(0, 4000))) docX = docX.replace('<w:document ', '<w:document xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" ');
     zip.file('word/document.xml', docX);
   }
   // πηγή χαρτιού (δίσκος εκτυπωτή) για την πρώτη και τις υπόλοιπες σελίδες

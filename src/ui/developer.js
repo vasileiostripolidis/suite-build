@@ -162,7 +162,7 @@ function devRibbon() {
   $('[data-panel="view"]').insertAdjacentHTML('afterend', `<div class="panel" data-panel="developer">
     <div class="group"><div class="row"><button class="btn big" data-cmd="macros"><i data-lucide="list-checks"></i><span>Ενέργειες</span></button><div class="col"><button class="btn lbl" data-cmd="macroRecord"><i data-lucide="circle-dot"></i><span>Καταγραφή ενέργειας</span></button><button class="btn lbl" data-cmd="macroSecurity"><i data-lucide="shield-check"></i><span>Ασφάλεια μακροεντολών</span></button></div></div><label>Κώδικας</label></div>
     <div class="group"><div class="row">
-      <div class="col"><div class="ms-row"><button class="btn" data-cmd="ccRich" title="Στοιχείο ελέγχου εμπλουτισμένου κειμένου"><b>Aa</b></button><button class="btn" data-cmd="ccText" title="Στοιχείο ελέγχου απλού κειμένου">Aa</button><button class="btn" data-cmd="ccPicture" title="Στοιχείο ελέγχου εικόνας"><i data-lucide="image"></i></button><button class="btn" data-cmd="ccGallery" title="Στοιχείο ελέγχου συλλογής δομικών στοιχείων"><i data-lucide="blocks"></i></button></div>
+      <div class="col"><div class="ms-row"><button class="btn" data-cmd="ccRich" title="Στοιχείο ελέγχου εμπλουτισμένου κειμένου"><b>Aa</b></button><button class="btn" data-cmd="ccText" title="Στοιχείο ελέγχου απλού κειμένου">Aa</button><button class="btn" data-cmd="ccPicture" title="Στοιχείο ελέγχου εικόνας"><i data-lucide="image"></i></button><button class="btn" data-cmd="ccGallery" title="Στοιχείο ελέγχου συλλογής δομικών στοιχείων"><i data-lucide="blocks"></i></button><button class="btn" data-cmd="ccRepeat" title="Στοιχείο ελέγχου επαναλαμβανόμενης ενότητας"><i data-lucide="list-plus"></i></button></div>
         <div class="ms-row"><button class="btn" data-cmd="ccCheckbox" title="Στοιχείο ελέγχου πλαισίου ελέγχου"><i data-lucide="check"></i></button><button class="btn" data-cmd="ccCombo" title="Στοιχείο ελέγχου σύνθετου πλαισίου"><i data-lucide="list"></i></button><button class="btn" data-cmd="ccDropdown" title="Στοιχείο ελέγχου αναπτυσσόμενης λίστας"><i data-lucide="chevron-down"></i></button><button class="btn" data-cmd="ccDate" title="Στοιχείο ελέγχου επιλογής ημερομηνίας"><i data-lucide="calendar"></i></button>
         <div class="dropdown"><button class="btn" data-cmd="legacyMenu" title="Εργαλεία παλαιού τύπου"><i data-lucide="briefcase"></i></button><div class="menu list-menu" id="legacyMenu"><div class="menu-h">Φόρμες παλαιού τύπου</div><button data-cmd="ffText">Πεδίο φόρμας κειμένου</button><button data-cmd="ffCheck">Πεδίο φόρμας πλαισίου ελέγχου</button><button data-cmd="ffDrop">Πεδίο φόρμας αναπτυσσόμενης λίστας</button><div class="menu-sep"></div><button data-cmd="ffShade">Σκίαση πεδίων φόρμας</button><button data-cmd="ffReset">Επαναφορά πεδίων φόρμας</button></div></div></div></div>
       <div class="col"><button class="btn lbl" data-cmd="ccDesign"><i data-lucide="pencil-ruler"></i><span>Λειτουργία σχεδίασης</span></button><button class="btn lbl" data-cmd="ccProps"><i data-lucide="settings-2"></i><span>Ιδιότητες</span></button><button class="btn lbl" data-cmd="ccUnwrap"><i data-lucide="x"></i><span>Κατάργηση στοιχείου</span></button></div>
@@ -198,6 +198,13 @@ export function init() {
   });
   renderQat();
   Object.assign(commands, {
+    ccRepeat: () => {
+      // η επιλογή (ή η τρέχουσα παράγραφος) γίνεται το πρώτο στοιχείο της ενότητας
+      const { $from, $to } = editor.state.selection; const range = $from.blockRange($to); if (!range) return;
+      const slice = editor.state.doc.slice(range.start, range.end).content;
+      const sec = editor.schema.nodes.repeatSection.create({ title: 'Επαναλαμβανόμενη ενότητα' }, editor.schema.nodes.repeatItem.create(null, slice.size ? slice : editor.schema.nodes.paragraph.create()));
+      editor.view.dispatch(editor.state.tr.replaceWith(range.start, range.end, sec));
+    },
     ccRich: () => insertCc('rich'), ccText: () => insertCc('text'), ccPicture: () => insertCc('picture'), ccGallery: () => insertCc('gallery'),
     ccCheckbox: () => insertCc('checkbox', { checked: false }), ccCombo: () => insertCc('combo'), ccDropdown: () => insertCc('dropdown'), ccDate: () => insertCc('date'),
     legacyMenu: () => toggleMenu('#legacyMenu'),

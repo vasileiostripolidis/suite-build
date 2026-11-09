@@ -113,3 +113,58 @@ export function focusNextCc(editor, from, back = false) {
   const dom = editor.view.nodeDOM(next);
   if (dom?.ccOpen) { dom.scrollIntoView?.({ block: 'nearest' }); dom.ccOpen(); } else { editor.commands.setNodeSelection(next); dom?.scrollIntoView?.({ block: 'nearest' }); }
 }
+
+/* ---------- Επαναλαμβανόμενη ενότητα (repeating section) ---------- */
+// Περιέκτης με στοιχεία· κάθε στοιχείο έχει παραγράφους/πίνακες και στοιχεία ελέγχου. Το «+» προσθέτει αντίγραφο του
+// στοιχείου με κενές τιμές (όπως στο Word). Λειτουργεί και όταν η φόρμα είναι κλειδωμένη για «Συμπλήρωση φορμών».
+const clearCcs = (node) => {
+  const json = node.toJSON();
+  const walk = (n) => { if (n.type === 'contentControl' && n.attrs?.cc) { const cc = { ...n.attrs.cc }; delete cc.value; if (cc.type === 'checkbox') cc.checked = !!cc.defChecked; if (cc.type === 'picture') delete cc.src; n.attrs = { ...n.attrs, cc }; } (n.content || []).forEach(walk); };
+  walk(json); return json;
+};
+export const RepeatItem = Node.create({
+  name: 'repeatItem',
+  content: 'block+',
+  defining: true,
+  isolating: true,
+  parseHTML() { return [{ tag: 'div[data-repeat-item]' }]; },
+  renderHTML({ HTMLAttributes }) { return ['div', mergeAttributes(HTMLAttributes, { 'data-repeat-item': '', class: 'repeat-item' }), 0]; },
+  addNodeView() {
+    return ({ editor, getPos, node }) => {
+      const dom = document.createElement('div'); dom.className = 'repeat-item'; dom.dataset.repeatItem = '';
+      const content = document.createElement('div'); content.className = 'repeat-item-body';
+      const tools = document.createElement('div'); tools.className = 'repeat-tools'; tools.contentEditable = 'false';
+      tools.innerHTML = '<button type="button" class="rp-add" title="Προσθήκη στοιχείου">+</button><button type="button" class="rp-del" title="Διαγραφή στοιχείου">−</button>';
+      dom.append(content, tools);
+      tools.addEventListener('mousedown', (e) => {
+        e.preventDefault(); e.stopPropagation(); const pos = getPos(); const cur = editor.state.doc.nodeAt(pos); if (!cur) return;
+        const $p = editor.state.doc.resolve(pos); const section = $p.parent; const sectPos = $p.before();
+        if (e.target.closest('.rp-add')) {
+          if (section.attrs.noAdd) return;
+          const copy = editor.schema.nodeFromJSON(clearCcs(cur)); const tr = editor.state.tr.insert(pos + cur.nodeSize, copy).setMeta('ccForce', true).setMeta('ccEdit', true);
+          editor.view.dispatch(tr);
+        } else if (e.target.closest('.rp-del')) {
+          if (section.childCount <= 1) { editor.view.dispatch(editor.state.tr.replaceWith(pos, pos + cur.nodeSize, editor.schema.nodeFromJSON(clearCcs(cur))).setMeta('ccForce', true).setMeta('ccEdit', true)); return; }
+          editor.view.dispatch(editor.state.tr.delete(pos, pos + cur.nodeSize).setMeta('ccForce', true).setMeta('ccEdit', true));
+        }
+        void sectPos;
+      });
+      return { dom, contentDOM: content, update: (n) => n.type.name === 'repeatItem', ignoreMutation: (m) => tools.contains(m.target) };
+    };
+  },
+});
+export const RepeatSection = Node.create({
+  name: 'repeatSection',
+  group: 'block',
+  content: 'repeatItem+',
+  defining: true,
+  addAttributes() {
+    return {
+      title: { default: '', parseHTML: (el) => el.getAttribute('data-title') || '' },
+      tag: { default: '', parseHTML: (el) => el.getAttribute('data-tag') || '' },
+      noAdd: { default: false, parseHTML: (el) => el.hasAttribute('data-no-add') },
+    };
+  },
+  parseHTML() { return [{ tag: 'div[data-repeat-section]' }]; },
+  renderHTML({ node }) { const a = node.attrs; return ['div', { 'data-repeat-section': '', class: 'repeat-section', ...(a.title ? { 'data-title': a.title } : {}), ...(a.tag ? { 'data-tag': a.tag } : {}), ...(a.noAdd ? { 'data-no-add': '' } : {}) }, 0]; },
+});

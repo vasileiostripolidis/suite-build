@@ -28,7 +28,7 @@ import { AutoCorrect, ProofingAttrs } from '../editor/autocorrect.js';
 import { ExtraFormat, Ruby } from '../editor/extras.js';
 import { TabStops } from '../editor/tabstops.js';
 import { OnlineVideo, FileObject } from '../editor/media.js';
-import { ContentControl } from '../editor/contentcontrol.js';
+import { ContentControl, RepeatSection, RepeatItem } from '../editor/contentcontrol.js';
 import { PartBAttrs } from '../editor/partb.js';
 import { Sheet } from '../editor/sheet.js';
 import { OutlineFold, Syllables } from '../editor/viewext.js';
@@ -60,7 +60,7 @@ export const editor = new Editor({
     PageLayout, MultiSelection, PageBreak, ParagraphFormat, Search,
     Insertion, Deletion, TrackChanges, FormatChange, StructureChanges, Comment, Footnote, Columns, TableOfContents,
     CharFormat, ParagraphExtra, Equation, TextBox, ColumnBreak, Bookmark, Citation, Bibliography, TableOfFigures, TableExtra,
-    IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect, PageLayoutAttr, ExtraFormat, Ruby, TabStops, OnlineVideo, FileObject, Sheet, OutlineFold, Syllables, ContentControl, ProofingAttrs, PartBAttrs,
+    IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect, PageLayoutAttr, ExtraFormat, Ruby, TabStops, OnlineVideo, FileObject, Sheet, OutlineFold, Syllables, ContentControl, RepeatSection, RepeatItem, ProofingAttrs, PartBAttrs,
   ],
   content: '<p></p>',
   autofocus: true,

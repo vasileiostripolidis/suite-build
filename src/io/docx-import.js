@@ -737,12 +737,24 @@ export async function docxToHtml(arrayBuffer) {
     return out;
   }
 
+  /** Block w:sdt: επαναλαμβανόμενη ενότητα (w15:repeatingSection) ή απλό περιεχόμενο. */
+  async function blockSdt(n) {
+    const pr = kid(n, 'sdtPr'); const isRep = pr && kids(pr).some((c) => c.localName === 'repeatingSection');
+    if (!isRep) return blocksToHtml(kid(n, 'sdtContent'));
+    const title = wAttr(kid(pr, 'alias'), 'val') || ''; const tag = wAttr(kid(pr, 'tag'), 'val') || '';
+    let items = '';
+    for (const it of kids(kid(n, 'sdtContent'))) {
+      if (it.localName === 'sdt') items += `<div data-repeat-item="">${(await blocksToHtml(kid(it, 'sdtContent'))) || '<p></p>'}</div>`;
+      else if (it.localName === 'p' || it.localName === 'tbl') { const h = it.localName === 'p' ? buildLists(await paragraph(it)) : await table(it); items += `<div data-repeat-item="">${h}</div>`; }
+    }
+    return `<div data-repeat-section=""${title ? ` data-title="${esc(title)}"` : ''}${tag ? ` data-tag="${esc(tag)}"` : ''}>${items || '<div data-repeat-item=""><p></p></div>'}</div>`;
+  }
   async function blocksToHtml(container) {
     const blocks = [];
     for (const n of kids(container)) {
       if (n.localName === 'p') blocks.push(...(await paragraph(n)));
       else if (n.localName === 'tbl') blocks.push({ html: await table(n) });
-      else if (n.localName === 'sdt') blocks.push({ html: await blocksToHtml(kid(n, 'sdtContent')) });
+      else if (n.localName === 'sdt') blocks.push({ html: await blockSdt(n) });
       else if (n.localName === 'customXml') blocks.push({ html: await blocksToHtml(n) });
     }
     return buildLists(blocks);
@@ -774,7 +786,7 @@ export async function docxToHtml(arrayBuffer) {
         sectionsHtml.push(`<div data-section="${type}"${Object.keys(sp2).length ? ` data-sect='${JSON.stringify(sp2).replace(/'/g, '&#39;')}'` : ''}></div>`);
       }
     } else if (n.localName === 'tbl') segment.push({ html: await table(n) });
-    else if (n.localName === 'sdt') segment.push({ html: await blocksToHtml(kid(n, 'sdtContent')) });
+    else if (n.localName === 'sdt') segment.push({ html: await blockSdt(n) });
     else if (n.localName === 'customXml') segment.push({ html: await blocksToHtml(n) });
   }
   flush(colsOf(kids(body, 'sectPr').pop()));

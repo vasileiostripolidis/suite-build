@@ -89,8 +89,9 @@ function customStyleDefs(styles = {}) {
 /** Στοιχεία ελέγχου περιεχομένου της τελευταίας εξαγωγής (γράφονται ως w:sdt από το patchDocx). */
 export let lastCcs = [];
 export let lastRevs = [];
+export let lastRepeats = [];
 export async function htmlDocToDocx(json, page) {
-  lastCcs = []; lastRevs = [];
+  lastCcs = []; lastRevs = []; lastRepeats = [];
   const customDefs = customStyleDefs(page?.styles);
   const customLists = new Map();
   const customList = (spec) => { const k = JSON.stringify(spec); if (!customLists.has(k)) customLists.set(k, { ref: 'lst' + customLists.size, spec }); return customLists.get(k).ref; };
@@ -301,6 +302,13 @@ export async function htmlDocToDocx(json, page) {
           spacing: { after: 0 }, shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'F3F2F8' },
           children: [new TextRun({ text: line, font: 'Consolas', size: 20 })],
         }));
+      case 'repeatSection': {
+        const i = lastRepeats.length; lastRepeats.push({ title: node.attrs?.title || '', tag: node.attrs?.tag || '' });
+        const out = [new Paragraph({ children: [new TextRun({ text: `\u2060RS${i}\u2060` })] })];
+        for (const [k, it] of (node.content || []).entries()) { if (k) out.push(new Paragraph({ children: [new TextRun({ text: '\u2060RI\u2060' })] })); for (const c of it.content || []) out.push(...(await block(c, ctx))); }
+        out.push(new Paragraph({ children: [new TextRun({ text: '\u2060RE\u2060' })] }));
+        return out;
+      }
       case 'horizontalRule':
         return [new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: '999999', space: 1 } }, children: [] })];
       case 'pageBreak':

@@ -227,10 +227,10 @@ export async function serialize(name, formatId) {
   // επεξεργάσιμα δεδομένα αντικειμένων (γραφήματα, σχήματα, εικονίδια, SmartArt, εφέ εικόνας) ανά σειρά εικόνας
   const objs = []; let oi = 0; editor.state.doc.descendants((n) => { if (n.type.name === 'image') { const a = n.attrs; if (a.chart || a.shape || a.icon || a.smartart || a.fx || a.ink || a.decorative) objs.push({ i: oi, chart: a.chart, shape: a.shape, icon: a.icon, smartart: a.smartart, fx: a.fx, ink: a.ink, decorative: a.decorative }); oi++; } return true; });
   if (objs.length) docState.objs = objs;
-  const { lastCcs, lastRevs } = await import('../io/docx-export.js'); const { ccDisplay } = await import('../editor/contentcontrol.js');
+  const { lastCcs, lastRevs, lastRepeats } = await import('../io/docx-export.js'); const { ccDisplay } = await import('../editor/contentcontrol.js');
   if (lastCcs.length) docState.ccs = lastCcs;
   if (state.page.template) docState.template = state.page.template;
-  const docx = await patchDocx(new Uint8Array(await blob.arrayBuffer()), { props: state.page.props, stats: state.page.stats, customProps: state.page.customProps || [], paperSrc: state.page.paperSrc, setup: state.page.setup || {}, docState, sources: state.page.sources || null, ccs: lastCcs, ccText: ccDisplay, revs: lastRevs });
+  const docx = await patchDocx(new Uint8Array(await blob.arrayBuffer()), { props: state.page.props, stats: state.page.stats, customProps: state.page.customProps || [], paperSrc: state.page.paperSrc, setup: state.page.setup || {}, docState, sources: state.page.sources || null, ccs: lastCcs, ccText: ccDisplay, revs: lastRevs, repeats: lastRepeats });
   let out = docx;
   try { out = await (await import('./formats18.js')).postDocx(out); } catch (e) { console.warn('postDocx', e); }
   if (id === 'xml') return (await F()).docxToFlatXml(out);
