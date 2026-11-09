@@ -191,6 +191,50 @@ fn spell_add(word: String, lang: String) -> Result<(), String> {
     }
 }
 
+/// Μετασχηματισμός XSLT με το MSXML 6 των Windows (ο ίδιος μηχανισμός με το Word για τα στυλ βιβλιογραφίας).
+/// Τα script μέσα στο XSL και η συνάρτηση document() είναι απενεργοποιημένα από προεπιλογή στο MSXML 6.
+#[tauri::command]
+async fn xslt_transform(xsl: String, xmls: Vec<String>) -> Result<Vec<String>, String> {
+    #[cfg(windows)]
+    {
+        unsafe { win_xslt::run(&xsl, &xmls).map_err(|e| e.to_string()) }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (xsl, xmls);
+        Err("not supported".into())
+    }
+}
+
+#[cfg(windows)]
+mod win_xslt {
+    use windows::core::BSTR;
+    use windows::Win32::Data::Xml::MsXml::{DOMDocument60, IXMLDOMDocument};
+    use windows::Win32::Foundation::{VARIANT_FALSE, VARIANT_TRUE};
+    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
+
+    unsafe fn load(text: &str) -> windows::core::Result<IXMLDOMDocument> {
+        let d: IXMLDOMDocument = CoCreateInstance(&DOMDocument60, None, CLSCTX_INPROC_SERVER)?;
+        d.Setasync(VARIANT_FALSE)?;
+        d.SetresolveExternals(VARIANT_FALSE)?;
+        let ok = d.loadXML(&BSTR::from(text))?;
+        if ok != VARIANT_TRUE {
+            return Err(windows::core::Error::new(windows::core::HRESULT(0x8000_4005u32 as i32), "invalid XML"));
+        }
+        Ok(d)
+    }
+    pub unsafe fn run(xsl: &str, xmls: &[String]) -> windows::core::Result<Vec<String>> {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let style = load(xsl)?;
+        let mut out = Vec::with_capacity(xmls.len());
+        for x in xmls {
+            let r = match load(x) { Ok(doc) => doc.transformNode(&style).map(|b| b.to_string()).unwrap_or_default(), Err(_) => String::new() };
+            out.push(r);
+        }
+        Ok(out)
+    }
+}
+
 #[cfg(windows)]
 mod win_spell {
     use windows::core::{Error, IUnknown, HRESULT, HSTRING, PWSTR};
@@ -461,7 +505,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies])
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies, xslt_transform])
         .run(tauri::generate_context!())
         .expect("error while running DOC");
 }

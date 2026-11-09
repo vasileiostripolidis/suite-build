@@ -1,6 +1,8 @@
 // Αναφορές: πίνακας περιεχομένων, υποσημειώσεις, παραπομπές, λεζάντες, ευρετήριο.
 import { TOA_CATS, authorities, toaCfg } from '../editor/references.js';
-import { $, $$, ch, commands, escHtml, state } from '../app/context.js';
+import { xslStore, xslStyleName, resetXslCache } from '../editor/xslstyles.js';
+import * as P from '../core/platform.js';
+import { $, $$, ch, commands, escHtml, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, gotoPos, setDirty, toast } from '../app/ui.js';
 import { bibEntry, citeCfg, collectSources, pageOfPos } from '../editor/references.js';
@@ -116,7 +118,13 @@ export function init() {
     const r = await dialog('Κράτηση θέσης', '<label>Όνομα κράτησης θέσης</label><input type="text" id="phN" value="Πηγή1">', [{ label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }]);
     const n = $('#phN')?.value.trim(); if (r === 'ok' && n) ch().insertContent({ type: 'citation', attrs: { placeholder: n } }).run();
   };
-  $('#citeStyle').addEventListener('change', (e) => { state.page.design.citeStyle = e.target.value; citeCfg.style = e.target.value; editor.emit('citeStyle'); setDirty(true); });
+  $('#citeStyle').addEventListener('change', async (e) => {
+    const v = e.target.value;
+    if (v === '__addxsl') { e.target.value = citeCfg.style; return addXslStyle(); }
+    if (v === '__managexsl') { e.target.value = citeCfg.style; return manageXslStyles(); }
+    state.page.design.citeStyle = v; citeCfg.style = v; editor.emit('citeStyle'); setDirty(true);
+  });
+  fillXslOptions();
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-bib]'); if (b) { closeMenus(); ch().insertContent({ type: 'bibliography', attrs: { title: b.dataset.bib } }).run(); } });
 }
 
@@ -175,3 +183,36 @@ async function authoritiesDialog() {
 }
 
 toaCfg.cats = () => catsList();
+
+/* =================== Στυλ βιβλιογραφίας XSL (όπως στο Word) =================== */
+xslStore.list = () => store.get('xslStyles', []);
+xslStore.lcid = () => (document.documentElement.lang === 'en' ? 1033 : 1032);
+let xslT = null; xslStore.onReady = () => { clearTimeout(xslT); xslT = setTimeout(() => editor.emit('citeStyle'), 20); };
+function fillXslOptions() {
+  const sel = $('#citeStyle'); if (!sel) return;
+  sel.querySelectorAll('option[data-xsl], option[value^="__"], optgroup[data-xsl]').forEach((o) => o.remove());
+  const list = xslStore.list();
+  if (list.length) { const g = document.createElement('optgroup'); g.label = 'Στυλ XSL'; g.dataset.xsl = '1'; for (const st of list) { const o = document.createElement('option'); o.value = 'xsl:' + st.id; o.textContent = st.name; o.dataset.xsl = '1'; g.appendChild(o); } sel.appendChild(g); }
+  sel.insertAdjacentHTML('beforeend', '<option value="__addxsl">Προσθήκη στυλ (XSL)…</option>' + (list.length ? '<option value="__managexsl">Διαχείριση στυλ XSL…</option>' : ''));
+  if (citeCfg.style) sel.value = citeCfg.style;
+}
+async function addXslStyle() {
+  const f = await P.openFile(); if (!f) return;
+  const text = new TextDecoder().decode(f.data);
+  if (!/<xsl:stylesheet|<xsl:transform/.test(text)) return toast('Το αρχείο δεν είναι στυλ XSL.', null, true);
+  const name = (await xslStyleName(text)) || f.name.replace(/\.xslt?$/i, '');
+  const id = 'x' + Date.now().toString(36);
+  const list = [...xslStore.list().filter((x) => x.name !== name), { id, name, xsl: text }];
+  store.set('xslStyles', list); resetXslCache(); fillXslOptions();
+  $('#citeStyle').value = 'xsl:' + id; state.page.design.citeStyle = 'xsl:' + id; citeCfg.style = 'xsl:' + id; editor.emit('citeStyle'); setDirty(true);
+  toast(`Προστέθηκε το στυλ «${escHtml(name)}».`);
+}
+async function manageXslStyles() {
+  const list = xslStore.list();
+  const r = await dialog('Στυλ βιβλιογραφίας XSL', `<p class="muted small">Αρχεία στυλ του Word (.xsl). Αποθηκεύονται σε αυτόν τον υπολογιστή και είναι διαθέσιμα σε όλα τα έγγραφα.</p>${list.map((s) => `<label class="tg"><input type="checkbox" data-xd="${s.id}"> Διαγραφή: ${escHtml(s.name)}</label>`).join('')}`, [{ label: 'Προσθήκη…', value: 'add' }, { label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }]);
+  if (r === 'add') return addXslStyle(); if (r !== 'ok') return;
+  const del = new Set([...document.querySelectorAll('[data-xd]:checked')].map((c) => c.dataset.xd));
+  store.set('xslStyles', list.filter((s) => !del.has(s.id))); resetXslCache();
+  if (del.has(String(citeCfg.style).slice(4))) { citeCfg.style = 'apa'; state.page.design.citeStyle = 'apa'; setDirty(true); }
+  fillXslOptions(); editor.emit('citeStyle');
+}

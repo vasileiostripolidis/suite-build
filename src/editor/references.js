@@ -1,4 +1,5 @@
 // Υποσημειώσεις, παραπομπές, βιβλιογραφία, ευρετήρια, λεζάντες.
+import { xslCitation, xslBibliography } from './xslstyles.js';
 import { Node } from '@tiptap/core';
 import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
@@ -127,6 +128,7 @@ function oneCite(a0, n) {
 }
 export const citationText = (a, n, idx) => {
   if (a.placeholder && !a.author && !a.title && !a.srcId) return `[${a.placeholder}]`;
+  if (String(citeCfg.style).startsWith('xsl:')) { const srcs = [resolveSource(a), ...(a.more || []).map((m) => resolveSource(typeof m === 'string' ? { srcId: m } : m))]; const t = xslCitation(citeCfg.style, srcs, { first: true, last: true, pages: a.pages, noAuthor: a.noAuthor, noYear: a.noYear, noTitle: a.noTitle }); if (t) return t; }
   const parts = [oneCite(a, n), ...((a.more || []).map((m) => oneCite(typeof m === 'string' ? { srcId: m } : m, idx ? idx(resolveSource(typeof m === 'string' ? { srcId: m } : m)) : 0)))];
   return NUMERIC.includes(citeCfg.style) ? `[${parts.join(', ')}]` : `(${parts.join('; ')})`;
 };
@@ -210,6 +212,7 @@ export function pageOfPos(editor, pos) {
 }
 export const Bibliography = autoListNode('bibliography', 'data-bibliography', 'Βιβλιογραφία', (doc) => {
   const s = collectSources(doc);
+  if (s.length && String(citeCfg.style).startsWith('xsl:')) { const h = xslBibliography(citeCfg.style, s.map(resolveSource)); if (h) return `<div class="bib-xsl">${h}</div>`; }
   return s.length ? s.map((a, i) => `<p class="bib">${esc(bibEntry(a, i + 1))}</p>`).join('') : '<div class="toc-empty">Οι πηγές που αναφέρεις με «Εισαγωγή αναφοράς» θα εμφανίζονται εδώ.</div>';
 });
 
