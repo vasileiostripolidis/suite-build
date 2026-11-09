@@ -1,4 +1,4 @@
-// Ανάγνωση παλιών αρχείων Word 97–2003 (.doc). Εξάγει κείμενο, παραγράφους και πίνακες (χωρίς μορφοποίηση).
+// Ανάγνωση παλιών αρχείων Word 97–2003 (.doc): κείμενο, παράγραφοι, πίνακες, επικεφαλίδες και μορφοποίηση χαρακτήρων/παραγράφων.
 // Υλοποίηση των ανοιχτών προδιαγραφών [MS-CFB] και [MS-DOC].
 
 function readCFB(buf) {
@@ -98,7 +98,7 @@ function extractText(buf) {
   const lcb = tdv.getUint32(p + 1, true); p += 5;
   const n = (lcb - 4) / 12;
   const cps = []; for (let i = 0; i <= n; i++) cps.push(tdv.getUint32(p + i * 4, true));
-  let text = '';
+  let text = ''; const fcs = [];
   for (let i = 0; i < n && text.length < ccpText; i++) {
     const pcd = p + (n + 1) * 4 + i * 8;
     let fc = tdv.getUint32(pcd + 2, true);
@@ -107,46 +107,140 @@ function extractText(buf) {
     const len = cps[i + 1] - cps[i];
     if (compressed) {
       const start = fc / 2;
-      for (let k = 0; k < len; k++) { const b = wd[start + k]; text += CP1252[b] || String.fromCharCode(b); }
+      for (let k = 0; k < len; k++) { const b = wd[start + k]; text += CP1252[b] || String.fromCharCode(b); fcs.push(start + k); }
     } else {
-      for (let k = 0; k < len; k++) text += String.fromCharCode(dv.getUint16(fc + k * 2, true));
+      for (let k = 0; k < len; k++) { text += String.fromCharCode(dv.getUint16(fc + k * 2, true)); fcs.push(fc + k * 2); }
     }
   }
-  return text.slice(0, ccpText);
+  const fcLcb = (i) => [dv.getUint32(o + i * 8, true), dv.getUint32(o + i * 8 + 4, true)];
+  return { text: text.slice(0, ccpText), fcs, wd, table, fcLcb };
+}
+
+/* ---------- μορφοποίηση (FKP, στυλ, γραμματοσειρές) ---------- */
+function sprms(g, from = 0, to = g.length) {
+  const out = []; const dv = new DataView(g.buffer, g.byteOffset, g.byteLength); let p = from;
+  while (p + 2 <= to) {
+    const op = dv.getUint16(p, true); p += 2; const spra = op >> 13; let len;
+    if (spra === 6) { if (op === 0xd608 || op === 0xd606) { len = dv.getUint16(p, true) - 1; p += 2; } else if (op === 0xc615) { len = g[p]; p += 1; if (len === 255) break; } else { len = g[p]; p += 1; } }
+    else len = [1, 1, 2, 4, 2, 2, 0, 3][spra];
+    if (p + len > to) break;
+    out.push([op, g.subarray(p, p + len)]); p += len;
+  }
+  return out;
+}
+const u16 = (b, o = 0) => b[o] | (b[o + 1] << 8);
+function charProps(list, base = {}) {
+  const c = { ...base };
+  const tog = (v, cur) => (v === 0 ? false : v === 1 ? true : v === 0x81 ? !cur : v === 0x80 ? cur : cur);
+  for (const [op, v] of list) {
+    if (op === 0x0835) c.b = tog(v[0], c.b); else if (op === 0x0836) c.i = tog(v[0], c.i); else if (op === 0x0837) c.s = tog(v[0], c.s);
+    else if (op === 0x2a3e) c.u = v[0] !== 0; else if (op === 0x4a43) c.sz = u16(v) / 2; else if (op === 0x2a48) c.va = v[0] === 1 ? 'sup' : v[0] === 2 ? 'sub' : null;
+    else if (op === 0x6870) c.col = v[3] === 0xff ? null : '#' + [v[0], v[1], v[2]].map((x) => x.toString(16).padStart(2, '0')).join('');
+    else if (op === 0x2a42) c.col = v[0] ? ['#000000', '#0000ff', '#00ffff', '#00ff00', '#ff00ff', '#ff0000', '#ffff00', '#ffffff', '#000080', '#008080', '#008000', '#800080', '#800000', '#808000', '#808080', '#c0c0c0'][v[0] - 1] : null;
+    else if (op === 0x2a0c) c.hl = v[0] ? ['#000000', '#0000ff', '#00ffff', '#00ff00', '#ff00ff', '#ff0000', '#ffff00', '#ffffff', '#000080', '#008080', '#008000', '#800080', '#800000', '#808000', '#808080', '#c0c0c0'][v[0] - 1] : null;
+    else if (op === 0x4a4f) c.f = u16(v); else if (op === 0x083b) c.caps = tog(v[0], c.caps);
+  }
+  return c;
+}
+function paraProps(list, base = {}) {
+  const p = { ...base };
+  for (const [op, v] of list) {
+    if (op === 0x2403 || op === 0x2461) p.jc = ['', 'center', 'right', 'justify', 'justify'][v[0]] || '';
+    else if (op === 0x840f || op === 0x845e) p.left = (u16(v) << 16) >> 16; else if (op === 0x8411 || op === 0x8460) p.first = (u16(v) << 16) >> 16;
+    else if (op === 0xa413) p.before = u16(v); else if (op === 0xa414) p.after = u16(v); else if (op === 0x2640) p.outLvl = v[0];
+  }
+  return p;
+}
+function readFormatting(x) {
+  const { wd, table, fcLcb } = x; const tdv = new DataView(table.buffer, table.byteOffset, table.byteLength);
+  // στυλ
+  const styles = []; try {
+    const [fc, lcb] = fcLcb(1); if (lcb) {
+      const cbStshi = tdv.getUint16(fc, true); const cstd = tdv.getUint16(fc + 2, true); const cbBase = tdv.getUint16(fc + 4, true); let p = fc + 2 + cbStshi;
+      for (let i = 0; i < cstd && p < fc + lcb; i++) {
+        const cb = tdv.getUint16(p, true); p += 2; if (!cb) { styles.push(null); continue; }
+        const st = p; const sti = tdv.getUint16(st, true) & 0x0fff; const stk = tdv.getUint16(st + 2, true) & 0xf; const base = tdv.getUint16(st + 2, true) >> 4; const cupx = tdv.getUint16(st + 4, true) & 0xf;
+        let q = st + cbBase; const cch = tdv.getUint16(q, true); let name = ''; for (let k = 0; k < cch; k++) name += String.fromCharCode(tdv.getUint16(q + 2 + k * 2, true)); q += 2 + cch * 2 + 2;
+        const upx = []; for (let k = 0; k < cupx && q < st + cb; k++) { if ((q - st) & 1) q++; const l = tdv.getUint16(q, true); upx.push(table.subarray(q + 2, q + 2 + l)); q += 2 + l; }
+        styles.push({ sti, stk, base, name, papx: stk === 1 ? upx[0] : null, chpx: stk === 1 ? upx[1] : upx[0] });
+        p = st + cb;
+      }
+    }
+  } catch { /* */ }
+  const styleChp = (istd, d = 0) => { const s = styles[istd]; if (!s || d > 10) return {}; const b = s.base !== 0xfff ? styleChp(s.base, d + 1) : {}; return s.chpx ? charProps(sprms(s.chpx), b) : b; };
+  const stylePap = (istd, d = 0) => { const s = styles[istd]; if (!s || d > 10) return {}; const b = s.base !== 0xfff ? stylePap(s.base, d + 1) : {}; return s.papx && s.papx.length > 2 ? paraProps(sprms(s.papx, 2), b) : b; };
+  // γραμματοσειρές
+  const fonts = []; try {
+    const [fc, lcb] = fcLcb(15); if (lcb) { const n = tdv.getUint16(fc, true); let p = fc + 4; for (let i = 0; i < n; i++) { const cb = table[p] + 1; let q = p + 40; let name = ''; while (q < p + cb - 1) { const ch = tdv.getUint16(q, true); if (!ch) break; name += String.fromCharCode(ch); q += 2; } fonts.push(name); p += cb; } }
+  } catch { /* */ }
+  const wdv = new DataView(wd.buffer, wd.byteOffset, wd.byteLength);
+  const plc = (idx) => { const [fc, lcb] = fcLcb(idx); const n = (lcb - 4) / 8; const pns = []; for (let i = 0; i < n; i++) pns.push(tdv.getUint32(fc + (n + 1) * 4 + i * 4, true) & 0x3fffff); return pns; };
+  const chp = []; for (const pn of plc(12)) { const b = pn * 512; const crun = wd[b + 511]; for (let i = 0; i < crun; i++) { const s0 = wdv.getUint32(b + i * 4, true); const e0 = wdv.getUint32(b + (i + 1) * 4, true); const off = wd[b + (crun + 1) * 4 + i] * 2; chp.push([s0, e0, off ? sprms(wd, b + off + 1, b + off + 1 + wd[b + off]) : []]); } }
+  const pap = []; for (const pn of plc(13)) { const b = pn * 512; const n = wd[b + 511]; for (let i = 0; i < n; i++) { const s0 = wdv.getUint32(b + i * 4, true); const e0 = wdv.getUint32(b + (i + 1) * 4, true); const off = wd[b + (n + 1) * 4 + i * 13] * 2; if (!off) { pap.push([s0, e0, 0, []]); continue; } let q = b + off; let len = wd[q] * 2 - 1; q += 1; if (!wd[b + off]) { len = wd[q] * 2; q += 1; } pap.push([s0, e0, wdv.getUint16(q, true), sprms(wd, q + 2, q + len)]); } }
+  const find = (arr, fc) => { let lo = 0; let hi = arr.length - 1; while (lo <= hi) { const m = (lo + hi) >> 1; if (fc < arr[m][0]) hi = m - 1; else if (fc >= arr[m][1]) lo = m + 1; else return arr[m]; } return null; };
+  return {
+    charAt: (fc, istd) => { const r = find(chp, fc); const base = styleChp(istd); return r ? charProps(r[2], base) : base; },
+    paraAt: (fc) => { const r = find(pap, fc); if (!r) return { istd: 0 }; return { ...paraProps(r[3], stylePap(r[2])), istd: r[2], sti: styles[r[2]]?.sti }; },
+    fontName: (i) => fonts[i] || null,
+  };
 }
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+const css = (c, fmt) => {
+  const st = []; if (c.sz) st.push(`font-size:${c.sz}pt`); if (c.col && c.col !== '#000000') st.push(`color:${c.col}`); if (c.f != null && fmt.fontName(c.f)) st.push(`font-family:'${fmt.fontName(c.f).replace(/'/g, '')}'`); if (c.caps) st.push('text-transform:uppercase');
+  return st.join(';');
+};
+function wrapRun(t, c, fmt, heading) {
+  let h = esc(t).replace(/\x0b/g, '<br>').replace(/\t/g, '\t');
+  if (!h) return '';
+  const st = css(heading ? { ...c, sz: null, b: false } : c, fmt); if (st) h = `<span style="${st}">${h}</span>`;
+  if (c.hl) h = `<mark data-color="${c.hl}" style="background-color:${c.hl}">${h}</mark>`;
+  if (c.va === 'sup') h = `<sup>${h}</sup>`; else if (c.va === 'sub') h = `<sub>${h}</sub>`;
+  if (c.s) h = `<s>${h}</s>`; if (c.u) h = `<u>${h}</u>`; if (c.i) h = `<em>${h}</em>`; if (c.b && !heading) h = `<strong>${h}</strong>`;
+  return h;
+}
 export function docToHtml(arrayBuffer) {
-  let t = extractText(arrayBuffer);
-  // πεδία: κρατάμε μόνο το αποτέλεσμα (ανάμεσα σε \x14 και \x15)
-  for (let g = 0; g < 50 && /\x13/.test(t); g++) t = t.replace(/\x13[^\x13\x14\x15]*(?:\x14([^\x13\x15]*))?\x15/g, (_, r) => r || '');
-  t = t.replace(/[\x01\x02\x05\x08]/g, '').replace(/\x1e/g, '‑').replace(/\x1f/g, '');
-  const out = [];
-  let buf = ''; let row = []; let rows = []; let lastWasCell = false;
-  const para = (s) => s.split('\x0c').map((x, i) => (i ? '<div class="page-break"></div>' : '') + `<p>${esc(x).replace(/\x0b/g, '<br>').replace(/\t/g, '&emsp;')}</p>`).join('');
-  const flushTable = () => {
-    if (rows.length) {
-      out.push('<table><tbody>' + rows.map((r) => '<tr>' + r.map((c) => `<td><p>${esc(c).replace(/\x0b/g, '<br>')}</p></td>`).join('') + '</tr>').join('') + '</tbody></table>');
-      rows = [];
-    }
+  const X = extractText(arrayBuffer); let fmt = null;
+  try { fmt = readFormatting(X); } catch { fmt = null; }
+  // κείμενο με μορφοποίηση ανά χαρακτήρα, και ιδιότητες ανά παράγραφο
+  const raw = X.text; const keep = []; // δείκτες χαρακτήρων που μένουν μετά την αφαίρεση των πεδίων
+  { const stack = []; for (let i = 0; i < raw.length; i++) { const ch = raw[i]; if (ch === '\x13') { stack.push('code'); continue; } if (ch === '\x14') { if (stack.length) stack[stack.length - 1] = 'result'; continue; } if (ch === '\x15') { stack.pop(); continue; } if (stack.length && stack.some((x) => x === 'code')) continue; if (/[\x01\x02\x05\x08\x1f]/.test(ch)) continue; keep.push(i); } }
+  const out = []; let row = []; let rows = []; let lastWasCell = false; let seg = [];
+  const pAttrs = (endIdx) => {
+    if (!fmt) return { tag: 'p', attr: '' };
+    const pp = fmt.paraAt(X.fcs[endIdx]); const st = []; const lvl = pp.sti >= 1 && pp.sti <= 9 ? pp.sti : pp.outLvl != null && pp.outLvl < 9 && pp.sti !== 0 ? pp.outLvl + 1 : 0;
+    if (pp.jc) st.push(`text-align:${pp.jc}`); if (pp.left) st.push(`margin-left:${(pp.left / 20).toFixed(1)}pt`); if (pp.first) st.push(`text-indent:${(pp.first / 20).toFixed(1)}pt`);
+    if (pp.before != null) st.push(`margin-top:${(pp.before / 20).toFixed(1)}pt`); if (pp.after != null) st.push(`margin-bottom:${(pp.after / 20).toFixed(1)}pt`);
+    return { tag: lvl ? 'h' + Math.min(6, lvl) : 'p', attr: st.length ? ` style="${st.join(';')}"` : '', istd: pp.istd, heading: !!lvl };
   };
-  for (const ch of t) {
+  const runsHtml = (idxs, pa) => {
+    if (!fmt) return esc(idxs.map((i) => raw[i]).join('')).replace(/\x0b/g, '<br>').replace(/\x1e/g, '‑');
+    let h = ''; let cur = null; let buf = '';
+    for (const i of idxs) { const c = fmt.charAt(X.fcs[i], pa.istd || 0); const k = JSON.stringify(c); if (cur !== null && k !== cur.k) { h += wrapRun(buf, cur.c, fmt, pa.heading); buf = ''; } cur = { k, c }; buf += raw[i] === '\x1e' ? '‑' : raw[i] === '\r' ? '\x0b' : raw[i]; }
+    if (cur) h += wrapRun(buf, cur.c, fmt, pa.heading);
+    return h;
+  };
+  const para = (idxs, endIdx) => {
+    // αλλαγές σελίδας μέσα στην παράγραφο
+    const parts = [[]]; for (const i of idxs) { if (raw[i] === '\x0c') parts.push([]); else parts[parts.length - 1].push(i); }
+    const pa = pAttrs(endIdx);
+    return parts.map((pt, k) => (k ? '<div class="page-break"></div>' : '') + `<${pa.tag}${pa.attr}>${runsHtml(pt, pa)}</${pa.tag}>`).join('');
+  };
+  const cellHtml = (idxs, endIdx) => { const pa = pAttrs(endIdx); return `<td><p${pa.attr}>${runsHtml(idxs, pa)}</p></td>`; };
+  const flushTable = () => { if (rows.length) { out.push('<table><tbody>' + rows.map((r) => '<tr>' + r.join('') + '</tr>').join('') + '</tbody></table>'); rows = []; } };
+  for (const i of keep) {
+    const ch = raw[i];
     if (ch === '\x07') {
-      if (lastWasCell && buf === '') { rows.push(row); row = []; lastWasCell = false; continue; }
-      row.push(buf); buf = ''; lastWasCell = true;
+      if (lastWasCell && seg.length === 0) { rows.push(row); row = []; lastWasCell = false; continue; }
+      row.push(cellHtml(seg, i)); seg = []; lastWasCell = true;
     } else if (ch === '\r') {
-      if (row.length || (lastWasCell && rows.length && false)) { buf += '\x0b'; continue; }
-      lastWasCell = false;
-      flushTable();
-      out.push(para(buf)); buf = '';
-    } else {
-      if (lastWasCell && !row.length && rows.length && ch !== '\x07') { /* συνέχεια πίνακα */ }
-      buf += ch;
-    }
+      if (row.length) { seg.push(i); continue; }
+      lastWasCell = false; flushTable(); out.push(para(seg, i)); seg = [];
+    } else seg.push(i);
   }
   if (row.length) rows.push(row);
   flushTable();
-  if (buf) out.push(para(buf));
+  if (seg.length) out.push(para(seg, seg[seg.length - 1]));
   return out.join('');
 }

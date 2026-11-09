@@ -191,6 +191,7 @@ export const SAVE_FORMATS = [
   { id: 'docm', ext: 'docm', name: 'Έγγραφο Word με δυνατότητα μακροεντολών (*.docm)', desc: 'Όπως το .docx, για έγγραφα με μακροεντολές (το DOC δεν εκτελεί μακροεντολές).', read: true },
   { id: 'dotx', ext: 'dotx', name: 'Πρότυπο Word (*.dotx)', desc: 'Πρότυπο για νέα έγγραφα.', read: true },
   { id: 'dotm', ext: 'dotm', name: 'Πρότυπο Word με δυνατότητα μακροεντολών (*.dotm)', desc: 'Πρότυπο με μακροεντολές.', read: true },
+  { id: 'doc', ext: 'doc', name: 'Έγγραφο Word 97-2003 (*.doc)', desc: 'Για πολύ παλιές εκδόσεις του Word. Κρατά κείμενο, βασική μορφοποίηση, επικεφαλίδες και πίνακες· όχι εικόνες.', read: true },
   { id: 'xps', ext: 'xps', name: 'Έγγραφο XPS (*.xps)', desc: 'Σταθερή διάταξη σελίδων για το Πρόγραμμα προβολής XPS των Windows· φαίνεται όπως στην εκτύπωση.' },
   { id: 'pdf', ext: 'pdf', name: 'PDF (*.pdf)', desc: 'Για αποστολή και εκτύπωση· φαίνεται ίδιο σε κάθε υπολογιστή.' },
   { id: 'mht', ext: 'mht', name: 'Ιστοσελίδα μονού αρχείου (*.mht; *.mhtml)', desc: 'Η σελίδα και οι εικόνες της σε ένα αρχείο.', read: true },
@@ -216,6 +217,7 @@ export async function serialize(name, formatId) {
   const F = () => import('../io/formats.js');
   if (id === 'txt') { const { encodeText } = await import('../io/formats2.js'); return encodeText(editor.getText({ blockSeparator: '\n' }), store.get('txtEnc', 'utf-8'), { bom: store.get('txtBom', false), eol: store.get('txtEol', 'crlf') }); }
   if (id === 'xml2003') { const { jsonToWord2003 } = await import('../io/formats2.js'); return new TextEncoder().encode(jsonToWord2003(editor.getJSON(), state.page.props || {})); }
+  if (id === 'doc') { let imgs = 0; editor.state.doc.descendants((n) => { if (n.type.name === 'image') imgs++; }); if (imgs) toast(`Προσοχή: η μορφή .doc δεν κρατά εικόνες και αντικείμενα (${imgs}). Για πλήρη αποθήκευση χρησιμοποίησε .docx.`); const { jsonToDoc } = await import('../io/doc-export.js'); return jsonToDoc(editor.getJSON(), pageForExport()); }
   if (id === 'md') return new TextEncoder().encode(jsonToMd(editor.getJSON()));
   if (id === 'html' || id === 'htmlf') { const enc = store.get('webEnc', 'utf-8'); let page = (await F()).htmlPage(editor.getHTML(), title, id === 'htmlf'); if (enc !== 'utf-8') page = page.replace(/charset=["']?utf-8["']?/i, `charset=${enc}`); if (store.get('webScreen', '')) page = page.replace('</head>', `<style>body{max-width:${store.get('webScreen')}px;margin:0 auto}</style></head>`); const { encodeText } = await import('../io/formats2.js'); return enc === 'utf-8' ? new TextEncoder().encode(page) : encodeText(page, enc, { eol: 'lf' }); }
   if (id === 'mht') { const f = await F(); return f.htmlToMht(f.htmlPage(editor.getHTML(), title)); }
