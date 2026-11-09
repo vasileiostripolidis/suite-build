@@ -90,8 +90,10 @@ function customStyleDefs(styles = {}) {
 export let lastCcs = [];
 export let lastRevs = [];
 export let lastRepeats = [];
+/** Αντικείμενα OLE της τελευταίας εξαγωγής (γράφονται ως w:object από το patchDocx). */
+export let lastOles = [];
 export async function htmlDocToDocx(json, page) {
-  lastCcs = []; lastRevs = []; lastRepeats = [];
+  lastCcs = []; lastRevs = []; lastRepeats = []; lastOles = [];
   const customDefs = customStyleDefs(page?.styles);
   const customLists = new Map();
   const customList = (spec) => { const k = JSON.stringify(spec); if (!customLists.has(k)) customLists.set(k, { ref: 'lst' + customLists.size, spec }); return customLists.get(k).ref; };
@@ -394,6 +396,13 @@ export async function htmlDocToDocx(json, page) {
       }
       case 'image': {
         if (node.attrs?.chart) { const cr = wordChart(node.attrs.chart, +node.attrs.width || node.attrs.chart.w || 560, contentWidthPx, node.attrs); if (cr) return [new Paragraph({ alignment: node.attrs.align === 'center' ? AlignmentType.CENTER : node.attrs.align === 'right' ? AlignmentType.RIGHT : undefined, children: [cr] })]; }
+        if (node.attrs?.ole?.b64 && !node.attrs.ole.activex) {
+          try {
+            const img = await imageData(node.attrs.src); const w = +node.attrs.width || img.w; const h = +node.attrs.height || Math.round((img.h / img.w) * w);
+            const i = lastOles.length; lastOles.push({ ole: node.attrs.ole, prev: img.data, prevType: img.type, w, h });
+            return [new Paragraph({ alignment: node.attrs.align === 'center' ? AlignmentType.CENTER : node.attrs.align === 'right' ? AlignmentType.RIGHT : undefined, children: [new TextRun({ text: `\u2060OL${i}\u2060` })] })];
+          } catch (e) { console.warn('ole export', e); }
+        }
         try {
           const img = await imageData(node.attrs.src);
           let w = +node.attrs.width || img.w; let h = +node.attrs.height || Math.round((img.h / img.w) * w);

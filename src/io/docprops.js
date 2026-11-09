@@ -34,7 +34,7 @@ function sdtXml(cc, rPr, i, shown) {
 }
 
 /** Γράφει τις ιδιότητες στο .docx που έφτιαξε η βιβλιοθήκη docx. */
-export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [], paperSrc = null, setup = {}, docState = null, sources = null, ccs = null, ccText = null, revs = null, repeats = null } = {}) {
+export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [], paperSrc = null, setup = {}, docState = null, sources = null, ccs = null, ccText = null, revs = null, repeats = null, oles = null } = {}) {
   const zip = await JSZip.loadAsync(bytes);
   const ser = new XMLSerializer(); const parse = (x) => new DOMParser().parseFromString(x, 'application/xml');
   // core.xml
@@ -158,6 +158,25 @@ export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [
     let ct = await zip.file('[Content_Types].xml').async('string');
     if (!/Extension="json"/.test(ct)) ct = ct.replace('<Default ', '<Default Extension="json" ContentType="application/json"/><Default ');
     zip.file('[Content_Types].xml', ct);
+  }
+  if (oles?.length) {
+    const escA = (t) => String(t || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    let docX = await zip.file('word/document.xml').async('string'); const relP = 'word/_rels/document.xml.rels'; let rels = await zip.file(relP).async('string'); let ct = await zip.file('[Content_Types].xml').async('string');
+    const CT = { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', bin: 'application/vnd.openxmlformats-officedocument.oleObject', xls: 'application/vnd.ms-excel', doc: 'application/msword', ppt: 'application/vnd.ms-powerpoint', png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', emf: 'image/x-emf', wmf: 'image/x-wmf' };
+    const addDefault = (ext) => { if (!new RegExp(`Extension="${ext}"`, 'i').test(ct) && CT[ext]) ct = ct.replace('</Types>', `<Default Extension="${ext}" ContentType="${CT[ext]}"/></Types>`); };
+    if (!/xmlns:v=/.test(docX)) docX = docX.replace('<w:document ', '<w:document xmlns:v="urn:schemas-microsoft-com:vml" ');
+    if (!/xmlns:o=/.test(docX)) docX = docX.replace('<w:document ', '<w:document xmlns:o="urn:schemas-microsoft-com:office:office" ');
+    const b64ToBytes = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+    oles.forEach((o, i) => {
+      const name0 = o.ole.name || 'oleObject' + (i + 1) + '.bin'; const ext = (name0.split('.').pop() || 'bin').toLowerCase(); const name = `doc_ole${i + 1}_${name0.replace(/[^\w.-]/g, '_')}`;
+      zip.file('word/embeddings/' + name, b64ToBytes(o.ole.b64)); zip.file(`word/media/doc_oleprev${i + 1}.${o.prevType}`, o.prev);
+      addDefault(ext); addDefault(o.prevType);
+      const pkg = ['xlsx', 'xlsm', 'docx', 'docm', 'pptx', 'pptm'].includes(ext);
+      rels = rels.replace('</Relationships>', `<Relationship Id="rIdDocOle${i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${pkg ? 'package' : 'oleObject'}" Target="embeddings/${name}"/><Relationship Id="rIdDocOleP${i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/doc_oleprev${i + 1}.${o.prevType}"/></Relationships>`);
+      const run = `<w:r><w:object w:dxaOrig="${Math.round(o.w * 15)}" w:dyaOrig="${Math.round(o.h * 15)}"><v:shape id="_x0000_iDOC${i}" type="#_x0000_t75" style="width:${(o.w * 0.75).toFixed(2)}pt;height:${(o.h * 0.75).toFixed(2)}pt" o:ole=""><v:imagedata r:id="rIdDocOleP${i}" o:title=""/></v:shape><o:OLEObject Type="Embed" ProgID="${escA(o.ole.progId || 'Package')}" ShapeID="_x0000_iDOC${i}" DrawAspect="Content" ObjectID="_${1700000000 + i}" r:id="rIdDocOle${i}"/></w:object></w:r>`;
+      docX = docX.replace(new RegExp(`<w:r>(?:(?!<w:r>).)*?\u2060OL${i}\u2060(?:(?!<w:r>).)*?</w:r>`, 's'), run);
+    });
+    zip.file('word/document.xml', docX); zip.file(relP, rels); zip.file('[Content_Types].xml', ct);
   }
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

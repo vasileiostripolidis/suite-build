@@ -313,6 +313,36 @@ fn file_info(path: String) -> Result<(u64, u64, u64, u64), String> {
     Ok((m.len(), ms(m.created()), ms(m.modified()), ms(m.accessed())))
 }
 
+/// Μετατροπή εικόνων EMF/WMF σε PNG με το GDI+ των Windows (μέσω PowerShell/.NET System.Drawing):
+/// το WebView δεν εμφανίζει μετα-αρχεία. Δέχεται ζεύγη (είσοδος, έξοδος) και κλίμακα.
+#[tauri::command]
+async fn metafiles_to_png(files: Vec<(String, String)>, scale: f64) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let q = |s: &str| s.replace('\'', "''");
+        let mut script = String::from("$ErrorActionPreference='Stop';Add-Type -AssemblyName System.Drawing;");
+        for (src, dst) in &files {
+            script.push_str(&format!(
+                "try{{$m=[System.Drawing.Imaging.Metafile]::new('{}');$w=[int][Math]::Max(1,$m.Width*{s});$h=[int][Math]::Max(1,$m.Height*{s});if($w*$h -gt 40000000){{$k=[Math]::Sqrt(40000000/($w*$h));$w=[int]($w*$k);$h=[int]($h*$k)}};$b=New-Object System.Drawing.Bitmap $w,$h;$g=[System.Drawing.Graphics]::FromImage($b);$g.Clear([System.Drawing.Color]::Transparent);$g.SmoothingMode='AntiAlias';$g.DrawImage($m,0,0,$w,$h);$b.Save('{}',[System.Drawing.Imaging.ImageFormat]::Png);$g.Dispose();$b.Dispose();$m.Dispose()}}catch{{}};",
+                q(src), q(dst), s = scale
+            ));
+        }
+        let out = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &script])
+            .creation_flags(0x0800_0000)
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !out.status.success() { return Err(String::from_utf8_lossy(&out.stderr).to_string()); }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (files, scale);
+        Err("not supported".into())
+    }
+}
+
 /// Πολιτικές διαχειριστή: %ProgramData%\DOC\policies.json (ή /etc/doc/policies.json) και, στα Windows,
 /// τιμές του μητρώου HKLM/HKCU\SOFTWARE\Policies\DOC (το HKLM υπερισχύει). Επιστρέφει JSON αντικείμενο.
 #[tauri::command]
@@ -505,7 +535,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies, xslt_transform])
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies, xslt_transform, metafiles_to_png])
         .run(tauri::generate_context!())
         .expect("error while running DOC");
 }

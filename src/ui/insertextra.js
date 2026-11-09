@@ -252,6 +252,7 @@ async function objectFromFile() {
   if (r !== 'ok') return;
   const link = $('#obLink').checked; const cap = $('#obCap').value.trim();
   const f = await P.openFile(); if (!f) return;
+  if (!link && (await import('./ole.js')).insertOle(f)) return;
   if (!link && f.data.byteLength > 25 * 1048576) return toast('Το αρχείο είναι πολύ μεγάλο για ενσωμάτωση (έως 25 MB). Χρησιμοποίησε «Σύνδεση με το αρχείο».', null, true);
   const data = link ? null : await blobToDataUrl(new Blob([f.data]));
   ch().insertContent({ type: 'fileObject', attrs: { name: f.name, data, size: f.data.byteLength, path: f.path || null, linked: link, caption: cap || null } }).run();

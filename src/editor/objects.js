@@ -103,6 +103,7 @@ export function imageExtension(Image) {
         icon: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-icon')); } catch { return null; } }, renderHTML: (a) => (a.icon ? { 'data-icon': JSON.stringify(a.icon) } : {}) },
         linkPath: { default: null, parseHTML: (el) => el.getAttribute('data-link-path'), renderHTML: (a) => (a.linkPath ? { 'data-link-path': a.linkPath } : {}) },
         group: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-group')); } catch { return null; } }, renderHTML: (a) => (a.group ? { 'data-group': JSON.stringify(a.group) } : {}) },
+        ole: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-ole')); } catch { return null; } }, renderHTML: (a) => (a.ole ? { 'data-ole': JSON.stringify(a.ole) } : {}) },
         sigline: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-sigline')); } catch { return null; } }, renderHTML: (a) => (a.sigline ? { 'data-sigline': JSON.stringify(a.sigline) } : {}) },
         rot3d: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-rot3d')); } catch { return null; } }, renderHTML: (a) => (a.rot3d ? { 'data-rot3d': JSON.stringify(a.rot3d) } : {}) },
         ink: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-ink')); } catch { return null; } }, renderHTML: (a) => (a.ink ? { 'data-ink': JSON.stringify(a.ink) } : {}) },

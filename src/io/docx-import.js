@@ -323,8 +323,9 @@ export async function docxToHtml(arrayBuffer) {
     const f = zip.file(p);
     if (!f) return null;
     const mime = mimeOf(p);
-    if (mime === 'image/emf' || mime === 'image/wmf' || mime === 'image/tiff') return null; // δεν εμφανίζονται σε browser
     const data = await f.async('uint8array');
+    if (mime === 'image/emf' || mime === 'image/wmf') { const { metafileToSvg } = await import('./metafile.js'); const r = await metafileToSvg(data, mime === 'image/emf' ? 'emf' : 'wmf'); return (imageCache[rid] = r ? r.src : null); }
+    if (mime === 'image/tiff') return null; // δεν εμφανίζεται σε browser
     return (imageCache[rid] = `data:${mime};base64,${bytesToB64(data)}`);
   }
 
@@ -529,11 +530,26 @@ export async function docxToHtml(arrayBuffer) {
                 }
                 break;
               }
-              case 'pict': {
+              case 'pict': case 'object': {
                 const im = c.getElementsByTagNameNS(V, 'imagedata')[0];
                 const rid = im && (im.getAttributeNS(R, 'id') || im.getAttribute('r:id'));
-                const src = rid && (await imageSrc(rid));
-                if (src) state.images.push(`<img src="${src}">`);
+                let src = rid && (await imageSrc(rid));
+                // αντικείμενο OLE (π.χ. φύλλο Excel) ή στοιχείο ελέγχου ActiveX: προεπισκόπηση + τα δεδομένα του για επεξεργασία/αποθήκευση
+                const O = 'urn:schemas-microsoft-com:office:office';
+                const oo = c.getElementsByTagNameNS(O, 'OLEObject')[0]; const ctl = kid(c, 'control');
+                const sh = c.getElementsByTagNameNS(V, 'shape')[0]; const stl = sh?.getAttribute('style') || '';
+                const dim = (k) => { const m = stl.match(new RegExp(k + ':\\s*([\\d.]+)(pt|px|in|cm|mm)?')); if (!m) return null; const v = +m[1]; return Math.round(v * ({ pt: 4 / 3, px: 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4 }[m[2] || 'px'])); };
+                const w = dim('width'); const h = dim('height');
+                let ole = null;
+                if (oo || ctl) {
+                  const orid = oo ? (oo.getAttributeNS(R, 'id') || oo.getAttribute('r:id')) : (ctl.getAttributeNS(R, 'id') || ctl.getAttribute('r:id'));
+                  const rel = orid && rels[orid]; let b64 = null; let name = null;
+                  if (rel && rel.mode !== 'External') { let pth = rel.target.replace(/^\//, ''); if (!pth.startsWith('word/')) pth = 'word/' + pth; const f = zip.file(pth); if (f) { const bytes = await f.async('uint8array'); if (bytes.length < 25e6) b64 = bytesToB64(bytes); name = pth.split('/').pop(); } }
+                  ole = oo ? { progId: oo.getAttribute('ProgID') || '', type: oo.getAttribute('Type') || 'Embed', name, b64, link: rel?.mode === 'External' ? rel.target : null } : { activex: true, name: wAttr(ctl, 'name') || 'ActiveX', progId: 'ActiveX' };
+                  if (ctl && name && b64) ole.b64 = b64;
+                }
+                if (!src && ole) { const label = (ole.progId || 'Αντικείμενο').replace(/\.\d+$/, ''); src = 'data:image/svg+xml;base64,' + bytesToB64(new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg" width="${w || 160}" height="${h || 60}"><rect width="100%" height="100%" fill="#f3f5f8" stroke="#9aa6b8"/><text x="50%" y="55%" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="12" fill="#334">${esc(label)}</text></svg>`)); }
+                if (src) state.images.push(`<img src="${src}"${w ? ` width="${w}"` : ''}${h ? ` height="${h}"` : ''}${ole ? ` data-ole="${esc(JSON.stringify(ole))}" alt="${esc(ole.progId || 'Αντικείμενο')}"` : ''}>`);
                 break;
               }
             }

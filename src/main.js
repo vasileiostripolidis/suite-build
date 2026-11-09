@@ -40,6 +40,7 @@ import { init as initShapes13 } from './ui/shapes13.js';
 import { init as initSignatures } from './ui/signatures.js';
 import { init as initVba } from './vba/macros.js';
 import { init as initGrammar } from './ui/grammarui.js';
+import { init as initOle } from './ui/ole.js';
 import { init as initFormats18 } from './ui/formats18.js';
 import { init as initCustomize19 } from './ui/customize19.js';
 import { init as initSec20 } from './ui/sec20.js';
@@ -138,6 +139,7 @@ initShapes13();
 initSignatures();
 initVba();
 initGrammar();
+initOle();
 initPolicies(); applyPolicyUI(OPTS);
 
 if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands, pdfTools: () => import('./ui/print.js').then((m) => m.pdfTools), pdfLib: () => import('pdf-lib'), docx: async () => ({ ...(await import('./io/docx-export.js')), ...(await import('./io/docx-import.js')) }), pageForExport: () => import('./ui/file.js').then((m) => m.pageForExport?.()), layout: () => import('./editor/pagelayout.js') };
