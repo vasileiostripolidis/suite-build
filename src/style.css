@@ -1875,3 +1875,9 @@ table.kv td { padding: 2px 8px 2px 0; vertical-align: top; font-size: 12px; } ta
 #vbeImm { height: 90px; margin: 0; overflow: auto; font: 12px Consolas, "DejaVu Sans Mono", monospace; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 6px; user-select: text; }
 .ProseMirror .gram-err { text-decoration: underline double #2b6cd4; text-decoration-skip-ink: none; text-underline-offset: 2px; }
 @media print { .ProseMirror .gram-err { text-decoration: none !important; } }
+.tr-pane { position: fixed; right: 12px; top: 140px; bottom: 40px; width: 360px; background: var(--surface); border: 1px solid var(--border-2); border-radius: 6px; box-shadow: var(--shadow-lg); z-index: 900; display: flex; flex-direction: column; }
+.tr-pane .side-h { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--border); font-weight: 600; }
+.tr-body { padding: 10px 12px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.tr-list { display: flex; flex-direction: column; gap: 6px; }
+.tr-seg { display: grid; grid-template-columns: 52px 1fr 26px; gap: 6px; align-items: start; font-size: 12.5px; }
+.tr-seg .tr-t { color: var(--accent); font-variant-numeric: tabular-nums; } .tr-seg [contenteditable] { outline: none; border-radius: 3px; padding: 1px 3px; user-select: text; } .tr-seg [contenteditable]:focus { background: var(--accent-soft); }
