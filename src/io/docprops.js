@@ -34,7 +34,7 @@ function sdtXml(cc, rPr, i, shown) {
 }
 
 /** Γράφει τις ιδιότητες στο .docx που έφτιαξε η βιβλιοθήκη docx. */
-export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [], paperSrc = null, setup = {}, docState = null, sources = null, ccs = null, ccText = null } = {}) {
+export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [], paperSrc = null, setup = {}, docState = null, sources = null, ccs = null, ccText = null, revs = null } = {}) {
   const zip = await JSZip.loadAsync(bytes);
   const ser = new XMLSerializer(); const parse = (x) => new DOMParser().parseFromString(x, 'application/xml');
   // core.xml
@@ -77,6 +77,33 @@ export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [
     let docX = await zip.file('word/document.xml').async('string');
     docX = docX.replace(/<w:r>(<w:rPr>(?:(?!<\/w:rPr>)[\s\S])*<\/w:rPr>)?<w:t(?: [^>]*)?>\u2060CC(\d+)\u2060<\/w:t><\/w:r>/g, (m, rPr = '', i) => sdtXml(ccs[+i] || {}, rPr || '', +i, ccText ? ccText(ccs[+i] || {}) : ''));
     if (!/xmlns:w14=/.test(docX.slice(0, 3000))) docX = docX.replace('<w:document ', '<w:document xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" ');
+    zip.file('word/document.xml', docX);
+  }
+  // δομικές αναθεωρήσεις: σημάδι παραγράφου (w:pPr/w:rPr/w:ins|w:del) και γραμμές πίνακα (w:trPr/w:ins|w:del)
+  if (revs?.length) {
+    let docX = await zip.file('word/document.xml').async('string'); let rid = 90000;
+    const escA = (t) => String(t || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const revTag = (r) => `<w:${r.kind === 'ins' ? 'ins' : 'del'} w:id="${rid++}" w:author="${escA(r.author)}" w:date="${escA(r.date)}"/>`;
+    const RUN = (k) => new RegExp('<w:r>(?:<w:rPr>(?:(?!</w:rPr>)[\\s\\S])*</w:rPr>)?<w:t(?: [^>]*)?>⁠' + k + '(\\d+)⁠</w:t></w:r>');
+    // παράγραφοι
+    for (let guard = 0; guard < 5000; guard++) {
+      const m = docX.match(RUN('TP')); if (!m) break; const r = revs[+m[1]] || {};
+      const at = m.index; const pStart = docX.lastIndexOf('<w:p>', at) > docX.lastIndexOf('<w:p ', at) ? docX.lastIndexOf('<w:p>', at) : docX.lastIndexOf('<w:p ', at);
+      let seg = docX.slice(pStart, at) + docX.slice(at + m[0].length); const pEnd = docX.indexOf('</w:p>', at) + 6; seg = docX.slice(pStart, at) + docX.slice(at + m[0].length, pEnd);
+      if (/<w:pPr>/.test(seg)) seg = seg.replace(/<w:pPr>([\s\S]*?)<\/w:pPr>/, (mm, inner) => (/<w:rPr>/.test(inner) ? `<w:pPr>${inner.replace(/<w:rPr>/, '<w:rPr>' + revTag(r))}</w:pPr>` : `<w:pPr>${inner}<w:rPr>${revTag(r)}</w:rPr></w:pPr>`));
+      else seg = seg.replace(/^(<w:p(?: [^>]*)?>)/, `$1<w:pPr><w:rPr>${revTag(r)}</w:rPr></w:pPr>`);
+      docX = docX.slice(0, pStart) + seg + docX.slice(pEnd);
+    }
+    // γραμμές πίνακα: η παράγραφος-σημάδι στο πρώτο κελί αφαιρείται
+    for (let guard = 0; guard < 5000; guard++) {
+      const m = docX.match(RUN('TR')); if (!m) break; const r = revs[+m[1]] || {};
+      const at = m.index; const pStart = Math.max(docX.lastIndexOf('<w:p>', at), docX.lastIndexOf('<w:p ', at)); const pEnd = docX.indexOf('</w:p>', at) + 6;
+      docX = docX.slice(0, pStart) + docX.slice(pEnd);
+      const trStart = Math.max(docX.lastIndexOf('<w:tr>', pStart), docX.lastIndexOf('<w:tr ', pStart)); const head = docX.slice(trStart, docX.indexOf('>', trStart) + 1);
+      let after = docX.slice(trStart + head.length);
+      if (after.startsWith('<w:trPr>')) after = after.replace('</w:trPr>', revTag(r) + '</w:trPr>'); else after = `<w:trPr>${revTag(r)}</w:trPr>` + after;
+      docX = docX.slice(0, trStart) + head + after;
+    }
     zip.file('word/document.xml', docX);
   }
   // πηγή χαρτιού (δίσκος εκτυπωτή) για την πρώτη και τις υπόλοιπες σελίδες

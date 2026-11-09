@@ -6,7 +6,7 @@ import { Plugin } from '@tiptap/pm/state';
 export const acCfg = {
   caps: true, quotes: true, symbols: true, list: {}, lang: () => 'el',
   twoCaps: true, days: true, capsLock: true, ordinals: true, fractions: true, math: true,
-  lines: true, tables: true, headings: false, indentKeys: true,
+  lines: true, tables: true, headings: false, indentKeys: true, listLikePrev: true, defineStyles: false,
   exceptCaps: ['π.χ.', 'κ.λπ.', 'δηλ.', 'κ.ά.', 'κ.', 'σελ.', 'αρ.', 'e.g.', 'i.e.', 'etc.', 'Mr.', 'Dr.', 'vs.'],
   exceptTwo: ['IDs', 'PCs', 'CDs', 'DVDs', 'URLs', 'APIs'],
   onFix: null, // (info) => {} — για το κουμπί επιλογών αυτόματης διόρθωσης
@@ -97,6 +97,24 @@ export const AutoCorrect = Extension.create({
           }
           if (e.key !== 'Enter' || e.shiftKey || $f.parentOffset !== p.content.size) return false;
           const t = p.textContent; const start = $f.before(); const end = $f.after(); const S = state.schema;
+          // μορφή αρχής στοιχείου λίστας όπως το προηγούμενο (π.χ. «Όρος:» με έντονα)
+          if (acCfg.listLikePrev && $f.depth >= 2 && /listItem|taskItem/.test($f.node($f.depth - 1).type.name) && p.firstChild?.isText && p.firstChild.marks.length && p.childCount > 1 && t.length) {
+            const marks = p.firstChild.marks; setTimeout(() => { const s2 = view.state; if (s2.selection.empty && s2.selection.$from.parent.content.size === 0) view.dispatch(s2.tr.setStoredMarks(marks)); }, 0);
+          }
+          // ορισμός στυλ με βάση τη μορφοποίηση: σύντομη γραμμή με έντονα/μεγάλα γράμματα → επικεφαλίδα
+          if (acCfg.defineStyles && $f.depth === 1 && t.trim().length > 1 && t.length < 80 && !/[.!;:,?]$/.test(t.trim()) && S.nodes.heading) {
+            const texts = []; p.forEach((c) => { if (c.isText) texts.push(c); });
+            const allBold = texts.length && texts.every((c) => c.marks.some((m) => m.type.name === 'bold'));
+            const sizes = texts.map((c) => { const ts = c.marks.find((m) => m.type.name === 'textStyle'); const fs = ts?.attrs.fontSize; return fs ? parseFloat(fs) * (/px$/.test(fs) ? 0.75 : 1) : 0; });
+            const big = sizes.length && sizes.every((x) => x >= 14);
+            if (allBold || big) {
+              const lvl = Math.min(...sizes) >= 16 ? 1 : big ? 2 : 3;
+              const tr = state.tr.removeMark(start + 1, end - 1, S.marks.bold).setBlockType(start + 1, end - 1, S.nodes.heading, { level: lvl });
+              if (S.marks.textStyle) tr.removeMark(start + 1, end - 1, S.marks.textStyle);
+              view.dispatch(tr); acCfg.onFix?.({ rule: 'defineStyles', orig: t, text: t });
+              return false;
+            }
+          }
           // γραμμές: --- απλή, === διπλή, ___ παχιά, *** διακεκομμένη, ~~~ κυματιστή
           if (acCfg.lines && /^(-{3,}|={3,}|_{3,}|\*{3,}|~{3,}|#{3,})$/.test(t) && S.nodes.horizontalRule) {
             const k = { '-': 'single', '=': 'double', _: 'thick', '*': 'dotted', '~': 'wavy', '#': 'triple' }[t[0]];

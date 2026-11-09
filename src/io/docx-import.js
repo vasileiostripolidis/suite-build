@@ -570,6 +570,7 @@ export async function docxToHtml(arrayBuffer) {
     if (indRight) css.push(`margin-right:${indRight}pt`);
     if (pShd) { attrs.push(`data-shading="${pShd}"`); }
     if (pBorder) attrs.push(`data-border="${pBorder}"`);
+    { const prr = kid(kid(p, 'pPr'), 'rPr'); const rv = kid(prr, 'ins') || kid(prr, 'del'); if (rv) attrs.push(`data-tc-para='${JSON.stringify({ kind: rv.localName === 'ins' ? 'ins' : 'del', author: wAttr(rv, 'author') || '', date: wAttr(rv, 'date') || '' }).replace(/'/g, '&#39;').replace(/</g, '&lt;')}'`); }
     if (ext.keepNext && !st.level) attrs.push('data-keep-next=""');
     if (ext.keepLines) attrs.push('data-keep-lines=""');
     if (ext.noWidow) attrs.push('data-no-widow=""');
@@ -630,8 +631,9 @@ export async function docxToHtml(arrayBuffer) {
       });
     }
     let html = '<table><tbody>';
-    for (const row of grid) {
-      html += '<tr>';
+    for (const [ri, row] of grid.entries()) {
+      const trPr = kid(rows[ri], 'trPr'); const rv = kid(trPr, 'ins') || kid(trPr, 'del');
+      html += rv ? `<tr data-tc-row='${JSON.stringify({ kind: rv.localName === 'ins' ? 'ins' : 'del', author: wAttr(rv, 'author') || '', date: wAttr(rv, 'date') || '' }).replace(/'/g, '&#39;').replace(/</g, '&lt;')}'>` : '<tr>';
       for (const c of row) {
         if (c.skip) continue;
         const inner = await blocksToHtml(c.tc);

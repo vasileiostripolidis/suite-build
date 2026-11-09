@@ -1814,3 +1814,15 @@ body.fn-page .ProseMirror .footnotes > hr:first-child, body.fn-page .ProseMirror
 #printPages .rm-pagination-gap::before, #printPages .rm-pagination-gap::after { display: none; }
 #printPages .ProseMirror .search-hit, #printPages .ProseMirror .comment-mark { background: none; border: 0; }
 @media print { .ProseMirror .proof-dup, .ProseMirror .proof-excl, .ProseMirror .fmt-inconsistent { text-decoration: none !important; } }
+.ruler-wrap { position: relative; }
+.tab-sel { position: absolute; left: -26px; top: 2px; width: 20px; height: 20px; padding: 0; border: 1px solid var(--border, #cfd6e0); border-radius: 3px; background: var(--panel, #fff); cursor: pointer; display: grid; place-items: center; }
+.tab-sel canvas { width: 18px; height: 18px; }
+.ProseMirror .multi-sel { background: color-mix(in srgb, Highlight 35%, transparent); border-radius: 1px; }
+.ProseMirror ins.tc-ins.tc-move { color: #15803d; text-decoration: underline double; text-decoration-color: #15803d; background: rgba(21,128,61,.08); }
+.ProseMirror del.tc-del.tc-move { color: #15803d; text-decoration: line-through double; text-decoration-color: #15803d; background: rgba(21,128,61,.06); }
+.ProseMirror p.tc-para-ins::after, .ProseMirror h1.tc-para-ins::after, .ProseMirror h2.tc-para-ins::after, .ProseMirror h3.tc-para-ins::after { content: '¶'; color: #16a34a; margin-left: 2px; font-weight: 600; }
+.ProseMirror p.tc-para-del::after, .ProseMirror h1.tc-para-del::after, .ProseMirror h2.tc-para-del::after, .ProseMirror h3.tc-para-del::after { content: '¶'; color: #c62828; margin-left: 2px; text-decoration: line-through; font-weight: 600; }
+.ProseMirror tr.tc-row-ins > td, .ProseMirror tr.tc-row-ins > th { background: rgba(22,163,74,.10) !important; }
+.ProseMirror tr.tc-row-del > td, .ProseMirror tr.tc-row-del > th { background: rgba(229,72,77,.10) !important; }
+.markup-final .ProseMirror tr.tc-row-del { display: none; }
+@media print { .markup-final .ProseMirror p.tc-para-ins::after, .ProseMirror p.tc-para-del::after { content: none; } }

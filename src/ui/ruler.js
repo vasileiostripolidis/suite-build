@@ -30,6 +30,35 @@ function currentIndents() {
   return { L: (a.indent || 0) * 48, F: ((a.firstLine || 0) * 4) / 3, R: ((a.indentRight || 0) * 4) / 3 };
 }
 
+/* ---------------- Στηλοθέτες στον χάρακα ---------------- */
+const TAB_KINDS = ['left', 'center', 'right', 'decimal', 'bar', 'first', 'hanging'];
+const TAB_NAMES = { left: 'Αριστερός στηλοθέτης', center: 'Κεντρικός στηλοθέτης', right: 'Δεξιός στηλοθέτης', decimal: 'Δεκαδικός στηλοθέτης', bar: 'Στηλοθέτης ράβδου', first: 'Εσοχή πρώτης γραμμής', hanging: 'Προεξοχή' };
+let tabSel = 'left';
+const PTPX = 96 / 72;
+function currentTabs() { const p = editor.state.selection.$from.parent; return p.isTextblock ? [...(p.attrs.tabs || [])] : []; }
+function setTabs(fn) {
+  const { from, to } = editor.state.selection; const tr = editor.state.tr;
+  editor.state.doc.nodesBetween(from, to, (n, pos) => { if (n.isTextblock) { const t = fn([...(n.attrs.tabs || [])]).sort((a, b) => a.pos - b.pos); tr.setNodeMarkup(pos, undefined, { ...n.attrs, tabs: t.length ? t : null }); return false; } return true; });
+  editor.view.dispatch(tr);
+}
+function drawTabGlyph(g, x, type, c) {
+  g.strokeStyle = c.markEdge === '#6b7a90' ? '#222' : '#ddd'; g.lineWidth = 2; g.beginPath();
+  const y0 = H - 9; const y1 = H - 3;
+  if (type === 'left') { g.moveTo(x, y0); g.lineTo(x, y1); g.lineTo(x + 6, y1); }
+  else if (type === 'right') { g.moveTo(x, y0); g.lineTo(x, y1); g.lineTo(x - 6, y1); }
+  else if (type === 'center') { g.moveTo(x, y0); g.lineTo(x, y1); g.moveTo(x - 4, y1); g.lineTo(x + 4, y1); }
+  else if (type === 'decimal') { g.moveTo(x, y0); g.lineTo(x, y1); g.moveTo(x - 4, y1); g.lineTo(x + 4, y1); g.stroke(); g.beginPath(); g.arc(x + 3.5, y0 + 2, 1.2, 0, 7); g.fillStyle = g.strokeStyle; g.fill(); return; }
+  else if (type === 'bar') { g.moveTo(x, y0 - 3); g.lineTo(x, y1); }
+  g.stroke(); g.lineWidth = 1;
+}
+function paintTabSel() {
+  const b = document.getElementById('tabSel'); if (!b) return; const cv = b.querySelector('canvas'); const g = cv.getContext('2d'); const c = colors();
+  g.clearRect(0, 0, 18, 18); g.save(); g.translate(5, -3);
+  if (tabSel === 'first' || tabSel === 'hanging') { g.fillStyle = c.mark; g.strokeStyle = c.markEdge; g.beginPath(); if (tabSel === 'first') { g.moveTo(-1, 6); g.lineTo(9, 6); g.lineTo(4, 12); } else { g.moveTo(-1, 18); g.lineTo(9, 18); g.lineTo(4, 12); } g.closePath(); g.fill(); g.stroke(); }
+  else drawTabGlyph(g, 3, tabSel, c);
+  g.restore(); b.title = TAB_NAMES[tabSel] + ' — κλικ για αλλαγή· κλικ στον χάρακα για τοποθέτηση';
+}
+
 /* ---------------- Οριζόντιος ---------------- */
 let hDrag = null;
 let queued = false;
@@ -69,6 +98,8 @@ function paintH() {
   tri(xF, true); tri(xL, false);
   g.fillRect(xL - 5, 14.5, 10, 6); g.strokeRect(xL - 5 + 0.5, 14.5, 9, 6);
   tri(xR, false);
+  // στηλοθέτες της παραγράφου
+  for (const t of (hDrag?.tabs || currentTabs())) { if (t._gone) continue; drawTabGlyph(g, Math.round((ml + ind.L + t.pos * PTPX) * z) + 0.5, t.type || 'left', c); }
 }
 
 function hitH(e) {
@@ -79,6 +110,7 @@ function hitH(e) {
   const xL = d.ml + ind.L; const xF = xL + ind.F; const xR = d.w - d.mr - ind.R;
   // όπως στο Word: ▽ πάνω = πρώτη γραμμή, △ κάτω = προεξοχή, ▭ = αριστερή εσοχή,
   // η λωρίδα ανάμεσα στα τρίγωνα πάνω στο όριο γκρι/λευκού = περιθώριο
+  if (y >= 12) { const ts = currentTabs(); const i = ts.findIndex((t) => near(xL + t.pos * PTPX)); if (i >= 0) return 'tab:' + i; }
   if (y <= 7 && near(xF)) return 'first';
   if (y >= 15 && near(xL)) return 'left';
   if (y >= 11 && near(xL)) return 'hanging';
@@ -92,12 +124,18 @@ function hitH(e) {
 const TIPS = { first: 'Εσοχή πρώτης γραμμής', hanging: 'Προεξοχή', left: 'Αριστερή εσοχή', right: 'Δεξιά εσοχή', ml: 'Αριστερό περιθώριο', mr: 'Δεξί περιθώριο' };
 
 /* ---------------- Κατακόρυφος ---------------- */
+/** Ύψος και αρχή κάθε σελίδας (λαμβάνει υπόψη ενότητες με άλλο μέγεθος/προσανατολισμό). */
+function pageGeom(total, d) {
+  const st = editor.storage.PaginationPlus || {}; const hs = []; const tops = []; let y = 0;
+  for (let p = 0; p < total; p++) { const h = (st.pageHeightOf && st.pageHeightOf(p + 1)) || d.h; tops.push(y); hs.push(h); y += h + GAP; }
+  return { hs, tops };
+}
 let vDrag = null;
 export function drawVRuler() {
   const cv = $('#vruler'); if (!cv || $('#vrulerWrap').hidden) return;
   const d = pageDims(); const z = state.zoom / 100; const c = colors();
-  const total = pageCount(); const stride = d.h + GAP;
-  const Hh = Math.round((total * stride - GAP) * z);
+  const total = pageCount(); const pg = pageGeom(total, d);
+  const Hh = Math.round((pg.tops[total - 1] + pg.hs[total - 1]) * z);
   const dpr = window.devicePixelRatio || 1;
   cv.width = 22 * dpr; cv.height = Math.min(Hh, 32000) * dpr; cv.style.width = '22px'; cv.style.height = Hh + 'px';
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -105,11 +143,11 @@ export function drawVRuler() {
   g.font = '9px "Segoe UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   const step = unitPx() / 4;
   for (let p = 0; p < total; p++) {
-    const y0 = p * stride * z; const ph = d.h * z;
+    const y0 = pg.tops[p] * z; const ph = pg.hs[p] * z;
     g.fillStyle = c.margin; g.fillRect(0, y0, 22, ph);
     g.fillStyle = c.text; g.fillRect(3, y0 + mt * z, 16, ph - (mt + mb) * z);
     g.fillStyle = c.tick; g.strokeStyle = c.tick;
-    for (let i = -Math.floor(mt / step); mt + i * step <= d.h; i++) {
+    for (let i = -Math.floor(mt / step); mt + i * step <= pg.hs[p]; i++) {
       const y = Math.round(y0 + (mt + i * step) * z) + 0.5;
       if (i % 4 === 0) { const n = Math.abs(i / 4); if (n) g.fillText(String(n), 11, y); }
       else { const w = i % 2 ? 2 : 5; g.beginPath(); g.moveTo(11 - w / 2, y); g.lineTo(11 + w / 2, y); g.stroke(); }
@@ -118,10 +156,10 @@ export function drawVRuler() {
 }
 function hitV(e) {
   const cv = $('#vruler'); const r = cv.getBoundingClientRect();
-  const z = state.zoom / 100; const d = pageDims(); const stride = d.h + GAP;
-  const yPage = (e.clientY - r.top) / z; const p = Math.floor(yPage / stride); const y = yPage - p * stride;
-  if (Math.abs(y - d.mt) <= 4 / z) return { kind: 'mt', page: p };
-  if (Math.abs(y - (d.h - d.mb)) <= 4 / z) return { kind: 'mb', page: p };
+  const z = state.zoom / 100; const d = pageDims(); const pg = pageGeom(pageCount(), d);
+  const yPage = (e.clientY - r.top) / z; let p = 0; while (p < pg.tops.length - 1 && yPage > pg.tops[p + 1]) p++; const y = yPage - pg.tops[p];
+  if (Math.abs(y - d.mt) <= 4 / z) return { kind: 'mt', page: p, top: pg.tops[p], h: pg.hs[p] };
+  if (Math.abs(y - (pg.hs[p] - d.mb)) <= 4 / z) return { kind: 'mb', page: p, top: pg.tops[p], h: pg.hs[p] };
   return null;
 }
 
@@ -152,10 +190,25 @@ export function init() {
     if (hDrag) return;
     const k = hitH(e);
     cv.style.cursor = k === 'ml' || k === 'mr' ? 'col-resize' : k ? 'pointer' : 'default';
-    cv.title = k ? TIPS[k] : 'Διπλό κλικ: Διαμόρφωση σελίδας';
+    cv.title = k ? (k.startsWith('tab:') ? 'Στηλοθέτης — σύρε για μετακίνηση, έξω από τον χάρακα για κατάργηση, διπλό κλικ για ρυθμίσεις' : TIPS[k]) : `Κλικ: ${TAB_NAMES[tabSel]} εδώ · Διπλό κλικ: Διαμόρφωση σελίδας`;
   });
   cv.addEventListener('mousedown', (e) => {
-    const kind = hitH(e); if (!kind) return;
+    const kind = hitH(e);
+    const r0 = cv.getBoundingClientRect(); const z0 = state.zoom / 100; const d0 = pageDims(); const ind0 = currentIndents();
+    if (kind && kind.startsWith('tab:')) {
+      e.preventDefault(); const i = +kind.slice(4); const tabs = currentTabs().map((t) => ({ ...t })); hDrag = { kind, ml: d0.ml, mr: d0.mr, ind: ind0, tabs };
+      const move = (ev) => { const x = (ev.clientX - r0.left) / z0; const pos = Math.max(0, snap(x - d0.ml - ind0.L, ev)) / PTPX; tabs[i].pos = Math.round(pos * 10) / 10; tabs[i]._gone = Math.abs(ev.clientY - (r0.top + H / 2)) > 30; showGuide(true, r0.left + (d0.ml + ind0.L + tabs[i].pos * PTPX) * z0, tabs[i]._gone ? 'Κατάργηση στηλοθέτη' : `Στηλοθέτης: ${fmt(tabs[i].pos * PTPX)}`, ev); drawRuler(); };
+      const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); hideGuide(); hDrag = null; const old = currentTabs()[i]; setTabs((ts) => { const k = ts.findIndex((t) => t.pos === old.pos && t.type === old.type); if (k < 0) return ts; if (tabs[i]._gone) ts.splice(k, 1); else ts[k] = { ...ts[k], pos: tabs[i].pos }; return ts; }); drawRuler(); };
+      document.addEventListener('mousemove', move); document.addEventListener('mouseup', up); return;
+    }
+    if (!kind) {
+      // κλικ στη λευκή περιοχή: νέος στηλοθέτης (ή εσοχή, ανάλογα με τον επιλογέα)
+      const x = (e.clientX - r0.left) / z0; if (x <= d0.ml || x >= d0.w - d0.mr || e.clientY - r0.top < 6 || e.detail > 1) return;
+      e.preventDefault(); const rel = Math.max(0, snap(x - d0.ml - ind0.L, e));
+      if (tabSel === 'first') { ch().setParagraphSpacing({ firstLine: Math.round(rel * 0.75 * 10) / 10 || null }).run(); return drawRuler(); }
+      if (tabSel === 'hanging') { const L = Math.max(0, snap(x - d0.ml, e)); ch().setParagraphSpacing({ indent: L / 48, firstLine: Math.round((ind0.L + ind0.F - L) * 0.75 * 10) / 10 || null }).run(); return drawRuler(); }
+      const pos = Math.round((rel / PTPX) * 10) / 10; setTabs((ts) => (ts.some((t) => Math.abs(t.pos - pos) < 1) ? ts : [...ts, { pos, type: tabSel, leader: 'none' }])); drawRuler(); return;
+    }
     e.preventDefault();
     const d = pageDims();
     hDrag = { kind, ml: d.ml, mr: d.mr, ind: { ...currentIndents() }, start: { ...currentIndents() } };
@@ -183,13 +236,20 @@ export function init() {
     };
     document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
   });
-  cv.addEventListener('dblclick', () => commands.pageSetupDialog?.());
+  cv.addEventListener('dblclick', (e) => { const k = hitH(e); if (k && k.startsWith('tab:')) return commands.tabsDialog?.(); if (!k) { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / (state.zoom / 100); const d = pageDims(); if (x > d.ml && x < d.w - d.mr) return commands.tabsDialog?.(); } commands.pageSetupDialog?.(); });
+  // επιλογέας στηλοθέτη (πάνω αριστερά, όπως στο Word)
+  if (!document.getElementById('tabSel')) {
+    const b = document.createElement('button'); b.id = 'tabSel'; b.className = 'tab-sel'; b.type = 'button'; b.innerHTML = '<canvas width="18" height="18"></canvas>';
+    $('#rulerWrap')?.prepend(b); b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', () => { tabSel = TAB_KINDS[(TAB_KINDS.indexOf(tabSel) + 1) % TAB_KINDS.length]; paintTabSel(); });
+    paintTabSel();
+  }
 
   vcv.addEventListener('mousemove', (e) => { if (!vDrag) { const h = hitV(e); vcv.style.cursor = h ? 'row-resize' : 'default'; vcv.title = h ? (h.kind === 'mt' ? 'Πάνω περιθώριο' : 'Κάτω περιθώριο') : ''; } });
   vcv.addEventListener('mousedown', (e) => {
     const h = hitV(e); if (!h) return;
     e.preventDefault();
-    const d = pageDims(); const z = state.zoom / 100; const r = vcv.getBoundingClientRect(); const top = r.top + h.page * (d.h + GAP) * z;
+    const d = { ...pageDims(), h: h.h }; const z = state.zoom / 100; const r = vcv.getBoundingClientRect(); const top = r.top + h.top * z;
     vDrag = { mt: d.mt, mb: d.mb };
     const move = (ev) => {
       const y = snap((ev.clientY - top) / z, ev);

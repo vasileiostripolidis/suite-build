@@ -11,11 +11,12 @@ export const Insertion = Mark.create({
     return {
       author: { default: '', parseHTML: (el) => el.getAttribute('data-author') || '' },
       date: { default: '', parseHTML: (el) => el.getAttribute('data-date') || '' },
+      move: { default: null, parseHTML: (el) => el.getAttribute('data-move') || null },
     };
   },
   parseHTML() { return [{ tag: 'ins[data-track]', priority: 1000 }]; },
   renderHTML({ HTMLAttributes: a }) {
-    return ['ins', { 'data-track': '', class: 'tc-ins', 'data-author': a.author, 'data-date': a.date, title: `Προσθήκη: ${a.author || ''}` }, 0];
+    return ['ins', { 'data-track': '', class: 'tc-ins' + (a.move ? ' tc-move' : ''), 'data-author': a.author, 'data-date': a.date, ...(a.move ? { 'data-move': a.move } : {}), title: `${a.move ? 'Μετακίνηση (προς)' : 'Προσθήκη'}: ${a.author || ''}` }, 0];
   },
 });
 
@@ -27,11 +28,12 @@ export const Deletion = Mark.create({
     return {
       author: { default: '', parseHTML: (el) => el.getAttribute('data-author') || '' },
       date: { default: '', parseHTML: (el) => el.getAttribute('data-date') || '' },
+      move: { default: null, parseHTML: (el) => el.getAttribute('data-move') || null },
     };
   },
   parseHTML() { return [{ tag: 'del[data-track]', priority: 1000 }]; },
   renderHTML({ HTMLAttributes: a }) {
-    return ['del', { 'data-track': '', class: 'tc-del', 'data-author': a.author, 'data-date': a.date, title: `Διαγραφή: ${a.author || ''}` }, 0];
+    return ['del', { 'data-track': '', class: 'tc-del' + (a.move ? ' tc-move' : ''), 'data-author': a.author, 'data-date': a.date, ...(a.move ? { 'data-move': a.move } : {}), title: `${a.move ? 'Μετακίνηση (από)' : 'Διαγραφή'}: ${a.author || ''}` }, 0];
   },
 });
 
@@ -55,6 +57,19 @@ export const FormatChange = Mark.create({
   },
 });
 const TRACK_IGNORE = new Set(['insertion', 'deletion', 'formatChange', 'comment', 'link']);
+
+/** Δομικές αλλαγές: σημάδι παραγράφου (προσθήκη/διαγραφή) και γραμμές πίνακα. */
+export const StructureChanges = Extension.create({
+  name: 'structureChanges',
+  addGlobalAttributes() {
+    const attr = (k) => ({ default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-' + k)); } catch { return null; } }, renderHTML: (a) => (a[k === 'tc-para' ? 'tcPara' : 'tcRow'] ? { ['data-' + k]: JSON.stringify(a[k === 'tc-para' ? 'tcPara' : 'tcRow']), class: (k === 'tc-para' ? 'tc-para-' : 'tc-row-') + a[k === 'tc-para' ? 'tcPara' : 'tcRow'].kind } : {}) });
+    return [
+      { types: ['paragraph', 'heading'], attributes: { tcPara: attr('tc-para') } },
+      { types: ['tableRow'], attributes: { tcRow: attr('tc-row') } },
+    ];
+  },
+});
+let moveSeq = 1; let lastCut = null;
 
 const tcKey = new PluginKey('trackChanges');
 
@@ -85,6 +100,15 @@ export const TrackChanges = Extension.create({
       props: {
         handleKeyDown(view, event) {
           if (!ext.storage.enabled) return false;
+          if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && view.state.selection.empty) {
+            // νέα παράγραφος με παρακολούθηση: το σημάδι της πρώτης παραγράφου είναι «προσθήκη»
+            const { state } = view; const $p = state.selection.$from;
+            if ($p.parent.type.name !== 'paragraph' || $p.depth !== 1) return false;
+            const before = $p.before(); const tr = state.tr.split($p.pos);
+            const first = tr.doc.nodeAt(before); if (first && 'tcPara' in first.attrs) tr.setNodeMarkup(before, undefined, { ...first.attrs, tcPara: { kind: 'ins', ...markAttrs() } });
+            const second = tr.doc.nodeAt(before + first.nodeSize); if (second && second.attrs.tcPara) tr.setNodeMarkup(before + first.nodeSize, undefined, { ...second.attrs, tcPara: null });
+            tr.setMeta(tcKey, 'skip').scrollIntoView(); view.dispatch(tr); event.preventDefault(); return true;
+          }
           if (event.key !== 'Backspace' && event.key !== 'Delete') return false;
           const { state } = view;
           const sel = state.selection;
@@ -94,8 +118,23 @@ export const TrackChanges = Extension.create({
             if (!$p.parent.isTextblock) return false;
             const text = $p.parent.textBetween(0, $p.parent.content.size, '￼', '￼');
             const off = $p.parentOffset;
+            if (event.key === 'Backspace' && off === 0) {
+              // ένωση παραγράφων με παρακολούθηση: διαγράφεται (σημειώνεται) το σημάδι της προηγούμενης παραγράφου
+              const $b = state.doc.resolve($p.before()); const idx = $b.index(); if (idx === 0) return false;
+              const prev = $b.parent.child(idx - 1); if (!prev.isTextblock || !('tcPara' in prev.attrs)) return false;
+              const prevPos = $p.before() - prev.nodeSize; const tr = state.tr;
+              if (prev.attrs.tcPara?.kind === 'ins') { tr.join($p.before()); tr.setMeta(tcKey, 'skip'); view.dispatch(tr); event.preventDefault(); return true; }
+              tr.setNodeMarkup(prevPos, undefined, { ...prev.attrs, tcPara: { kind: 'del', ...markAttrs() } });
+              tr.setSelection(TextSelection.create(tr.doc, prevPos + prev.nodeSize - 1)).setMeta(tcKey, 'skip');
+              view.dispatch(tr); event.preventDefault(); return true;
+            }
+            if (event.key === 'Delete' && off >= $p.parent.content.size && 'tcPara' in $p.parent.attrs) {
+              const $b = state.doc.resolve($p.before()); if ($b.index() >= $b.parent.childCount - 1) return false;
+              const tr = state.tr.setNodeMarkup($p.before(), undefined, { ...$p.parent.attrs, tcPara: { kind: 'del', ...markAttrs() } }).setMeta(tcKey, 'skip');
+              view.dispatch(tr); event.preventDefault(); return true;
+            }
             if (event.key === 'Backspace') {
-              if (off === 0) return false; // ένωση παραγράφων: χωρίς παρακολούθηση
+              if (off === 0) return false;
               let n = 1;
               if (event.ctrlKey) { const m = text.slice(0, off).match(/(\S+\s*|\s+)$/); n = m ? m[0].length : 1; }
               from = sel.from - n; to = sel.from;
@@ -145,13 +184,49 @@ export const TrackChanges = Extension.create({
               let s = newS; let e = newE;
               for (let k = si + 1; k < tr.steps.length; k++) { const m = tr.steps[k].getMap(); s = m.map(s, 1); e = m.map(e, -1); }
               for (let t = ti + 1; t < trs.length; t++) { s = trs[t].mapping.map(s, 1); e = trs[t].mapping.map(e, -1); }
-              if (e > s) ranges.push([s, e]);
+              if (e > s && !(oldS === 0 && oldE === tr.docs[si].content.size)) ranges.push([s, e]);
             });
           });
         });
-        if (!ranges.length && !fmt.length) return null;
+        // διαγραφές από αποκοπή/σύρσιμο/εντολές: το κείμενο επανέρχεται σημειωμένο ως «διαγραφή»
+        const dels = []; let drop = false; let paste = false;
+        trs.forEach((tr, ti) => {
+          if (!tr.docChanged || tr.getMeta(tcKey) || tr.getMeta('preventTrack') || tr.getMeta('history$') || tr.getMeta('pageBreakLayout')) return;
+          const ui = tr.getMeta('uiEvent'); if (ui === 'drop') drop = true; if (ui === 'paste') paste = true;
+          tr.steps.forEach((step, si) => {
+            if (step.from == null || step.to == null || step.to <= step.from || step.structure) return;
+            if (step.from === 0 && step.to === tr.docs[si].content.size) return; // αντικατάσταση όλου του εγγράφου (άνοιγμα/νέο)
+            const slice = tr.docs[si].slice(step.from, step.to); if (!slice.content.size) return;
+            let txt = ''; slice.content.descendants((n) => { if (n.isText && !n.marks.some((m) => m.type.name === 'deletion')) txt += n.text; });
+            let insOnly = true; slice.content.descendants((n) => { if (n.isText && !n.marks.some((m) => m.type.name === 'insertion')) insOnly = false; });
+            if (insOnly || !txt) return; // ό,τι είχε προστεθεί απλώς σβήνει
+            let at = step.from; for (let k = si; k < tr.steps.length; k++) at = tr.steps[k].getMap().map(at, -1);
+            for (let t = ti + 1; t < trs.length; t++) at = trs[t].mapping.map(at, -1);
+            dels.push({ at, slice, txt, cut: ui === 'cut' });
+          });
+        });
+        if (!ranges.length && !fmt.length && !dels.length) return null;
         const tr = newState.tr;
         const { insertion, deletion, formatChange } = newState.schema.marks;
+        // μετακίνηση: ίδιο κείμενο διαγράφεται και προστίθεται (σύρσιμο ή αποκοπή → επικόλληση)
+        let moveId = null;
+        const insText = ranges.map(([a, b]) => newState.doc.textBetween(a, b, '\n')).join('');
+        if (dels.length && ranges.length && (drop || dels.some((d) => d.txt.trim() === insText.trim()))) moveId = 'm' + Date.now().toString(36) + (moveSeq++);
+        if (!moveId && paste && lastCut && Date.now() - lastCut.t < 30 * 60000 && lastCut.txt.trim() && insText.trim() === lastCut.txt.trim()) {
+          moveId = lastCut.id;
+          newState.doc.descendants((n, pos) => { if (n.isText) { const d = deletion.isInSet(n.marks); if (d && d.attrs.date === lastCut.date && d.attrs.author === ext.storage.author) { tr.removeMark(pos, pos + n.nodeSize, deletion); tr.addMark(pos, pos + n.nodeSize, deletion.create({ ...d.attrs, move: moveId })); } } });
+          lastCut = null;
+        }
+        for (const d of dels.sort((a, b) => b.at - a.at)) {
+          const at = tr.mapping.map(d.at, -1); const before = tr.doc.content.size;
+          tr.replace(at, at, d.slice); const len = tr.doc.content.size - before;
+          const attrs = { ...markAttrs(), ...(moveId ? { move: moveId } : {}) };
+          tr.doc.nodesBetween(at, at + len, (n, pos) => { if (n.isText) { const s0 = Math.max(at, pos); const e0 = Math.min(at + len, pos + n.nodeSize); if (insertion.isInSet(n.marks)) tr.removeMark(s0, e0, insertion); tr.removeMark(s0, e0, deletion); tr.addMark(s0, e0, deletion.create(attrs)); } });
+          if (d.cut && !moveId) { const id = 'm' + Date.now().toString(36) + (moveSeq++); lastCut = { txt: d.txt, t: Date.now(), id, date: attrs.date }; }
+        }
+        for (let i = 0; i < ranges.length; i++) ranges[i] = [tr.mapping.map(ranges[i][0], 1), tr.mapping.map(ranges[i][1], -1)];
+        if (moveId) for (const [s0, e0] of ranges) { if (e0 > s0) { tr.removeMark(s0, e0, deletion); tr.removeMark(s0, e0, insertion); tr.addMark(s0, e0, insertion.create({ ...markAttrs(), move: moveId })); } }
+        if (moveId) ranges.length = 0;
         for (const [s, e] of ranges) {
           tr.removeMark(s, e, deletion);
           tr.addMark(s, e, insertion.create(markAttrs()));
@@ -206,15 +281,28 @@ export function resolveChanges(editor, accept, range = null, authors = null) {
   }
   for (const [s, e, m] of unmark) tr.removeMark(s, e, m);
   for (const [s, e] of del.sort((a, b) => b[0] - a[0])) tr.delete(s, e);
+  // δομικές αλλαγές
+  const joins = []; const rowsDel = []; let structural = 0;
+  tr.doc.descendants((n, pos) => {
+    if (pos < tr.mapping.map(from) - 1 || pos > tr.mapping.map(to)) return n.type.name !== 'paragraph';
+    const tp = n.attrs?.tcPara; const tw = n.attrs?.tcRow;
+    if (tp && ok({ attrs: tp })) { structural++; tr.setNodeMarkup(pos, undefined, { ...n.attrs, tcPara: null }); if ((tp.kind === 'del') === accept) joins.push(pos + n.nodeSize); }
+    if (tw && ok({ attrs: tw })) { structural++; if ((tw.kind === 'del') === accept) rowsDel.push([pos, n.nodeSize]); else tr.setNodeMarkup(pos, undefined, { ...n.attrs, tcRow: null }); }
+    return true;
+  });
+  for (const [pos, size] of rowsDel.sort((a, b) => b[0] - a[0])) { const $r = tr.doc.resolve(pos); if ($r.parent.childCount > 1) tr.delete(pos, pos + size); else tr.delete($r.before(), $r.after()); }
+  for (const j of joins.sort((a, b) => b - a)) { const mp = tr.mapping.map(j); try { tr.join(mp); } catch { /* */ } }
   tr.setMeta(tcKey, 'skip');
   editor.view.dispatch(tr);
-  return del.length + unmark.length + fmts.length;
+  return del.length + unmark.length + fmts.length + structural;
 }
 
 /** Επιστρέφει τις περιοχές αλλαγών με τη σειρά. */
 export function listChanges(doc) {
   const out = [];
   doc.descendants((node, pos) => {
+    if (node.attrs?.tcPara) out.push({ from: pos + node.nodeSize - 1, to: pos + node.nodeSize - 1, type: node.attrs.tcPara.kind === 'ins' ? 'paraInsert' : 'paraDelete', author: node.attrs.tcPara.author, date: node.attrs.tcPara.date });
+    if (node.attrs?.tcRow) out.push({ from: pos + 1, to: pos + node.nodeSize - 1, type: node.attrs.tcRow.kind === 'ins' ? 'rowInsert' : 'rowDelete', author: node.attrs.tcRow.author, date: node.attrs.tcRow.date });
     if (!node.isText) return;
     const m = node.marks.find((x) => x.type.name === 'insertion' || x.type.name === 'deletion' || x.type.name === 'formatChange');
     if (!m) return;
@@ -223,4 +311,19 @@ export function listChanges(doc) {
     else out.push({ from: pos, to: pos + node.nodeSize, type: m.type.name, author: m.attrs.author, date: m.attrs.date });
   });
   return out;
+}
+
+/** Διαγραφή/προσθήκη γραμμής πίνακα με παρακολούθηση. */
+export function trackRowChange(editor, kind) {
+  const { state } = editor; const $p = state.selection.$from; let d = $p.depth; while (d > 0 && $p.node(d).type.name !== 'tableRow') d--; if (!d) return false;
+  const row = $p.node(d); const pos = $p.before(d); const attrs = { author: editor.storage.trackChanges.author, date: nowIso() };
+  const tr = state.tr; const { deletion } = state.schema.marks;
+  if (kind === 'del') { tr.setNodeMarkup(pos, undefined, { ...row.attrs, tcRow: { kind: 'del', ...attrs } }); row.descendants((n, o) => { if (n.isText) tr.addMark(pos + 1 + o, pos + 1 + o + n.nodeSize, deletion.create(attrs)); }); }
+  tr.setMeta(tcKey, 'skip'); editor.view.dispatch(tr); return true;
+}
+export function markNewRows(editor, before) {
+  // μετά από «εισαγωγή γραμμής»: οι γραμμές που δεν υπήρχαν σημειώνονται ως προσθήκη
+  const tr = editor.state.tr; const attrs = { author: editor.storage.trackChanges.author, date: nowIso() }; let n = 0;
+  editor.state.doc.descendants((node, pos) => { if (node.type.name === 'tableRow' && !before.has(node) && !node.attrs.tcRow) { tr.setNodeMarkup(pos, undefined, { ...node.attrs, tcRow: { kind: 'ins', ...attrs } }); n++; } return node.type.name !== 'paragraph'; });
+  if (n) { tr.setMeta(tcKey, 'skip'); editor.view.dispatch(tr); }
 }

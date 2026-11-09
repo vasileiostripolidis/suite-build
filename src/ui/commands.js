@@ -8,7 +8,7 @@ import { addComment } from '../editor/comments.js';
 import { changeCase } from '../editor/formatting.js';
 import { layoutPageBreaks, setColumns } from '../editor/layout.js';
 import { search } from '../editor/search.js';
-import { listChanges, resolveChanges } from '../editor/track-changes.js';
+import { listChanges, resolveChanges, trackRowChange, markNewRows } from '../editor/track-changes.js';
 import { closeBackstage, newDoc, openBackstage, openDoc, refreshUser, save, updateUI } from './file.js';
 import { closeFind, openFind, runFind } from './find.js';
 import { colors, currentSize, pageCount, refreshToolbar, tg, useColor } from './home.js';
@@ -165,9 +165,9 @@ export function init() {
     header: () => editHeaderFooter('header', { pageNumber: curPage() }), footer: () => editHeaderFooter('footer', { pageNumber: curPage() }), pageNumbers: () => editHeaderFooter('footer', { pageNumber: curPage() }),
     date: () => ch().insertContent(new Date().toLocaleDateString('el-GR', { day: 'numeric', month: 'long', year: 'numeric' })).run(),
     tableMenu: () => toggleMenu('#tablePicker'), symbolMenu: () => toggleMenu('#symbolMenu'),
-    addRowBefore: () => ch().addRowBefore().run(), addRowAfter: () => ch().addRowAfter().run(),
+    addRowBefore: () => rowsTracked(() => ch().addRowBefore().run()), addRowAfter: () => rowsTracked(() => ch().addRowAfter().run()),
     addColumnBefore: () => ch().addColumnBefore().run(), addColumnAfter: () => ch().addColumnAfter().run(),
-    deleteRow: () => ch().deleteRow().run(), deleteColumn: () => ch().deleteColumn().run(), toggleHeaderRow: () => ch().toggleHeaderRow().run(),
+    deleteRow: () => (editor.storage.trackChanges.enabled ? trackRowChange(editor, 'del') : ch().deleteRow().run()), deleteColumn: () => ch().deleteColumn().run(), toggleHeaderRow: () => ch().toggleHeaderRow().run(),
     mergeCells: () => ch().mergeCells().run(), splitCell: () => ch().splitCell().run(), deleteTable: () => ch().deleteTable().run(),
     find: () => openFind(false), replace: () => openFind(true), closeFind,
     findNext: () => { search.next(editor, 1); runFind(); }, findPrev: () => { search.next(editor, -1); runFind(); },
@@ -237,3 +237,4 @@ export function init() {
   $('#userName').addEventListener('change', (e) => { const v = e.target.value.trim() || 'Χρήστης'; store.set('user', v); editor.storage.trackChanges.author = v; refreshUser(); });
 }
 function curPage() { try { return pageOfPosRef(editor, editor.state.selection.from); } catch { return 1; } }
+function rowsTracked(fn) { if (!editor.storage.trackChanges.enabled) return fn(); const before = new Set(); editor.state.doc.descendants((n) => { if (n.type.name === 'tableRow') before.add(n); return n.type.name !== 'paragraph'; }); const r = fn(); markNewRows(editor, before); return r; }

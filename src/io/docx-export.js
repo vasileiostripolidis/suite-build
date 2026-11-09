@@ -87,8 +87,9 @@ function customStyleDefs(styles = {}) {
 
 /** Στοιχεία ελέγχου περιεχομένου της τελευταίας εξαγωγής (γράφονται ως w:sdt από το patchDocx). */
 export let lastCcs = [];
+export let lastRevs = [];
 export async function htmlDocToDocx(json, page) {
-  lastCcs = [];
+  lastCcs = []; lastRevs = [];
   const customDefs = customStyleDefs(page?.styles);
   const customLists = new Map();
   const customList = (spec) => { const k = JSON.stringify(spec); if (!customLists.has(k)) customLists.set(k, { ref: 'lst' + customLists.size, spec }); return customLists.get(k).ref; };
@@ -263,6 +264,7 @@ export async function htmlDocToDocx(json, page) {
     return o;
   }
 
+  function revMark(rev, kind) { if (!rev?.kind) return []; const i = lastRevs.length; lastRevs.push(rev); return [new TextRun({ text: `\u2060${kind}${i}\u2060` })]; }
   async function block(node, ctx = {}) {
     switch (node.type) {
       case 'paragraph': {
@@ -279,10 +281,10 @@ export async function htmlDocToDocx(json, page) {
           return [new Paragraph({ ...o, spacing: { after: 160 }, children: [new TextRun({ text: `${CAPTION_LABEL[a.caption] || ''} ${capCount[a.caption]}: `, bold: true, italics: true, size: 18, color: accentHex }), ...runsFrom(node.content, { italics: true, size: 18, color: accentHex })] })];
         }
         if (a.dropCap && kids.length) o.spacing = { ...(o.spacing || {}) };
-        return [new Paragraph({ ...o, children: kids })];
+        return [new Paragraph({ ...o, children: [...revMark(a.tcPara, 'TP'), ...kids] })];
       }
       case 'heading':
-        return [new Paragraph({ ...paraOpts(node, ctx.para), heading: HEADINGS[node.attrs.level] || HeadingLevel.HEADING_1, children: runsFrom(node.content, ctx.run) })];
+        return [new Paragraph({ ...paraOpts(node, ctx.para), heading: HEADINGS[node.attrs.level] || HeadingLevel.HEADING_1, children: [...revMark(node.attrs?.tcPara, 'TP'), ...runsFrom(node.content, ctx.run)] })];
       case 'blockquote': {
         const out = [];
         for (const c of node.content || []) out.push(...(await block(c, { para: { indent: { left: 720 }, border: { left: { style: BorderStyle.SINGLE, size: 12, color: '8B7CFF', space: 8 } } }, run: { italics: true, color: '555555' } })));
@@ -403,6 +405,7 @@ export async function htmlDocToDocx(json, page) {
             const kidsBlocks = [];
             if (sheet?.formulas.has(ri + ',' + ci)) kidsBlocks.push(new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun(sheet.out[ri][ci])] }));
             else for (const k of c.content || []) kidsBlocks.push(...(await block(k, headRun)));
+            if (ci === 0 && r.attrs?.tcRow) kidsBlocks.unshift(new Paragraph({ children: revMark(r.attrs.tcRow, 'TR') }));
             if (!kidsBlocks.length) kidsBlocks.push(new Paragraph({ children: [] }));
             const span = c.attrs?.colspan || 1;
             const ca = c.attrs || {};

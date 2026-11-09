@@ -11,7 +11,7 @@ export const Columns = Node.create({
   },
   parseHTML() { return [{ tag: 'div[data-columns]' }]; },
   renderHTML({ HTMLAttributes }) {
-    return ['div', mergeAttributes({ 'data-columns': HTMLAttributes.count, class: 'columns-block', style: `column-count:${HTMLAttributes.count}` }), 0];
+    const { count, ...rest } = HTMLAttributes; return ['div', mergeAttributes(rest, { 'data-columns': count, class: 'columns-block', style: `column-count:${count}` }), 0];
   },
 });
 

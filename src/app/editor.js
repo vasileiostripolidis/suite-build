@@ -12,10 +12,11 @@ import Superscript from '@tiptap/extension-superscript';
 import { CharacterCount, Placeholder } from '@tiptap/extensions';
 import { PaginationPlus } from '../editor/pagination/PaginationPlus.js';
 import { PageLayout } from '../editor/pagelayout.js';
+import { MultiSelection } from '../editor/multisel.js';
 
 import { $, store, setEditor } from './context.js';
 import { Search } from '../editor/search.js';
-import { Insertion, Deletion, TrackChanges, FormatChange } from '../editor/track-changes.js';
+import { Insertion, Deletion, TrackChanges, FormatChange, StructureChanges } from '../editor/track-changes.js';
 import { Comment } from '../editor/comments.js';
 import { Columns, PageBreak, ColumnBreak } from '../editor/layout.js';
 import { TableOfContents } from '../editor/toc.js';
@@ -56,8 +57,8 @@ export const editor = new Editor({
       contentMarginTop: 30, contentMarginBottom: 30, headerLeft: '', headerRight: '', footerLeft: '', footerRight: '',
       onHeaderClick: (e) => hooks.headerClick?.(e), onFooterClick: (e) => hooks.footerClick?.(e),
     }),
-    PageLayout, PageBreak, ParagraphFormat, Search,
-    Insertion, Deletion, TrackChanges, FormatChange, Comment, Footnote, Columns, TableOfContents,
+    PageLayout, MultiSelection, PageBreak, ParagraphFormat, Search,
+    Insertion, Deletion, TrackChanges, FormatChange, StructureChanges, Comment, Footnote, Columns, TableOfContents,
     CharFormat, ParagraphExtra, Equation, TextBox, ColumnBreak, Bookmark, Citation, Bibliography, TableOfFigures, TableExtra,
     IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect, PageLayoutAttr, ExtraFormat, Ruby, TabStops, OnlineVideo, FileObject, Sheet, OutlineFold, Syllables, ContentControl, ProofingAttrs, PartBAttrs,
   ],

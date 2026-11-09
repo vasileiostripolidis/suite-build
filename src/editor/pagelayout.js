@@ -161,7 +161,7 @@ export function computeLayout(editor) {
     layoutSpacers(editor);
   } finally { running = false; }
 }
-export const layoutState = { secOf: [], secs: [], widths: [], nums: [], fmts: [], total: 1, shift: null, shiftKey: '', maxW: 0 };
+export const layoutState = { secOf: [], secs: [], widths: [], nums: [], fmts: [], total: 1, shift: null, shiftKey: '', maxW: 0, colStyles: {}, colKey: '' };
 
 /* ---------- γεωμετρία: κατοπτρικά, πλάτος ενοτήτων, φύλλα ---------- */
 function applyGeometry(editor, D, secOf, widths) {
@@ -231,20 +231,27 @@ let timer = null;
 export function schedule(editor, ms = 140, internal = false) { if (!internal) passes = 0; clearTimeout(timer); timer = setTimeout(() => requestAnimationFrame(() => computeLayout(editor)), ms); }
 
 /* ---------- άνισες στήλες ---------- */
-function unequalColumns(view) {
-  for (const el of view.dom.querySelectorAll('[data-widths]')) {
-    let ws = []; try { ws = (JSON.parse(el.dataset.widths) || []).map(Number).filter((x) => x > 0); } catch { /* */ } if (ws.length < 2) continue;
-    const sum = ws.reduce((a, b) => a + b, 0); const n = ws.length; const W = el.clientWidth; const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+export function unequalColumns(view) {
+  const styles = {};
+  view.state.doc.descendants((node, pos) => {
+    if (node.type.name !== 'columns') return true;
+    const ws = (node.attrs.colWidths || []).map(Number).filter((x) => x > 0); if (ws.length < 2) return false;
+    const el = view.nodeDOM(pos); if (!el) return false;
+    const n = ws.length; const sum = ws.reduce((a, b) => a + b, 0); const W = el.clientWidth; const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
     const colW = (W - gap * (n - 1)) / n; const want = ws.map((w) => (w / sum) * (W - gap * (n - 1)));
-    const left0 = el.getBoundingClientRect().left;
-    let off = 0; const starts = want.map((w) => { const s = off; off += w + gap; return s; });
-    for (const ch of el.children) {
-      ch.style.marginLeft = ''; ch.style.width = '';
-      const r = ch.getBoundingClientRect(); const ci = Math.max(0, Math.min(n - 1, Math.round((r.left - left0) / (colW + gap))));
-      const boxStart = ci * (colW + gap);
-      ch.style.marginLeft = (starts[ci] - boxStart) + 'px'; ch.style.width = want[ci] + 'px';
-    }
-  }
+    let off = 0; const starts = want.map((w) => { const st = off; off += w + gap; return st; });
+    const left0 = el.getBoundingClientRect().left; const sc = el.getBoundingClientRect().width / (el.offsetWidth || 1) || 1;
+    node.forEach((ch, o) => {
+      const cp = pos + 1 + o; const dom = view.nodeDOM(cp); if (!dom?.getBoundingClientRect) return;
+      const applied = parseFloat(dom.style.marginLeft) || 0; // από προηγούμενη διακόσμηση
+      const x = (dom.getBoundingClientRect().left - left0) / sc - applied;
+      const ci = Math.max(0, Math.min(n - 1, Math.round(x / (colW + gap))));
+      styles[cp] = `margin-left:${(starts[ci] - ci * (colW + gap)).toFixed(1)}px;width:${want[ci].toFixed(1)}px`;
+    });
+    return false;
+  });
+  const key = JSON.stringify(styles);
+  if (key !== layoutState.colKey) { layoutState.colKey = key; layoutState.colStyles = styles; view.dispatch(view.state.tr.setMeta('pageLayoutRebuild', true).setMeta('addToHistory', false).setMeta('preventTrack', true)); }
 }
 
 export const PageLayout = Extension.create({
@@ -269,6 +276,7 @@ export const PageLayout = Extension.create({
           if (cur) decos.push(Decoration.node(pos, pos + n.nodeSize, { style: `margin-right:${-cur}px`, class: 'sect-wide' }));
         });
       }
+      for (const [cp, st] of Object.entries(layoutState.colStyles || {})) { const n = doc.nodeAt(+cp); if (n) decos.push(Decoration.node(+cp, +cp + n.nodeSize, { style: st })); }
       const sh = layoutState.shift; if (sh?.dx) doc.forEach((n, pos) => { if (sh.at.has(pos)) decos.push(Decoration.node(pos, pos + n.nodeSize, { style: `transform:translateX(${sh.dx}px)` })); });
       return DecorationSet.create(doc, decos);
     };
@@ -282,7 +290,7 @@ export const PageLayout = Extension.create({
       view: () => ({
         update: (view, prev) => {
           const t = pagesTotal(view); if (prev.doc !== view.state.doc || t !== lastTotal) { lastTotal = t; schedule(editor); if (prev.doc !== view.state.doc) layoutPageBreaks(editor); }
-          requestAnimationFrame(() => unequalColumns(view));
+          if (view.dom.querySelector('[data-widths]') || layoutState.colKey) requestAnimationFrame(() => unequalColumns(view));
         },
       }),
     })];

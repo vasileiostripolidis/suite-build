@@ -4,6 +4,7 @@
 // μορφοποιημένες αυτόματες διορθώσεις, παράθυρο Ορθογραφίας (F7), Υπαγόρευση με φωνητικές εντολές, ορόσημα για αναγνώστες οθόνης.
 import { CellSelection, TableMap } from '@tiptap/pm/tables';
 import { TextSelection } from '@tiptap/pm/state';
+import { attachMouse, multiKey } from '../editor/multisel.js';
 import { $, $$, ch, commands, escHtml, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, toast, wordAtCursor } from '../app/ui.js';
@@ -105,16 +106,17 @@ function equationGalleries() {
 
 /* =================== τρόποι επιλογής =================== */
 let extend = 0;
+function selectSentenceAt(e) {
+  const p = editor.view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos; if (p == null) return; const $p = editor.state.doc.resolve(p); if (!$p.parent.isTextblock) return;
+  const t = $p.parent.textContent; const o = $p.parentOffset;
+  let a = t.slice(0, o).search(/[^.!;?…]*$/); while (t[a] === ' ') a++; const m = t.slice(o).match(/^[^.!;?…]*[.!;?…]?\s*/); const b = o + (m ? m[0].length : 0);
+  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, $p.start() + a, $p.start() + b)).setMeta(multiKey, { ranges: [] }));
+}
 function selectionModes() {
+  // Ctrl+κλικ: πρόταση · Ctrl+σύρσιμο: πρόσθετη περιοχή · Alt+σύρσιμο: επιλογή στήλης
+  attachMouse(editor.view, { onCtrlClick: (e) => selectSentenceAt(e) });
   editor.view.dom.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
-    // Ctrl+κλικ: επιλογή πρότασης (όχι σε σύνδεσμο)
-    if ((e.ctrlKey || e.metaKey) && !e.target.closest('a')) {
-      const p = editor.view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos; if (p == null) return; const $p = editor.state.doc.resolve(p); if (!$p.parent.isTextblock) return;
-      e.preventDefault(); const t = $p.parent.textContent; const o = $p.parentOffset;
-      let a = t.slice(0, o).search(/[^.!;?…]*$/); while (t[a] === ' ') a++; const m = t.slice(o).match(/^[^.!;?…]*[.!;?…]?\s*/); const b = o + (m ? m[0].length : 0);
-      editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, $p.start() + a, $p.start() + b))); return;
-    }
     // κλικ στο αριστερό περιθώριο: επιλογή γραμμής / παραγράφου (διπλό) / εγγράφου (τριπλό)
     const rr = editor.view.dom.getBoundingClientRect(); const ml = (window.__grafida?.state?.page && (+getComputedStyle(editor.view.dom).paddingLeft.replace('px', '') || 96)) || 96;
     if (e.clientX > rr.left + 6 && e.clientX < rr.left + ml - 10 && !e.target.closest('img, table, .hd-tri, [data-resize-container]')) {
