@@ -7,7 +7,7 @@ import { clearDraft, openBackstage, refreshUser, save } from './file.js';
 import { applyTheme, drawRuler, drawVRuler } from './page.js';
 import * as P from '../core/platform.js';
 
-const OPTS = {
+export const OPTS = {
   userInitials: ['initials', ''], appTheme: ['appTheme', 'system'], optNeverPageDark: ['neverPageDark', false], optMiniBar: ['miniBar', true], optStartScreen: ['startScreen', false],
   optMarks: ['alwaysMarks', false], optHidden: ['showHidden', true], optPrintBg: ['printBg', true], optPrintHidden: ['printHidden', false],
   acCaps: ['acCaps', true], acQuotes: ['acQuotes', true], acSymbols: ['acSymbols', true], acList: ['acList', 'κλπ = κ.λπ.\nπχ = π.χ.\nαπο = από\nκαι και = και'],

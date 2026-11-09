@@ -5,9 +5,12 @@ export { esc as escHtml, debounce } from '../editor/util.js';
 export const cmToPt = (cm) => cm * 28.3465;
 export const ptToCm = (pt) => pt / 28.3465;
 
+/** Ρυθμίσεις που επιβάλλει ο διαχειριστής (πολιτικές): κλειδί → τιμή. Δεν αλλάζουν από τον χρήστη. */
+export const policyLock = {};
 export const store = {
-  get(k, d) { try { const v = localStorage.getItem('grafida.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('grafida.' + k, JSON.stringify(v)); } catch { /* γεμάτη μνήμη */ } },
+  get(k, d) { if (Object.prototype.hasOwnProperty.call(policyLock, k)) return policyLock[k]; try { const v = localStorage.getItem('grafida.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { if (Object.prototype.hasOwnProperty.call(policyLock, k)) return; try { localStorage.setItem('grafida.' + k, JSON.stringify(v)); } catch { /* γεμάτη μνήμη */ } },
+  raw(k, d) { try { const v = localStorage.getItem('grafida.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
 };
 
 // Μεγέθη σελίδας: [πλάτος px, ύψος px (96dpi), πλάτος twips, ύψος twips]

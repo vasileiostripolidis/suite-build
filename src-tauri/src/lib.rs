@@ -269,6 +269,53 @@ fn file_info(path: String) -> Result<(u64, u64, u64, u64), String> {
     Ok((m.len(), ms(m.created()), ms(m.modified()), ms(m.accessed())))
 }
 
+/// Πολιτικές διαχειριστή: %ProgramData%\DOC\policies.json (ή /etc/doc/policies.json) και, στα Windows,
+/// τιμές του μητρώου HKLM/HKCU\SOFTWARE\Policies\DOC (το HKLM υπερισχύει). Επιστρέφει JSON αντικείμενο.
+#[tauri::command]
+fn read_policies() -> String {
+    let mut map = serde_json::Map::new();
+    let file = if cfg!(windows) {
+        std::env::var("ProgramData").map(|d| std::path::Path::new(&d).join("DOC").join("policies.json")).ok()
+    } else {
+        Some(std::path::PathBuf::from("/etc/doc/policies.json"))
+    };
+    if let Some(f) = file {
+        if let Ok(txt) = std::fs::read_to_string(&f) {
+            if let Ok(serde_json::Value::Object(o)) = serde_json::from_str::<serde_json::Value>(txt.trim_start_matches('\u{feff}')) {
+                for (k, v) in o { map.insert(k, v); }
+            }
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        for hive in ["HKCU", "HKLM"] {
+            let out = std::process::Command::new("reg")
+                .args(["query", &format!("{}\\SOFTWARE\\Policies\\DOC", hive)])
+                .creation_flags(0x0800_0000)
+                .output();
+            if let Ok(o) = out {
+                if !o.status.success() { continue; }
+                let text = String::from_utf8_lossy(&o.stdout).to_string();
+                for line in text.lines() {
+                    let parts: Vec<&str> = line.trim().splitn(3, "    ").collect();
+                    if parts.len() < 3 { continue; }
+                    let (name, kind, val) = (parts[0].trim(), parts[1].trim(), parts[2].trim());
+                    let v = match kind {
+                        "REG_DWORD" | "REG_QWORD" => {
+                            let n = u64::from_str_radix(val.trim_start_matches("0x"), 16).unwrap_or(0);
+                            serde_json::Value::from(n)
+                        }
+                        _ => serde_json::Value::from(val.to_string()),
+                    };
+                    map.insert(name.to_string(), v);
+                }
+            }
+        }
+    }
+    serde_json::Value::Object(map).to_string()
+}
+
 /// Φάκελος προσωρινών αρχείων.
 #[tauri::command]
 fn temp_dir() -> String {
@@ -414,7 +461,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to])
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies])
         .run(tauri::generate_context!())
         .expect("error while running DOC");
 }

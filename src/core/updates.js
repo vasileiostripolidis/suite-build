@@ -5,6 +5,7 @@ const KEY = 'grafida.updates';
 const DAY = 86400000;
 
 export function getUpdateSettings() {
+  if (window.__docPolicies?.DisableUpdates) return { freq: 'manual', auto: false, last: Date.now(), locked: true };
   try {
     return { freq: 'monthly', auto: true, last: 0, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
   } catch { return { freq: 'monthly', auto: true, last: 0 }; }
@@ -39,6 +40,7 @@ let pending = null; // ενημέρωση που κατέβηκε και περ�
  * manual = true όταν ο χρήστης πάτησε «Έλεγχος τώρα».
  */
 export async function checkForUpdates(ui, manual = false) {
+  if (window.__docPolicies?.DisableUpdates) { if (manual) ui.notify('Οι ενημερώσεις διαχειρίζονται από τον οργανισμό σας.'); return; }
   if (!isDesktop) {
     if (manual) ui.notify('Οι ενημερώσεις λειτουργούν στην εγκατεστημένη εφαρμογή Windows.');
     return;

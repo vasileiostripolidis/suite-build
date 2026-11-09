@@ -61,7 +61,9 @@ import { init as initReview } from './ui/review.js';
 import { init as initView } from './ui/view.js';
 import { init as initClaude } from './ui/claude.js';
 import { init as initMailings } from './ui/mailings.js';
-import { init as initOptions } from './ui/options.js';
+import { init as initOptions, OPTS } from './ui/options.js';
+import { loadPolicies, applyPolicyUI, init as initPolicies } from './ui/policies.js';
+await loadPolicies();
 import { init as initRibbon } from './ui/ribbon.js';
 import { init as initPrint } from './ui/print.js';
 
@@ -118,6 +120,7 @@ initPartB3();
 initPartB4();
 initPartB5();
 initPartB6();
+initPolicies(); applyPolicyUI(OPTS);
 
 if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands, pdfTools: () => import('./ui/print.js').then((m) => m.pdfTools), pdfLib: () => import('pdf-lib'), docx: async () => ({ ...(await import('./io/docx-export.js')), ...(await import('./io/docx-import.js')) }), pageForExport: () => import('./ui/file.js').then((m) => m.pageForExport?.()), layout: () => import('./editor/pagelayout.js') };
 /* ================= Startup ================= */
