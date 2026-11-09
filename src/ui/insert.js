@@ -135,11 +135,6 @@ export function init() {
       if (r === 'ok' && n) { ch().insertContent({ type: 'bookmark', attrs: { name: n } }).run(); toast(`Ο σελιδοδείκτης «${escHtml(n)}» προστέθηκε. Μπορείς να βάλεις σύνδεσμο προς αυτόν με «#bm-${escHtml(n)}».`); }
     },
     dropCap: () => { const on = editor.getAttributes('paragraph').dropCap; ch().updateAttributes('paragraph', { dropCap: !on }).run(); },
-    signature: async () => {
-      const r = await dialog('Γραμμή υπογραφής', `<label>Ονοματεπώνυμο</label><input type="text" id="sgName" value="${escHtml(store.get('user', ''))}"><label>Τίτλος / ιδιότητα</label><input type="text" id="sgTitle">`, [{ label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }]);
-      if (r !== 'ok') return;
-      ch().insertContent(`<p style="margin-top:30pt">✕ ________________________________</p><p style="margin-bottom:0"><strong>${escHtml($('#sgName').value)}</strong></p><p>${escHtml($('#sgTitle').value)}</p>`).run();
-    },
     dateTime: async () => {
       const d = new Date();
       const fmts = [d.toLocaleDateString('el-GR'), d.toLocaleDateString('el-GR', { day: 'numeric', month: 'long', year: 'numeric' }), d.toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),

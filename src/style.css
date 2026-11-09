@@ -1850,3 +1850,9 @@ body:not(.outline-view) .ProseMirror .subdoc { border-color: transparent; paddin
 .outline-bar .md-group { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; }
 .page-ink-layer { position: absolute; z-index: 30; cursor: crosshair; touch-action: none; }
 .btn[data-cmd="inkPage"].on, .btn[data-cmd="inkPageEraser"].on { background: var(--accent-soft, #dce8fb); }
+.sec-bar.sig { background: #e7f5ea; color: #0f3d1c; } .sec-bar.sigbad { background: #fde7e9; color: #5c0b12; }
+#sigPane { position: fixed; right: 12px; top: 150px; width: 320px; max-height: 60vh; overflow: auto; background: var(--panel, #fff); border: 1px solid var(--border, #ddd); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.15); z-index: 900; }
+#sigPane .sp-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--border, #ddd); }
+#sigPane .sp-body { padding: 8px 12px; } #sigPane h4 { margin: 8px 0 4px; font-size: 12px; }
+#sigPane .sp-item { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border, #eee); font-size: 12px; } #sigPane .sp-item > div { flex: 1; }
+table.kv td { padding: 2px 8px 2px 0; vertical-align: top; font-size: 12px; } table.kv td:first-child { color: #666; white-space: nowrap; }
