@@ -114,20 +114,20 @@ async function bookmarkDialog() {
 /* ---------- αριθμός σελίδας ---------- */
 async function pageNumbersDialog() {
   closeMenus(); const pn = state.page.pageNum || {};
-  const r = await dialog('Αριθμός σελίδας', `<div class="grid2"><div><label>Θέση</label><select id="pnPos"><option value="footer|right">Κάτω μέρος σελίδας — δεξιά</option><option value="footer|left">Κάτω μέρος σελίδας — αριστερά</option><option value="header|right">Επάνω μέρος σελίδας — δεξιά</option><option value="header|left">Επάνω μέρος σελίδας — αριστερά</option><option value="here">Τρέχουσα θέση</option></select></div>
+  const r = await dialog('Αριθμός σελίδας', `<div class="grid2"><div><label>Θέση</label><select id="pnPos"><option value="footer|right">Κάτω μέρος σελίδας — δεξιά</option><option value="footer|left">Κάτω μέρος σελίδας — αριστερά</option><option value="footer|center">Κάτω μέρος σελίδας — στο κέντρο</option><option value="header|center">Επάνω μέρος σελίδας — στο κέντρο</option><option value="header|right">Επάνω μέρος σελίδας — δεξιά</option><option value="header|left">Επάνω μέρος σελίδας — αριστερά</option><option value="here">Τρέχουσα θέση</option></select></div>
     <div><label>Μορφή αριθμού</label><select id="pnFmt"><option value="">1, 2, 3, …</option><option value="dash">- 1 -, - 2 -, …</option><option value="lowerRoman">i, ii, iii, …</option><option value="upperRoman">I, II, III, …</option><option value="lowerLetter">a, b, c, …</option><option value="upperLetter">A, B, C, …</option></select></div>
     <div><label>Κείμενο</label><select id="pnText"><option value="{page}">Μόνο αριθμός</option><option value="Σελίδα {page}">Σελίδα Χ</option><option value="Σελίδα {page} από {total}">Σελίδα Χ από Υ</option><option value="{page} / {total}">Χ / Υ</option></select></div>
     <div><label>Έναρξη από</label><input type="number" id="pnStart" min="0" value="${pn.start || 1}"></div></div>
 <label class="tg"><input type="checkbox" id="pnFirst" ${state.page.setup?.firstDiff ? 'checked' : ''}> Να μην εμφανίζεται στην πρώτη σελίδα</label>`,
   [{ label: 'Κατάργηση αριθμών σελίδας', value: 'remove', danger: true }, { label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }], (d) => { d.querySelector('#pnFmt').value = pn.fmt || ''; });
   const strip = (s) => String(s || '').replace(/(Σελίδα\s*)?-?\s?\{page\}\s?-?(\s*(από|\/)\s*\{total\})?/g, '').trim();
-  if (r === 'remove') { for (const k of ['header', 'footer']) { const h = state.page[k] || {}; state.page[k] = { left: strip(h.left), right: strip(h.right) }; } state.page.pageNum = null; (await import('./page.js')).applyPage(); setDirty(true); return; }
+  if (r === 'remove') { for (const k of ['header', 'footer']) { const h = state.page[k] || {}; state.page[k] = { left: strip(h.left), right: strip(h.right), ...(h.center ? { center: strip(h.center) } : {}) }; } state.page.pageNum = null; (await import('./page.js')).applyPage(); setDirty(true); return; }
   if (r !== 'ok') return;
-  const fmt = $('#pnFmt').value; let text = $('#pnText').value; if (fmt === 'dash') text = text.replace('{page}', '- {page} -');
+  const fmt = $('#pnFmt').value; const text = $('#pnText').value;
   state.page.pageNum = { fmt: fmt === 'dash' ? 'dash' : fmt || null, start: Math.max(0, +$('#pnStart').value || 1) };
   const pos = $('#pnPos').value;
   if (pos === 'here') { ch().insertContent({ type: 'docField', attrs: { kind: 'page', code: 'PAGE' } }).run(); }
-  else { const [where, side] = pos.split('|'); const h = state.page[where] || { left: '', right: '' }; for (const k of ['header', 'footer']) { const x = state.page[k] || {}; state.page[k] = { left: strip(x.left), right: strip(x.right) }; } state.page[where] = { ...state.page[where], [side]: (strip(h[side]) ? strip(h[side]) + '   ' : '') + text }; }
+  else { const [where, side] = pos.split('|'); const h = state.page[where] || { left: '', right: '' }; for (const k of ['header', 'footer']) { const x = state.page[k] || {}; state.page[k] = { left: strip(x.left), right: strip(x.right), ...(x.center ? { center: strip(x.center) } : {}) }; } state.page[where] = { ...state.page[where], [side]: (strip(h[side]) ? strip(h[side]) + '   ' : '') + text }; }
   state.page.setup = { ...(state.page.setup || {}), firstDiff: $('#pnFirst').checked || undefined };
   (await import('./page.js')).applyPage(); setDirty(true);
   if (fmt && fmt !== 'dash') toast('Η μορφή αρίθμησης εφαρμόζεται στην εκτύπωση, στο PDF και στο .docx· στην οθόνη οι σελίδες φαίνονται με 1, 2, 3.');

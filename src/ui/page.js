@@ -7,7 +7,8 @@ import { layoutPageBreaks } from '../editor/layout.js';
 import { applyDesign } from './design.js';
 import { drawRuler, drawVRuler } from './ruler.js';
 import { refreshAll as refreshStyles } from './styles.js';
-import { applyHeaderVariants, applyGrid } from './pagesetup.js';
+import { applyGrid } from './pagesetup.js';
+import { layoutCfg, layoutState, invalidateLayout, schedule as scheduleLayout } from '../editor/pagelayout.js';
 export { drawRuler, drawVRuler };
 import { pageCount, refreshPages, refreshStatus } from './home.js';
 
@@ -24,10 +25,17 @@ export function pageDims() {
 }
 const hfHtml = (t) => escHtml(t).replace(/\{total\}/g, String(pageCount())).replace(/&#123;|\{page\}/g, '{page}');
 export function applyHeaderFooter() {
-  const { header: h, footer: f } = state.page;
-  applyHeaderVariants(hfHtml);
-  editor.chain().updateHeaderContent(hfHtml(h.left), hfHtml(h.right)).updateFooterContent(hfHtml(f.left), hfHtml(f.right)).run();
+  // οι κεφαλίδες/υποσέλιδα κάθε σελίδας υπολογίζονται από τη μηχανή διάταξης (ενότητες, αρίθμηση, υποσημειώσεις)
+  invalidateLayout(); scheduleLayout(editor, 30);
 }
+layoutCfg.dims = () => pageDims();
+layoutCfg.page = () => state.page;
+layoutCfg.sectDims = (sect) => {
+  if (!sect || (!sect.orientation && !sect.size)) return null;
+  const [w0, h0] = PAGE_SIZES[sect.size || state.page.size] || PAGE_SIZES.A4;
+  const land = (sect.orientation || state.page.orientation) === 'landscape';
+  return { w: land ? Math.max(w0, h0) : Math.min(w0, h0), h: land ? Math.min(w0, h0) : Math.max(w0, h0) };
+};
 /* ---------- Αλλαγές διάταξης με αναίρεση ---------- */
 const LAYOUT_KEYS = ['size', 'orientation', 'margins', 'custom'];
 const layoutSnapshot = () => JSON.parse(JSON.stringify(Object.fromEntries(LAYOUT_KEYS.map((k) => [k, state.page[k] ?? null]))));
@@ -87,7 +95,7 @@ export function setZoom(z) {
   zm.style.transform = `scale(${state.zoom / 100})`;
   const h = $('#page').offsetHeight;
   zm.style.height = (h * state.zoom) / 100 + 'px';
-  zm.style.width = (pageDims().w * state.zoom) / 100 + 'px';
+  zm.style.width = (Math.max(pageDims().w, layoutState.maxW || 0) * state.zoom) / 100 + 'px';
   zm.style.transformOrigin = 'top left';
   $('#zoomRange').value = state.zoom; $('#stZoom').textContent = state.zoom + '%';
   drawRuler(); drawVRuler();
@@ -116,32 +124,8 @@ export function setTheme(dark) {
   drawRuler();
 }
 /* ================= Header / footer ================= */
-export async function editHeaderFooter(kind = 'header', focusPageNumber = false) {
-  const cur = state.page[kind];
-  const r = await dialog(kind === 'header' ? 'Κεφαλίδα' : 'Υποσέλιδο', `
-    <p class="muted small" style="margin-top:-6px">Εμφανίζεται σε κάθε σελίδα. Το <b>{page}</b> γίνεται ο αριθμός σελίδας και το <b>{total}</b> το σύνολο σελίδων.</p>
-    <div class="two">
-      <div><label>Αριστερά</label><input type="text" id="hfL" value="${escHtml(cur.left)}"></div>
-      <div><label>Δεξιά</label><input type="text" id="hfR" value="${escHtml(cur.right)}"></div>
-    </div>
-    <div class="chips">
-      <button type="button" class="pill sm" data-ins="{page}">+ Αριθμός σελίδας</button>
-      <button type="button" class="pill sm" data-ins="Σελίδα {page} από {total}">+ «Σελίδα Χ από Υ»</button>
-      <button type="button" class="pill sm" data-ins="${escHtml(state.name.replace(/\.[^.]+$/, ''))}">+ Τίτλος εγγράφου</button>
-      <button type="button" class="pill sm" data-ins="${new Date().toLocaleDateString('el-GR')}">+ Ημερομηνία</button>
-    </div>`, [{ label: 'Αφαίρεση', value: 'remove', danger: true }, { label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }],
-  (d) => {
-    let last = d.querySelector(focusPageNumber ? '#hfR' : '#hfL');
-    d.querySelectorAll('#hfL,#hfR').forEach((i) => i.addEventListener('focus', () => (last = i)));
-    d.querySelectorAll('[data-ins]').forEach((b) => b.addEventListener('click', () => {
-      last.value = (last.value ? last.value + ' ' : '') + b.dataset.ins; last.focus();
-    }));
-    if (focusPageNumber && !cur.right) d.querySelector('#hfR').value = 'Σελίδα {page} από {total}';
-  });
-  if (r === 'remove') state.page[kind] = { left: '', right: '' };
-  else if (r === 'ok') state.page[kind] = { left: $('#hfL').value.trim(), right: $('#hfR').value.trim() };
-  else return;
-  applyPage(); setDirty(true);
+export async function editHeaderFooter(kind = 'header', opts = {}) {
+  return (await import('./hfedit.js')).editHeaderFooter(kind, typeof opts === 'object' && opts ? opts : {});
 }
 export const drawVRulerSoon = debounce(drawVRuler, 300);
 

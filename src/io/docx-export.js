@@ -467,27 +467,50 @@ export async function htmlDocToDocx(json, page) {
   if (tail.length) sectionChildren[sectionChildren.length - 1].children.push(new Paragraph({ children: tail }));
 
   // κεφαλίδα / υποσέλιδο
-  const hfRuns = (text) => {
-    const parts = String(text || '').split(/(\{page\}|\{total\})/);
-    const kids = parts.filter(Boolean).map((p) => (p === '{page}' ? PageNumber.CURRENT : p === '{total}' ? PageNumber.TOTAL_PAGES : p));
-    return kids.length ? [new TextRun({ children: kids, color: '666666', size: 18 })] : [];
+  const FIELD_TOK = { '{page}': PageNumber.CURRENT, '{total}': PageNumber.TOTAL_PAGES, '{sectionpages}': PageNumber.TOTAL_PAGES_IN_SECTION };
+  const hfRuns = async (text) => {
+    const src = String(text || ''); if (!src) return [];
+    if (!/<[a-z][\s\S]*>/i.test(src)) {
+      const parts = src.split(/(\{page\}|\{total\}|\{sectionpages\})/);
+      const kids = parts.filter(Boolean).map((p) => FIELD_TOK[p] || p);
+      return kids.length ? [new TextRun({ children: kids, color: '666666', size: 18 })] : [];
+    }
+    // HTML: έντονα/πλάγια/υπογράμμιση/χρώμα/μέγεθος, αλλαγές γραμμής, εικόνες
+    const out = []; const dom = new DOMParser().parseFromString(`<div>${src}</div>`, 'text/html').body.firstChild;
+    const walk = async (el, f) => {
+      for (const c of el.childNodes) {
+        if (c.nodeType === 3) { const parts = c.textContent.split(/(\{page\}|\{total\}|\{sectionpages\})/).filter(Boolean); if (parts.length) out.push(new TextRun({ children: parts.map((p) => FIELD_TOK[p] || p), bold: f.b, italics: f.i, ...(f.u ? { underline: {} } : {}), color: f.color || '666666', size: f.size || 18, ...(f.font ? { font: f.font } : {}) })); continue; }
+        if (c.nodeType !== 1) continue; const t = c.tagName.toLowerCase();
+        if (t === 'br') { out.push(new TextRun({ break: 1 })); continue; }
+        if (t === 'img') { try { const img = await imageData(c.getAttribute('src')); const h = parseFloat(c.style.height) || Math.min(60, img.h); const w = Math.round((img.w / img.h) * h); out.push(new ImageRun({ type: img.type, data: img.data, transformation: { width: w, height: h } })); } catch { /* */ } continue; }
+        const g = { ...f }; if (t === 'b' || t === 'strong') g.b = true; if (t === 'i' || t === 'em') g.i = true; if (t === 'u') g.u = true;
+        if (c.style?.color) g.color = toHex(c.style.color); if (c.style?.fontSize) { const v = parseFloat(c.style.fontSize); g.size = Math.round((c.style.fontSize.endsWith('px') ? v * 0.75 : v) * 2); } if (c.style?.fontFamily) g.font = c.style.fontFamily.replace(/["']/g, '').split(',')[0];
+        if (c.style?.fontWeight === 'bold' || +c.style?.fontWeight >= 600) g.b = true; if (c.style?.fontStyle === 'italic') g.i = true;
+        if ((t === 'div' || t === 'p') && out.length) out.push(new TextRun({ break: 1 }));
+        await walk(c, g);
+      }
+    };
+    await walk(dom, {}); return out;
   };
-  const hfPara = (hf) => new Paragraph({
-    tabStops: [{ type: TabStopType.RIGHT, position: Math.round(contentWidthPx * 15) }],
-    children: [...hfRuns(hf.left), ...(hf.right ? [new TextRun({ children: ['\t'], size: 18 }), ...hfRuns(hf.right)] : [])],
-  });
+  const hfPara = async (hf) => {
+    hf = hf || {}; const L = await hfRuns(hf.left); const C = await hfRuns(hf.center); const R = await hfRuns(hf.right); const tab = () => new TextRun({ children: ['\t'], size: 18 });
+    const cw = Math.round(contentWidthPx * 15);
+    if (C.length) return new Paragraph({ tabStops: [{ type: TabStopType.CENTER, position: Math.round(cw / 2) }, { type: TabStopType.RIGHT, position: cw }], children: [...L, tab(), ...C, ...(R.length ? [tab(), ...R] : [])] });
+    return new Paragraph({ tabStops: [{ type: TabStopType.RIGHT, position: cw }], children: [...L, ...(R.length ? [tab(), ...R] : [])] });
+  };
   const su = page.setup || {};
-  const has = (o) => o && (o.left || o.right);
-  const hdr = has(page.header) || su.firstDiff || su.oddEven ? {
-    default: new Header({ children: [hfPara(page.header || {})] }),
-    ...(su.firstDiff ? { first: new Header({ children: [hfPara(su.headerFirst || {})] }) } : {}),
-    ...(su.oddEven ? { even: new Header({ children: [hfPara(su.headerEven || {})] }) } : {}),
-  } : undefined;
-  const ftr = has(page.footer) || su.firstDiff || su.oddEven ? {
-    default: new Footer({ children: [hfPara(page.footer || {})] }),
-    ...(su.firstDiff ? { first: new Footer({ children: [hfPara(su.footerFirst || {})] }) } : {}),
-    ...(su.oddEven ? { even: new Footer({ children: [hfPara(su.footerEven || {})] }) } : {}),
-  } : undefined;
+  const has = (o) => o && (o.left || o.right || o.center);
+  // ενότητα 0: κεφαλίδες του εγγράφου· επόμενες ενότητες: δικές τους (αλλιώς «Σύνδεση με προηγούμενο» = κληρονομούνται)
+  const docHF = { header: page.header, footer: page.footer, ...(su.firstDiff ? { headerFirst: su.headerFirst || {}, footerFirst: su.footerFirst || {} } : {}), ...(su.oddEven ? { headerEven: su.headerEven || {}, footerEven: su.footerEven || {} } : {}) };
+  const mkSet = async (Ctor, hf, kind, firstDiff) => {
+    const d = hf[kind]; const fi = hf[kind + 'First']; const ev = hf[kind + 'Even'];
+    if (!has(d) && !(firstDiff && fi) && !(su.oddEven && ev)) return undefined;
+    return { default: new Ctor({ children: [await hfPara(d || {})] }), ...(firstDiff ? { first: new Ctor({ children: [await hfPara(fi || {})] }) } : {}), ...(su.oddEven ? { even: new Ctor({ children: [await hfPara(ev || {})] }) } : {}) };
+  };
+  const hdr = await mkSet(Header, docHF, 'header', su.firstDiff);
+  const ftr = await mkSet(Footer, docHF, 'footer', su.firstDiff);
+  /** κεφαλίδες ανά ενότητα: μόνο όταν η ενότητα έχει δικές της (αλλιώς το Word τις παίρνει από την προηγούμενη) */
+  const sectHF = async (sect, kind, Ctor) => { const hf = sect?.hf; if (!hf || !['', 'First', 'Even'].some((v) => hf[kind + v])) return undefined; const res = (slot) => hf[slot] ?? docHF[slot]; return mkSet(Ctor, { [kind]: res(kind), [kind + 'First']: res(kind + 'First'), [kind + 'Even']: res(kind + 'Even') }, kind, sect.firstDiff ?? su.firstDiff); };
 
   const bulletChars = ['•', '◦', '▪', '•', '◦', '▪', '•', '◦', '▪'];
   const numFormats = [LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN];
@@ -505,8 +528,10 @@ export async function htmlDocToDocx(json, page) {
   let hdrFinal = hdr;
   if (design.wm) {
     const wmPara = new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: design.wm, color: 'D0D0D0', size: 40, bold: true, characterSpacing: 60 })] });
-    hdrFinal = { ...(hdr || {}), default: new Header({ children: [...(page.header && (page.header.left || page.header.right) ? [hfPara(page.header)] : []), wmPara] }) };
+    hdrFinal = { ...(hdr || {}), default: new Header({ children: [...(has(page.header) ? [await hfPara(page.header)] : []), wmPara] }) };
   }
+  const sectHdrs = []; const sectFtrs = [];
+  for (const [i, sec] of sectionChildren.entries()) if (i > 0) { sectHdrs[i] = await sectHF(sec.sect, 'header', Header); sectFtrs[i] = await sectHF(sec.sect, 'footer', Footer); }
   const doc = new Document({
     creator: props.author || 'DOC',
     title: props.title || undefined, subject: props.subject || undefined, keywords: props.keywords || undefined, description: props.description || undefined,
@@ -548,20 +573,20 @@ export async function htmlDocToDocx(json, page) {
       properties: {
         ...(i > 0 ? { type: { nextPage: SectionType.NEXT_PAGE, evenPage: SectionType.EVEN_PAGE, oddPage: SectionType.ODD_PAGE }[sec.type] || SectionType.CONTINUOUS } : {}),
         page: {
-          size: (() => { const land = sec.sect.orientation ? sec.sect.orientation === 'landscape' : page.landscape; const sw = Math.min(page.wTw, page.hTw); const sh = Math.max(page.wTw, page.hTw); return { width: sw, height: sh, orientation: land ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT }; })(),
-          ...(sec.sect.pgStart || (i === 0 && page.pageNum && (page.pageNum.start > 1 || page.pageNum.fmt))) ? { pageNumbers: { ...(sec.sect.pgStart || (i === 0 && page.pageNum?.start > 1) ? { start: sec.sect.pgStart || page.pageNum.start } : {}), ...(page.pageNum?.fmt ? { formatType: { lowerRoman: 'lowerRoman', upperRoman: 'upperRoman', lowerLetter: 'lowerLetter', upperLetter: 'upperLetter', dash: 'numberInDash' }[page.pageNum.fmt] || 'decimal' } : {}) } } : {},
+          size: (() => { const land = sec.sect.orientation ? sec.sect.orientation === 'landscape' : page.landscape; const sz = sec.sect.size && page.sizes?.[sec.sect.size]; const W = sz ? sz[2] : page.wTw; const H = sz ? sz[3] : page.hTw; const sw = Math.min(W, H); const sh = Math.max(W, H); return { width: sw, height: sh, orientation: land ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT }; })(),
+          ...(() => { const PF = { lowerRoman: 'lowerRoman', upperRoman: 'upperRoman', lowerLetter: 'lowerLetter', upperLetter: 'upperLetter', 'lower-roman': 'lowerRoman', 'upper-roman': 'upperRoman', 'lower-alpha': 'lowerLetter', 'upper-alpha': 'upperLetter', dash: 'numberInDash' }; const start = i === 0 ? (page.pageNum?.start > 1 || page.pageNum?.start === 0 ? page.pageNum.start : null) : sec.sect.pgStart ?? null; const f = i === 0 ? page.pageNum?.fmt : sec.sect.pgFmt !== undefined ? sec.sect.pgFmt : null; const pf = f && PF[f]; return start != null || pf ? { pageNumbers: { ...(start != null ? { start } : {}), ...(pf ? { formatType: pf } : {}) } } : {}; })(),
           margin: { top: (page.margins?.t ?? page.marginTw) - (page.gutterT || 0), bottom: page.margins?.b ?? page.marginTw, left: (page.margins?.l ?? page.marginTw) - (page.gutterL || 0), right: page.margins?.r ?? page.marginTw, header: su.headerDist != null ? Math.round(su.headerDist * 567) : 708, footer: su.footerDist != null ? Math.round(su.footerDist * 567) : 708, gutter: page.gutter || 0 },
           ...(pageBorders ? { borders: { ...pageBorders } } : {}),
         },
         ...(sec.cols > 1 ? { column: { count: sec.cols, space: sec.colGap ? Math.round(sec.colGap * 567) : 708, separate: !!sec.colRule, ...(sec.colWidths?.length === sec.cols ? { equalWidth: false, children: sec.colWidths.map((w) => new Column({ width: Math.round(w * 567), space: sec.colGap ? Math.round(sec.colGap * 567) : 708 })) } : { equalWidth: true }) } } : {}),
         ...(design.lineNumbers ? { lineNumbers: { countBy: 1, restart: 'continuous' } } : {}),
-        ...(su.firstDiff ? { titlePage: true } : {}),
+        ...((i === 0 ? su.firstDiff : (sec.sect.firstDiff ?? su.firstDiff)) ? { titlePage: true } : {}),
         ...(page.notes && (page.notes.fnFmt || page.notes.fnStart > 1 || page.notes.restart) ? { footnoteProperties: { numberFormat: { type: NOTE_FMT[page.notes.fnFmt] || 'decimal' }, start: page.notes.fnStart || 1, ...(page.notes.restart === 'page' ? { restart: 'eachPage' } : page.notes.restart === 'section' ? { restart: 'eachSect' } : {}) } } : {}),
         ...(page.notes && (page.notes.enFmt || page.notes.enStart > 1) ? { endnoteProperties: { numberFormat: { type: NOTE_FMT[page.notes.enFmt] || 'lowerRoman' }, start: page.notes.enStart || 1 } } : {}),
-        ...(su.vAlign ? { verticalAlign: su.vAlign } : {}),
+        ...((i === 0 ? su.vAlign : sec.sect.vAlign ?? su.vAlign) ? { verticalAlign: (i === 0 ? su.vAlign : sec.sect.vAlign ?? su.vAlign) } : {}),
         ...(su.grid ? { grid: { type: su.grid.type === 'linesChars' ? 'linesAndChars' : 'lines', linePitch: Math.round(((page.hTw - (page.margins?.t ?? 1440) - (page.margins?.b ?? 1440)) / su.grid.lines)) } } : {}),
       },
-      headers: hdrFinal, footers: ftr,
+      headers: i === 0 ? hdrFinal : sectHdrs[i], footers: i === 0 ? ftr : sectFtrs[i],
       children: sec.children,
     })),
   });

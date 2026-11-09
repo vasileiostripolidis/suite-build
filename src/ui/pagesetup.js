@@ -119,15 +119,32 @@ function insertSection(kind) {
 async function sectionSettings(pos) {
   const n = editor.state.doc.nodeAt(pos); if (!n?.attrs.section) return;
   const sc = n.attrs.sect || {};
+  const FMT = [['', 'Όπως η προηγούμενη ενότητα'], ['decimal', '1, 2, 3'], ['dash', '- 1 -, - 2 -'], ['lowerRoman', 'i, ii, iii'], ['upperRoman', 'I, II, III'], ['lowerLetter', 'a, b, c'], ['upperLetter', 'A, B, C'], ['greek', 'αʹ, βʹ, γʹ']];
   const r = await dialog('Ρυθμίσεις ενότητας', `<div class="grid2"><div><label>Έναρξη ενότητας</label><select id="seType">${Object.entries(SECT_NAMES).map(([k, l]) => `<option value="${k}" ${k === n.attrs.section ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div><label>Προσανατολισμός ενότητας</label><select id="seOr"><option value="">Όπως το έγγραφο</option><option value="portrait">Κατακόρυφος</option><option value="landscape">Οριζόντιος</option></select></div>
-    <div><label>Στήλες</label><input type="number" id="seCols" min="1" max="6" value="${sc.cols || 1}"></div><div><label>Επανεκκίνηση αρίθμησης σελίδων από</label><input type="number" id="sePg" min="0" placeholder="(συνέχεια)" value="${sc.pgStart ?? ''}"></div></div>
-    <p class="muted small">Ο προσανατολισμός και οι στήλες ανά ενότητα εφαρμόζονται στο .docx και στην εκτύπωση από το Word· στην οθόνη του DOC όλες οι σελίδες έχουν τη διάταξη του εγγράφου.</p>`,
-  [{ label: 'Κατάργηση αλλαγής', value: 'remove', danger: true }, { label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }], (dl) => { dl.querySelector('#seOr').value = sc.orientation || ''; });
+    <div><label>Μέγεθος χαρτιού ενότητας</label><select id="seSize"><option value="">Όπως το έγγραφο</option>${Object.keys(PAGE_SIZES).filter((k) => k !== 'Custom').map((k) => `<option>${k}</option>`).join('')}</select></div>
+    <div><label>Κατακόρυφη στοίχιση</label><select id="seVA"><option value="">Όπως το έγγραφο</option><option value="top">Επάνω</option><option value="center">Στο κέντρο</option><option value="bottom">Κάτω</option></select></div>
+    <div><label>Μορφή αριθμού σελίδας</label><select id="seFmt">${FMT.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
+    <div><label>Επανεκκίνηση αρίθμησης από</label><input type="number" id="sePg" min="0" placeholder="(συνέχεια)" value="${sc.pgStart ?? ''}"></div>
+    <div><label>Στήλες (στο .docx)</label><input type="number" id="seCols" min="1" max="6" value="${sc.cols || 1}"></div>
+    <div><label class="tg" style="margin-top:22px"><input type="checkbox" id="seFirst" ${sc.firstDiff ? 'checked' : ''}> Διαφορετική πρώτη σελίδα</label></div></div>
+    <div class="ms-row"><button type="button" class="pill sm" id="seHdr">Κεφαλίδα ενότητας…</button><button type="button" class="pill sm" id="seFtr">Υποσέλιδο ενότητας…</button></div>
+    <p class="muted small">Για στήλες στην οθόνη χρησιμοποίησε Διάταξη → Στήλες στο κείμενο της ενότητας.</p>`,
+  [{ label: 'Κατάργηση αλλαγής', value: 'remove', danger: true }, { label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }], (dl) => {
+    dl.querySelector('#seOr').value = sc.orientation || ''; dl.querySelector('#seSize').value = sc.size || ''; dl.querySelector('#seVA').value = sc.vAlign || ''; dl.querySelector('#seFmt').value = sc.pgFmt === undefined ? '' : sc.pgFmt || 'decimal';
+    const hfBtn = (kind) => async () => { dl.close('cancel'); const { layoutState } = await import('../editor/pagelayout.js'); const si = (layoutState.secs || []).findIndex((x) => x.breakPos === pos); const pg = si > 0 ? layoutState.secs[si].startPage : 1; (await import('./hfedit.js')).editHeaderFooter(kind, { pageNumber: pg }); };
+    dl.querySelector('#seHdr').onclick = hfBtn('header'); dl.querySelector('#seFtr').onclick = hfBtn('footer');
+  });
   if (r === 'remove') { editor.chain().focus().deleteRange({ from: pos, to: pos + n.nodeSize }).run(); return; }
   if (r !== 'ok') return;
-  const sect = { ...(($('#seOr').value) ? { orientation: $('#seOr').value } : {}), ...(+$('#seCols').value > 1 ? { cols: +$('#seCols').value } : {}), ...($('#sePg').value !== '' ? { pgStart: +$('#sePg').value } : {}) };
-  editor.chain().focus().command(({ tr }) => { tr.setNodeMarkup(pos, undefined, { section: $('#seType').value, sect: Object.keys(sect).length ? sect : null }); return true; }).run();
+  const v = (id) => $(id).value; const fmt = v('#seFmt');
+  const sect = { ...sc };
+  for (const [k, val] of [['orientation', v('#seOr')], ['size', v('#seSize')], ['vAlign', v('#seVA')]]) { if (val) sect[k] = val; else delete sect[k]; }
+  if (fmt === '') delete sect.pgFmt; else sect.pgFmt = fmt === 'decimal' ? null : fmt;
+  if (v('#sePg') !== '') sect.pgStart = +v('#sePg'); else delete sect.pgStart;
+  if (+v('#seCols') > 1) sect.cols = +v('#seCols'); else delete sect.cols;
+  if ($('#seFirst').checked) sect.firstDiff = true; else delete sect.firstDiff;
+  editor.chain().focus().command(({ tr }) => { tr.setNodeMarkup(pos, undefined, { section: v('#seType'), sect: Object.keys(sect).length ? sect : null }); return true; }).run();
   import('../editor/layout.js').then((m) => m.layoutPageBreaks(editor));
 }
 

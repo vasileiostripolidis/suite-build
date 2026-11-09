@@ -195,47 +195,73 @@ export async function docxToHtml(arrayBuffer) {
   }
 
   // κεφαλίδα / υποσέλιδο → {left, right} (απλό κείμενο, {page} / {total} για αριθμούς)
-  async function headerFooter(sect, kind) {
+  /** Κεφαλίδα/υποσέλιδο → {left, center, right} με μορφοποίηση (HTML), εικόνες και {page}/{total}. type: default|first|even */
+  const escH = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  async function headerFooter(sect, kind, type = 'default') {
     if (!sect) return null;
     const refs = kids(sect, kind + 'Reference');
-    const ref = refs.find((r) => wAttr(r, 'type') === 'default') || refs[0];
+    const ref = type === 'default' ? (refs.find((r) => (wAttr(r, 'type') || 'default') === 'default') || null) : refs.find((r) => wAttr(r, 'type') === type);
     if (!ref) return null;
     const rid = ref.getAttributeNS(R, 'id') || ref.getAttribute('r:id');
-    const rel = rels[rid];
-    if (!rel) return null;
-    const xml = await read('word/' + rel.target.replace(/^\/?(word\/)?/, ''));
-    if (!xml) return null;
+    const rel = rels[rid]; if (!rel) return null;
+    const path = 'word/' + rel.target.replace(/^\/?(word\/)?/, '');
+    const xml = await read(path); if (!xml) return null;
     const hd = parseXml(xml);
-    let left = []; let right = [];
+    // σχέσεις της κεφαλίδας (εικόνες)
+    const hrels = {}; const rx = await read(path.replace(/([^/]+)$/, '_rels/$1.rels'));
+    if (rx) for (const r of parseXml(rx).getElementsByTagName('Relationship')) hrels[r.getAttribute('Id')] = r.getAttribute('Target');
+    const imgOf = async (id) => { const t = hrels[id]; if (!t) return null; const ip = 'word/' + t.replace(/^\/?(word\/)?/, ''); const f = zip.file(ip); if (!f) return null; const mime = mimeOf(ip); if (/emf|wmf|tiff/.test(mime)) return null; return `data:${mime};base64,${bytesToB64(await f.async('uint8array'))}`; };
+    const slots = { left: [], center: [], right: [] }; let any = false;
     for (const p of hd.getElementsByTagNameNS(W, 'p')) {
-      let txt = ''; let inInstr = false; let instr = '';
-      const walk = (el) => {
+      if (p.parentNode && p.parentNode.localName === 'txbxContent') continue;
+      const parts = ['']; let inInstr = false; let instr = '';
+      const fmtRun = (r, html) => { const rp = kid(r, 'rPr'); if (!rp) return html; let o = html; if (kid(rp, 'b') && wAttr(kid(rp, 'b'), 'val') !== '0' && wAttr(kid(rp, 'b'), 'val') !== 'false') o = `<b>${o}</b>`; if (kid(rp, 'i') && wAttr(kid(rp, 'i'), 'val') !== '0') o = `<i>${o}</i>`; if (kid(rp, 'u') && wAttr(kid(rp, 'u'), 'val') !== 'none') o = `<u>${o}</u>`; const c = wAttr(kid(rp, 'color'), 'val'); const sz = wAttr(kid(rp, 'sz'), 'val'); const st = [c && c !== 'auto' && c !== '666666' ? `color:#${c}` : '', sz && +sz !== 18 ? `font-size:${+sz / 2}pt` : ''].filter(Boolean).join(';'); return st ? `<span style="${st}">${o}</span>` : o; };
+      const walk = async (el, run) => {
         for (const c of kids(el)) {
-          if (c.localName === 'fldSimple') {
-            const ins = (wAttr(c, 'instr') || '').trim().toUpperCase();
-            txt += ins.startsWith('PAGE') ? '{page}' : ins.startsWith('NUMPAGES') ? '{total}' : c.textContent;
-          } else if (c.localName === 'fldChar') {
-            const t = wAttr(c, 'fldCharType');
-            if (t === 'begin') { inInstr = true; instr = ''; }
-            else if (t === 'separate') { inInstr = false; const u = instr.trim().toUpperCase(); if (u.startsWith('PAGE')) { txt += '{page}'; inInstr = 'skip'; } else if (u.startsWith('NUMPAGES')) { txt += '{total}'; inInstr = 'skip'; } }
-            else if (t === 'end') inInstr = false;
-          } else if (c.localName === 'instrText') instr += c.textContent;
-          else if (c.localName === 't') { if (!inInstr) txt += c.textContent; }
-          else if (c.localName === 'tab') { if (!inInstr) txt += '\t'; }
-          else if (['r', 'hyperlink', 'sdt', 'sdtContent', 'smartTag', 'ins'].includes(c.localName)) walk(c);
+          const ln = c.localName;
+          if (ln === 'fldSimple') { const ins = (wAttr(c, 'instr') || '').trim().toUpperCase(); parts[parts.length - 1] += ins.startsWith('PAGE') ? '{page}' : ins.startsWith('NUMPAGES') ? '{total}' : ins.startsWith('SECTIONPAGES') ? '{sectionpages}' : ins.startsWith('SECTION') ? '{section}' : escH(c.textContent); }
+          else if (ln === 'fldChar') { const t = wAttr(c, 'fldCharType'); if (t === 'begin') { inInstr = true; instr = ''; } else if (t === 'separate') { const u = instr.trim().toUpperCase(); const tok = u.startsWith('PAGE') ? '{page}' : u.startsWith('NUMPAGES') ? '{total}' : u.startsWith('SECTIONPAGES') ? '{sectionpages}' : u.startsWith('SECTION') ? '{section}' : null; if (tok) { parts[parts.length - 1] += tok; inInstr = 'skip'; } else inInstr = false; } else if (t === 'end') inInstr = false; }
+          else if (ln === 'instrText') instr += c.textContent;
+          else if (ln === 't') { if (!inInstr) c.textContent.split('\t').forEach((seg, k) => { if (k) parts.push(''); if (seg) parts[parts.length - 1] += fmtRun(run || c.parentNode, escH(seg)); }); }
+          else if (ln === 'tab') { if (!inInstr) parts.push(''); }
+          else if (ln === 'br') { if (!inInstr) parts[parts.length - 1] += '<br>'; }
+          else if (ln === 'drawing' || ln === 'pict') { const blip = c.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/main', 'blip')[0]; const id = blip?.getAttributeNS(R, 'embed') || c.getElementsByTagNameNS('urn:schemas-microsoft-com:vml', 'imagedata')[0]?.getAttributeNS(R, 'id'); const src = id && (await imgOf(id)); const ext = c.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing', 'extent')[0]; const h = ext ? Math.round(+ext.getAttribute('cy') / 9525) : 40; if (src) parts[parts.length - 1] += `<img src="${src}" style="height:${Math.min(h, 120)}px">`; }
+          else if (['r', 'hyperlink', 'sdt', 'sdtContent', 'smartTag', 'ins', 'AlternateContent', 'Choice'].includes(ln)) await walk(c, ln === 'r' ? c : run);
         }
       };
-      walk(p);
-      if (!txt.trim()) continue;
-      const jc = wAttr(kid(kid(p, 'pPr'), 'jc'), 'val');
-      const parts = txt.split('\t').map((x) => x.trim()).filter(Boolean);
-      if (parts.length > 1) { left.push(parts[0]); right.push(parts[parts.length - 1]); }
-      else if (jc === 'right' || jc === 'end' || jc === 'center') right.push(parts[0]);
-      else left.push(parts[0]);
+      await walk(p, null);
+      const ps = parts.map((x) => x.trim()); if (!ps.some((x) => x.replace(/<br>/g, '').trim())) continue;
+      any = true; const jc = wAttr(kid(kid(p, 'pPr'), 'jc'), 'val');
+      const tabKinds = kids(kid(kid(p, 'pPr'), 'tabs'), 'tab').map((t) => wAttr(t, 'val'));
+      if (ps.length >= 3) { slots.left.push(ps[0]); slots.center.push(ps[1]); slots.right.push(ps.slice(2).join(' ')); }
+      else if (ps.length === 2 && tabKinds[0] === 'center') { slots.left.push(ps[0]); slots.center.push(ps[1]); }
+      else if (ps.length === 2) { slots.left.push(ps[0]); slots.right.push(ps[1]); }
+      else if (jc === 'center') slots.center.push(ps[0]);
+      else if (jc === 'right' || jc === 'end') slots.right.push(ps[0]);
+      else slots.left.push(ps[0]);
     }
-    if (!left.length && !right.length) return null;
-    return { left: left.join(' · '), right: right.join(' · ') };
+    if (!any) return { left: '', right: '' };
+    const j = (a) => a.filter(Boolean).join('<br>');
+    const o = { left: j(slots.left), right: j(slots.right) }; if (slots.center.length) o.center = j(slots.center);
+    // απλό κείμενο όταν δεν υπάρχει μορφοποίηση (συμβατότητα με παλιές εκδόσεις)
+    for (const k of Object.keys(o)) if (!/<[a-z]/i.test(o[k])) o[k] = o[k].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+    return o;
   }
+  /** Ιδιότητες ενότητας για το DOC (προσανατολισμός, μέγεθος, αρίθμηση, κατακόρυφη στοίχιση, κεφαλίδες). */
+  async function sectProps(sp, base) {
+    if (!sp) return {};
+    const o = {}; const pgSz = kid(sp, 'pgSz');
+    if (pgSz) { const land = wAttr(pgSz, 'orient') === 'landscape' || +wAttr(pgSz, 'w') > +wAttr(pgSz, 'h'); const bl = base && (base.landscape || base.w > base.h); if (land !== !!bl) o.orientation = land ? 'landscape' : 'portrait'; }
+    const pn = kid(sp, 'pgNumType'); if (pn) { if (wAttr(pn, 'start') != null) o.pgStart = +wAttr(pn, 'start'); const f = wAttr(pn, 'fmt'); if (f) o.pgFmt = f === 'decimal' ? null : f; }
+    const va = wAttr(kid(sp, 'vAlign'), 'val'); if (va && va !== 'top') o.vAlign = va;
+    if (kid(sp, 'titlePg') && wAttr(kid(sp, 'titlePg'), 'val') !== '0') o.firstDiff = true;
+    const cols = +(wAttr(kid(sp, 'cols'), 'num') || 1); if (cols > 1) o.cols = cols;
+    const hf = {};
+    for (const kind of ['header', 'footer']) for (const [t, slot] of [['default', kind], ['first', kind + 'First'], ['even', kind + 'Even']]) { const v = await headerFooter(sp, kind, t); if (v) hf[slot] = v; }
+    if (Object.keys(hf).length) o.hf = hf;
+    return o;
+  }
+  const SECT_TYPE = { nextPage: 'nextPage', evenPage: 'evenPage', oddPage: 'oddPage', continuous: 'continuous', nextColumn: 'continuous' };
 
   // images
   const imageCache = {};
@@ -666,11 +692,20 @@ export async function docxToHtml(arrayBuffer) {
     if (!h) return;
     sectionsHtml.push(cols > 1 ? `<div data-columns="${Math.min(cols, 4)}">${h}</div>` : h);
   };
+  // όλες οι ιδιότητες ενοτήτων στη σειρά (η τελευταία είναι του body)
+  const allSect = []; for (const n of kids(body)) { if (n.localName === 'p') { const sp = kid(kid(n, 'pPr'), 'sectPr'); if (sp) allSect.push(sp); } } const lastSp = kids(body, 'sectPr').pop(); if (lastSp) allSect.push(lastSp);
+  const firstSz = kid(allSect[0], 'pgSz'); const baseDims = firstSz ? { w: +wAttr(firstSz, 'w'), h: +wAttr(firstSz, 'h'), landscape: wAttr(firstSz, 'orient') === 'landscape' } : null;
+  let sectIdx = 0;
   for (const n of kids(body)) {
     if (n.localName === 'p') {
       segment.push(...(await paragraph(n)));
       const sp = kid(kid(n, 'pPr'), 'sectPr');
-      if (sp) flush(colsOf(sp));
+      if (sp) {
+        flush(colsOf(sp)); sectIdx++;
+        const nx = allSect[sectIdx]; const type = SECT_TYPE[wAttr(kid(nx, 'type'), 'val') || 'nextPage'] || 'nextPage';
+        const sp2 = await sectProps(nx, baseDims); delete sp2.cols;
+        sectionsHtml.push(`<div data-section="${type}"${Object.keys(sp2).length ? ` data-sect='${JSON.stringify(sp2).replace(/'/g, '&#39;')}'` : ''}></div>`);
+      }
     } else if (n.localName === 'tbl') segment.push({ html: await table(n) });
     else if (n.localName === 'sdt') segment.push({ html: await blocksToHtml(kid(n, 'sdtContent')) });
     else if (n.localName === 'customXml') segment.push({ html: await blocksToHtml(n) });
@@ -695,8 +730,9 @@ export async function docxToHtml(arrayBuffer) {
       pageColor: (() => { const bg = doc.getElementsByTagNameNS(W, 'background')[0]; const c = bg && wAttr(bg, 'color'); return c && c !== 'auto' && c.toUpperCase() !== 'FFFFFF' ? '#' + c : ''; })(),
       meta: await readDocProps(zip),
       stylesXml,
-      header: await headerFooter(sect, 'header'),
-      footer: await headerFooter(sect, 'footer'),
+      header: await headerFooter(allSect[0], 'header'),
+      footer: await headerFooter(allSect[0], 'footer'),
+      first: await sectProps(allSect[0], null),
     };
   }
   return { html, page };

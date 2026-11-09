@@ -1,3 +1,4 @@
+import { pageOfPos as pageOfPosRef } from '../editor/references.js';
 // Βασικές εντολές της κορδέλας και κεντρικός χειριστής κλικ.
 import { $, $$, SIZES, ch, commands, escHtml, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
@@ -161,7 +162,7 @@ export function init() {
     image: async () => { const src = await P.pickImage(); if (src) ch().setImage({ src }).run(); },
     link: insertLink, addComment: newComment, footnote: insertFootnote,
     toc: () => ch().insertContent({ type: 'toc' }).run(),
-    header: () => editHeaderFooter('header'), footer: () => editHeaderFooter('footer'), pageNumbers: () => editHeaderFooter('footer', true),
+    header: () => editHeaderFooter('header', { pageNumber: curPage() }), footer: () => editHeaderFooter('footer', { pageNumber: curPage() }), pageNumbers: () => editHeaderFooter('footer', { pageNumber: curPage() }),
     date: () => ch().insertContent(new Date().toLocaleDateString('el-GR', { day: 'numeric', month: 'long', year: 'numeric' })).run(),
     tableMenu: () => toggleMenu('#tablePicker'), symbolMenu: () => toggleMenu('#symbolMenu'),
     addRowBefore: () => ch().addRowBefore().run(), addRowAfter: () => ch().addRowAfter().run(),
@@ -235,3 +236,4 @@ export function init() {
   $('#spellSetting').addEventListener('change', (e) => { store.set('spell', e.target.checked); editor.view.dom.setAttribute('spellcheck', String(e.target.checked)); });
   $('#userName').addEventListener('change', (e) => { const v = e.target.value.trim() || 'Χρήστης'; store.set('user', v); editor.storage.trackChanges.author = v; refreshUser(); });
 }
+function curPage() { try { return pageOfPosRef(editor, editor.state.selection.from); } catch { return 1; } }

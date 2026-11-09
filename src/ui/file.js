@@ -111,6 +111,13 @@ export async function loadFile(f) {
         if (page.stylesXml) { try { const { importStylesXml } = await import('./styles.js'); importStylesXml(page.stylesXml); } catch (e) { console.warn('styles import', e); } }
         if (page.header) state.page.header = page.header;
         if (page.footer) state.page.footer = page.footer;
+        if (page.first) {
+          const f = page.first; const su = (state.page.setup = { ...(state.page.setup || {}) });
+          if (f.pgStart != null || f.pgFmt) state.page.pageNum = { start: f.pgStart ?? 1, fmt: f.pgFmt || null };
+          if (f.vAlign) su.vAlign = f.vAlign;
+          if (f.firstDiff) { su.firstDiff = true; su.headerFirst = f.hf?.headerFirst || { left: '', right: '' }; su.footerFirst = f.hf?.footerFirst || { left: '', right: '' }; }
+          if (f.hf?.headerEven || f.hf?.footerEven) { su.oddEven = true; su.headerEven = f.hf.headerEven || { left: '', right: '' }; su.footerEven = f.hf.footerEven || { left: '', right: '' }; }
+        }
         if (page.pageColor) state.page.design.pageColor = page.pageColor;
         if (page.pageBorder) state.page.design.pageBorder = page.pageBorder;
         if (page.lineNumbers) state.page.design.lineNumbers = true;
@@ -176,7 +183,7 @@ export async function loadFile(f) {
 }
 export function pageForExport() {
   const d = pageDims();
-  return { wTw: d.wTw, hTw: d.hTw, landscape: d.land, marginTw: d.ml * 15, margins: { t: d.mt * 15, b: d.mb * 15, l: d.ml * 15, r: d.mr * 15 }, contentWidthPx: d.w - d.ml - d.mr, header: state.page.header, footer: state.page.footer, design: state.page.design, theme: THEMES[state.page.design?.theme] || THEMES.grafida, props: state.page.props, fieldValues: fieldCtx.values(), styles: state.page.styles, setup: state.page.setup || {}, notes: state.page.notes || null, pageNum: state.page.pageNum || null, gutterL: d.gutterL * 15, gutterT: d.gutterT * 15, gutter: d.gutter * 15 };
+  return { wTw: d.wTw, hTw: d.hTw, landscape: d.land, marginTw: d.ml * 15, margins: { t: d.mt * 15, b: d.mb * 15, l: d.ml * 15, r: d.mr * 15 }, contentWidthPx: d.w - d.ml - d.mr, header: state.page.header, footer: state.page.footer, design: state.page.design, theme: THEMES[state.page.design?.theme] || THEMES.grafida, props: state.page.props, fieldValues: fieldCtx.values(), styles: state.page.styles, setup: state.page.setup || {}, notes: state.page.notes || null, pageNum: state.page.pageNum || null, gutterL: d.gutterL * 15, gutterT: d.gutterT * 15, gutter: d.gutter * 15, sizes: PAGE_SIZES };
 }
 /** Οι τύποι του «Αποθήκευση ως», με τη σειρά του Word. `read`: η εφαρμογή μπορεί να τον ξανανοίξει. */
 export const SAVE_FORMATS = [
@@ -241,7 +248,8 @@ async function savePdf(path, name) {
   await new Promise((r) => setTimeout(r, 200));
   const { invoke } = await import('@tauri-apps/api/core');
   const marks = B6.headingPages();
-  await invoke('print_to_pdf', { path });
+  const { printWysiwyg } = await import('../editor/pagelayout.js'); const undoWys = store.get('printWysiwyg', true) ? printWysiwyg(editor) : null;
+  try { await invoke('print_to_pdf', { path }); } finally { undoWys?.(); }
   try { await B6.pdfPost(path, opts, marks); } catch (e) { console.warn('pdfPost', e); }
   return path || name;
 }

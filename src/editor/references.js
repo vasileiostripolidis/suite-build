@@ -202,12 +202,10 @@ function autoListNode(name, tag, title, build, extraAttrs = {}) {
 // σελίδα στην οποία βρίσκεται μια θέση του εγγράφου
 export function pageOfPos(editor, pos) {
   try {
-    const st = editor.storage.PaginationPlus || {};
-    const stride = (st.pageHeight || 1123) + (st.pageGap ?? 28);
-    const root = editor.view.dom; const rr = root.getBoundingClientRect();
-    const scale = rr.height / (root.offsetHeight || 1) || 1;
-    const c = editor.view.coordsAtPos(pos);
-    return Math.floor(((c.top - rr.top) / scale) / stride) + 1;
+    const br = [...editor.view.dom.querySelectorAll('[data-rm-pagination] > .rm-page-break > .breaker')];
+    const c = editor.view.coordsAtPos(Math.max(0, Math.min(pos, editor.state.doc.content.size))); const y = (c.top + c.bottom) / 2;
+    let p = 1; for (const b of br) { if (b.getBoundingClientRect().bottom <= y + 1) p++; else break; }
+    return p;
   } catch { return 1; }
 }
 export const Bibliography = autoListNode('bibliography', 'data-bibliography', 'Βιβλιογραφία', (doc) => {

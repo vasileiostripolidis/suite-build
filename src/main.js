@@ -119,7 +119,7 @@ initPartB4();
 initPartB5();
 initPartB6();
 
-if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands, pdfTools: () => import('./ui/print.js').then((m) => m.pdfTools), pdfLib: () => import('pdf-lib'), docx: async () => ({ ...(await import('./io/docx-export.js')), ...(await import('./io/docx-import.js')) }), pageForExport: () => import('./ui/file.js').then((m) => m.pageForExport?.()) };
+if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands, pdfTools: () => import('./ui/print.js').then((m) => m.pdfTools), pdfLib: () => import('pdf-lib'), docx: async () => ({ ...(await import('./io/docx-export.js')), ...(await import('./io/docx-import.js')) }), pageForExport: () => import('./ui/file.js').then((m) => m.pageForExport?.()), layout: () => import('./editor/pagelayout.js') };
 /* ================= Startup ================= */
 hooks.update = () => {
   noteChange(); setDirty(true);
@@ -128,8 +128,8 @@ hooks.update = () => {
 };
 hooks.selection = () => { refreshToolbar(); drawRuler(); highlightActiveComment(); if (editor.state.selection.empty) $('#miniBar').hidden = true; };
 hooks.transaction = ({ transaction }) => { refreshToolbar(); if (transaction.docChanged) drawRuler(); if (transaction.getMeta('history$')) syncLayoutFromDoc(); if (transaction.getMeta('pageBreakLayout')) refreshPages(); };
-hooks.headerClick = () => editHeaderFooter('header');
-hooks.footerClick = () => editHeaderFooter('footer');
+hooks.headerClick = (e) => editHeaderFooter('header', { pageNumber: e?.pageNumber || 1 });
+hooks.footerClick = (e) => editHeaderFooter('footer', { pageNumber: e?.pageNumber || 1 });
 (async function start() {
   icons();
   if (P.isDesktop) { $('#winctl').hidden = false; P.fitWindowToScreen(); }

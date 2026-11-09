@@ -10,7 +10,8 @@ import { TaskList, TaskItem } from '@tiptap/extension-list';
 import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
 import { CharacterCount, Placeholder } from '@tiptap/extensions';
-import { PaginationPlus } from 'tiptap-pagination-plus';
+import { PaginationPlus } from '../editor/pagination/PaginationPlus.js';
+import { PageLayout } from '../editor/pagelayout.js';
 
 import { $, store, setEditor } from './context.js';
 import { Search } from '../editor/search.js';
@@ -53,9 +54,9 @@ export const editor = new Editor({
       pageWidth: 794, pageHeight: 1123, pageGap: 28, pageGapBorderSize: 0, pageGapBorderColor: 'transparent',
       pageBreakBackground: 'var(--bg)', marginTop: 48, marginBottom: 48, marginLeft: 96, marginRight: 96,
       contentMarginTop: 30, contentMarginBottom: 30, headerLeft: '', headerRight: '', footerLeft: '', footerRight: '',
-      onHeaderClick: () => hooks.headerClick?.(), onFooterClick: () => hooks.footerClick?.(),
+      onHeaderClick: (e) => hooks.headerClick?.(e), onFooterClick: (e) => hooks.footerClick?.(e),
     }),
-    PageBreak, ParagraphFormat, Search,
+    PageLayout, PageBreak, ParagraphFormat, Search,
     Insertion, Deletion, TrackChanges, FormatChange, Comment, Footnote, Columns, TableOfContents,
     CharFormat, ParagraphExtra, Equation, TextBox, ColumnBreak, Bookmark, Citation, Bibliography, TableOfFigures, TableExtra,
     IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect, PageLayoutAttr, ExtraFormat, Ruby, TabStops, OnlineVideo, FileObject, Sheet, OutlineFold, Syllables, ContentControl, ProofingAttrs, PartBAttrs,

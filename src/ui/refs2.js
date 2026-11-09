@@ -378,6 +378,10 @@ export function init() {
     const f = e.target.closest('sup.footnote-ref'); if (f) { e.preventDefault(); return editNote(editor.view.posAtDOM(f, 0)); }
   });
   editor.view.dom.addEventListener('click', (e) => {
+    const pg = e.target.closest('.pg-fn-item'); if (pg) { e.stopPropagation(); e.preventDefault(); const pos = +pg.dataset.fnPos; editor.chain().focus().setNodeSelection(pos).scrollIntoView().run(); if (e.detail === 2) editNote(pos); return; }
+    if (e.target.closest('.pg-fns')) { e.stopPropagation(); return; }
+  }, true);
+  editor.view.dom.addEventListener('click', (e) => {
     const it = e.target.closest('.fn-item'); if (!it) return;
     const pos = +it.dataset.fnPos; editor.chain().focus().setNodeSelection(pos).scrollIntoView().run();
     if (e.detail === 2) editNote(pos);

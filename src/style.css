@@ -523,9 +523,12 @@ dialog::backdrop { background: rgba(10, 20, 50, .35); backdrop-filter: blur(3px)
   .workspace { display: block; }
   .canvas { overflow: visible; padding: 0; background: #fff; }
   .zoomer { transform: none !important; width: auto !important; height: auto !important; margin: 0; }
-  [data-rm-pagination], .rm-first-page-header { display: none !important; }
-  .ProseMirror.rm-with-pagination { box-shadow: none; width: auto !important; padding: 0 !important; min-height: 0 !important; background: #fff; color: #000; }
-  .ProseMirror div.page-break { height: 0 !important; }
+  body:not(.print-wys) [data-rm-pagination], body:not(.print-wys) .rm-first-page-header { display: none !important; }
+  body:not(.print-wys) .ProseMirror.rm-with-pagination { box-shadow: none; width: auto !important; padding: 0 !important; min-height: 0 !important; background: #fff; color: #000; }
+  body:not(.print-wys) .ProseMirror div.page-break { height: 0 !important; }
+  /* εκτύπωση όπως στην οθόνη: ένα αντίγραφο ανά σελίδα (#printPages) */
+  body.print-wys > *:not(#printPages) { display: none !important; }
+  body.print-wys #printPages { display: block !important; }
   .ProseMirror div.page-break::after { display: none; }
   .ProseMirror .search-hit, .ProseMirror .comment-mark { background: none; border: 0; }
   .ProseMirror .toc { border: 0; background: none; }
@@ -1218,7 +1221,7 @@ dialog { max-width: 620px; }
 .ProseMirror.heading-numbers h2::before { content: counter(hn1) "." counter(hn2) "\00a0\00a0"; }
 .ProseMirror.heading-numbers h3::before { content: counter(hn1) "." counter(hn2) "." counter(hn3) "\00a0\00a0"; }
 .ProseMirror.heading-numbers.hn-chapter h1::before { content: "Κεφάλαιο " counter(hn1) ":\00a0"; }
-@media print { .ProseMirror [data-break-before] { break-before: page; } .ProseMirror [data-keep-next] { break-after: avoid; } .ProseMirror [data-keep-lines] { break-inside: avoid; } .ProseMirror p { orphans: 2; widows: 2; } .ProseMirror [data-no-widow] { orphans: 1; widows: 1; } }
+@media print { body:not(.print-wys) .ProseMirror [data-break-before] { break-before: page; } body:not(.print-wys) .ProseMirror [data-keep-next] { break-after: avoid; } body:not(.print-wys) .ProseMirror [data-keep-lines] { break-inside: avoid; } .ProseMirror p { orphans: 2; widows: 2; } .ProseMirror [data-no-widow] { orphans: 1; widows: 1; } }
 /* ---------- Εύρεση για προχωρημένους ---------- */
 .fr-panel { position: fixed; top: 140px; right: 40px; z-index: 420; width: 460px; max-width: calc(100vw - 20px); background: var(--surface); color: var(--text); border: 1px solid var(--border-2); border-radius: 12px; box-shadow: var(--shadow-lg); font-size: 13px; }
 .fr-panel[hidden] { display: none; }
@@ -1386,7 +1389,7 @@ body.draw-table .ProseMirror { cursor: crosshair; } body.erase-table .ProseMirro
 .ProseMirror div.section-break-cont { height: 14px; position: relative; cursor: pointer; }
 .ProseMirror div.section-break-cont::after { content: "Αλλαγή ενότητας (Συνεχής)"; position: absolute; left: 0; right: 0; top: 5px; text-align: center; border-top: 3px double color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); font: 10px "Segoe UI", sans-serif; opacity: .8; }
 .ProseMirror div.section-break-cont.ProseMirror-selectednode::after { opacity: 1; }
-@media print { .ProseMirror div.section-break-cont { height: 0; } .ProseMirror div.section-break-cont::after { display: none; } }
+@media print { body:not(.print-wys) .ProseMirror div.section-break-cont { height: 0; } .ProseMirror div.section-break-cont::after { display: none; } }
 /* ---------- Αναφορές (συμπληρώματα) ---------- */
 .ProseMirror .toc.toc-lead-dashes a .dots { border-bottom-style: dashed; }
 .ProseMirror .toc.toc-lead-line a .dots { border-bottom-style: solid; }
@@ -1772,3 +1775,42 @@ body.qat-labels .qat-user { width: auto; padding: 0 6px; gap: 4px; display: inli
 .rec-item { display: flex; gap: 8px; align-items: flex-start; padding: 6px; border-radius: 6px; cursor: pointer; } .rec-item:hover { background: var(--hover, #f3f4f6); }
 .rec-item small { display: block; opacity: .7; } .rec-prev { margin-top: 2px; }
 .rec-link { margin-top: 10px; }
+
+/* ---- μηχανή διάταξης σελίδων ---- */
+.ProseMirror.rm-with-pagination { position: relative; }
+.doc-sheets { position: absolute; pointer-events: none; z-index: 0; }
+.doc-sheets + .ProseMirror { position: relative; z-index: 1; }
+.doc-sheets .sheet-ext { position: absolute; background: var(--page-bg); box-shadow: 6px 1px 10px rgba(10,25,60,.08); }
+.doc-sheets .sheet-mask { position: absolute; background: var(--bg); }
+.ProseMirror .rm-page-footnotes { width: 100%; text-align: left; margin-bottom: 4px; }
+.ProseMirror .pg-fns { color: #444; line-height: 1.35; padding: 0 var(--rm-margin-right) 0 var(--rm-margin-left); cursor: default; }
+.ProseMirror .pg-fns hr { width: 30%; margin: 0 0 4px; border: 0; border-top: 1px solid #999; }
+.ProseMirror .pg-fns.sep-full hr { width: 100%; } .ProseMirror .pg-fns.sep-none hr { display: none; }
+.ProseMirror .pg-fn-item { cursor: pointer; border-radius: 3px; } .ProseMirror .pg-fn-item:hover { background: rgba(27,92,184,.07); }
+:root.page-dark .ProseMirror .pg-fns { color: #bbb; }
+body.fn-page .ProseMirror .footnotes > hr:first-child, body.fn-page .ProseMirror .footnotes > .fn-item { display: none; }
+/* κεφαλίδα/υποσέλιδο τριών θέσεων: πλέγμα αριστερά | κέντρο | δεξιά */
+.rm-page-header-content:has(> .rm-page-header-center), .rm-page-footer-content:has(> .rm-page-footer-center) { display: grid !important; grid-template-columns: 1fr auto 1fr; align-items: end; }
+.rm-page-footer-content > .rm-page-footnotes { grid-column: 1 / -1; grid-row: 1; }
+.rm-page-header-content > .rm-page-header-left, .rm-page-footer-content > .rm-page-footer-left { grid-column: 1; justify-self: start; }
+.rm-page-header-content > .rm-page-header-right, .rm-page-footer-content > .rm-page-footer-right { grid-column: 3; justify-self: end; }
+.rm-page-header-content > .rm-page-header-center, .rm-page-footer-content > .rm-page-footer-center { grid-column: 2; text-align: center; }
+.rm-page-header-content > * { grid-row: 1; } .rm-page-footer-content > :not(.rm-page-footnotes) { grid-row: 2; }
+.ProseMirror .rm-page-header-content img, .ProseMirror .rm-page-footer-content img { max-height: 60px; vertical-align: middle; }
+.ProseMirror .pl-spacer { height: 0; pointer-events: none; user-select: none; }
+.ProseMirror sup.footnote-ref[data-num]::after { content: attr(data-num); }
+.hfe-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 6px; }
+.hfe-bar select { width: auto; } .hfe-bar input[type=color] { width: 30px; height: 26px; padding: 0; border: 0; }
+.hfe-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; min-width: 620px; }
+.hfe-box { min-height: 54px; border: 1px solid var(--border, #d0d4dc); border-radius: 6px; padding: 6px; font-size: 9pt; color: #555; background: #fff; overflow: auto; max-height: 140px; }
+.hfe-box img { max-height: 40px; } .hfe-col:nth-child(2) .hfe-box { text-align: center; } .hfe-col:nth-child(3) .hfe-box { text-align: right; }
+.hfe-opts { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; }
+
+#printPages { display: none; }
+#printPages .ppw { break-after: page; font-size: 0; line-height: 0; margin: 0; padding: 0; }
+#printPages .ppw:last-child { break-after: auto; }
+#printPages .pp { display: inline-block; vertical-align: top; position: relative; overflow: hidden; background: #fff; margin: 0; font-size: 16px; line-height: normal; }
+#printPages .ProseMirror { box-shadow: none !important; border: 0 !important; border-radius: 0 !important; color: #000; }
+#printPages .rm-pagination-gap::before, #printPages .rm-pagination-gap::after { display: none; }
+#printPages .ProseMirror .search-hit, #printPages .ProseMirror .comment-mark { background: none; border: 0; }
+@media print { .ProseMirror .proof-dup, .ProseMirror .proof-excl, .ProseMirror .fmt-inconsistent { text-decoration: none !important; } }

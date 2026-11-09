@@ -1,4 +1,5 @@
 // Εκτύπωση: σελίδα προεπισκόπησης στο Αρχείο (όπως το Αρχείο → Εκτύπωση του Word) και άνοιγμα του παραθύρου εκτύπωσης.
+import { printWysiwyg } from '../editor/pagelayout.js';
 import { $, $$, commands, escHtml, state, store, PAGE_SIZES } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { dialog, toast } from '../app/ui.js';
@@ -21,7 +22,9 @@ function prepare() {
   const B = document.body.classList;
   B.toggle('print-draft', !!store.get('printDraft', false));
   B.toggle('print-field-codes', !!store.get('printFieldCodes', false));
-  return () => { B.remove('print-draft', 'print-field-codes', 'print-alt'); };
+  // εκτύπωση όπως στην οθόνη (υποσημειώσεις στη σελίδα, κεφαλίδες ανά ενότητα, αρίθμηση) — εκτός αν ζητήθηκε η παλιά ροή
+  const undoWys = store.get('printWysiwyg', true) && !B.contains('web-layout') ? printWysiwyg(editor) : null;
+  return () => { B.remove('print-draft', 'print-field-codes', 'print-alt'); undoWys?.(); };
 }
 
 /** Ανοίγει το παράθυρο εκτύπωσης του συστήματος (Windows: επιλογή εκτυπωτή, αντιγράφων, σελίδων). */
