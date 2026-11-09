@@ -1,6 +1,6 @@
 {
   "name": "grafida",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "description": "Γραφίδα — ελαφρύς επεξεργαστής κειμένου",
   "scripts": {
     "dev": "vite",
