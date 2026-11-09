@@ -150,6 +150,7 @@ function paraProps(list, base = {}) {
     if (op === 0x2403 || op === 0x2461) p.jc = ['', 'center', 'right', 'justify', 'justify'][v[0]] || '';
     else if (op === 0x840f || op === 0x845e) p.left = (u16(v) << 16) >> 16; else if (op === 0x8411 || op === 0x8460) p.first = (u16(v) << 16) >> 16;
     else if (op === 0xa413) p.before = u16(v); else if (op === 0xa414) p.after = u16(v); else if (op === 0x2640) p.outLvl = v[0];
+    else if (op === 0x460b) p.ilfo = u16(v); else if (op === 0x260a) p.ilvl = v[0];
   }
   return p;
 }
@@ -175,6 +176,16 @@ function readFormatting(x) {
   const fonts = []; try {
     const [fc, lcb] = fcLcb(15); if (lcb) { const n = tdv.getUint16(fc, true); let p = fc + 4; for (let i = 0; i < n; i++) { const cb = table[p] + 1; let q = p + 40; let name = ''; while (q < p + cb - 1) { const ch = tdv.getUint16(q, true); if (!ch) break; name += String.fromCharCode(ch); q += 2; } fonts.push(name); p += cb; } }
   } catch { /* */ }
+  // λίστες: PlfLst (+ LVL) και PlfLfo → είδος (κουκκίδα/αρίθμηση) ανά (ilfo, επίπεδο)
+  const listKind = {}; try {
+    const [fl, ll] = fcLcb(73); const [ff, lf] = fcLcb(74);
+    if (ll && lf) {
+      const n = tdv.getInt16(fl, true); const lsts = []; for (let i = 0; i < n; i++) { const o = fl + 2 + i * 28; lsts.push({ lsid: tdv.getInt32(o, true), simple: table[o + 26] & 1 }); }
+      let q = fl + 2 + n * 28;
+      for (const L of lsts) { L.nfc = []; const cnt = L.simple ? 1 : 9; for (let k = 0; k < cnt; k++) { const nfc = table[q + 4]; const cbC = table[q + 24]; const cbP = table[q + 25]; L.nfc.push(nfc); q += 28 + cbP + cbC; const cch = tdv.getUint16(q, true); q += 2 + cch * 2; } }
+      const nl = tdv.getInt32(ff, true); for (let i = 0; i < nl; i++) { const lsid = tdv.getInt32(ff + 4 + i * 16, true); const L = lsts.find((x) => x.lsid === lsid); if (L) listKind[i + 1] = L.nfc; }
+    }
+  } catch { /* */ }
   const wdv = new DataView(wd.buffer, wd.byteOffset, wd.byteLength);
   const plc = (idx) => { const [fc, lcb] = fcLcb(idx); const n = (lcb - 4) / 8; const pns = []; for (let i = 0; i < n; i++) pns.push(tdv.getUint32(fc + (n + 1) * 4 + i * 4, true) & 0x3fffff); return pns; };
   const chp = []; for (const pn of plc(12)) { const b = pn * 512; const crun = wd[b + 511]; for (let i = 0; i < crun; i++) { const s0 = wdv.getUint32(b + i * 4, true); const e0 = wdv.getUint32(b + (i + 1) * 4, true); const off = wd[b + (crun + 1) * 4 + i] * 2; chp.push([s0, e0, off ? sprms(wd, b + off + 1, b + off + 1 + wd[b + off]) : []]); } }
@@ -184,6 +195,7 @@ function readFormatting(x) {
     charAt: (fc, istd) => { const r = find(chp, fc); const base = styleChp(istd); return r ? charProps(r[2], base) : base; },
     paraAt: (fc) => { const r = find(pap, fc); if (!r) return { istd: 0 }; return { ...paraProps(r[3], stylePap(r[2])), istd: r[2], sti: styles[r[2]]?.sti }; },
     fontName: (i) => fonts[i] || null,
+    listOf: (ilfo, ilvl) => { const k = listKind[ilfo]; if (!k) return null; const nfc = k[Math.min(ilvl || 0, k.length - 1)]; return nfc === 23 ? 'ul' : 'ol'; },
   };
 }
 
@@ -214,7 +226,9 @@ export function docToHtml(arrayBuffer) {
     const pp = fmt.paraAt(X.fcs[endIdx]); const st = []; const lvl = pp.sti >= 1 && pp.sti <= 9 ? pp.sti : pp.outLvl != null && pp.outLvl < 9 && pp.sti !== 0 ? pp.outLvl + 1 : 0;
     if (pp.jc) st.push(`text-align:${pp.jc}`); if (pp.left) st.push(`margin-left:${(pp.left / 20).toFixed(1)}pt`); if (pp.first) st.push(`text-indent:${(pp.first / 20).toFixed(1)}pt`);
     if (pp.before != null) st.push(`margin-top:${(pp.before / 20).toFixed(1)}pt`); if (pp.after != null) st.push(`margin-bottom:${(pp.after / 20).toFixed(1)}pt`);
-    return { tag: lvl ? 'h' + Math.min(6, lvl) : 'p', attr: st.length ? ` style="${st.join(';')}"` : '', istd: pp.istd, heading: !!lvl };
+    const list = pp.ilfo ? fmt.listOf(pp.ilfo, pp.ilvl) : null;
+    if (list) { const i = st.findIndex((x) => x.startsWith('margin-left')); if (i >= 0) st.splice(i, 1); const j = st.findIndex((x) => x.startsWith('text-indent')); if (j >= 0) st.splice(j, 1); }
+    return { tag: lvl ? 'h' + Math.min(6, lvl) : 'p', attr: st.length ? ` style="${st.join(';')}"` : '', istd: pp.istd, heading: !!lvl, list, ilvl: pp.ilvl || 0 };
   };
   const runsHtml = (idxs, pa) => {
     if (!fmt) return esc(idxs.map((i) => raw[i]).join('')).replace(/\x0b/g, '<br>').replace(/\x1e/g, '‑');
@@ -227,7 +241,8 @@ export function docToHtml(arrayBuffer) {
     // αλλαγές σελίδας μέσα στην παράγραφο
     const parts = [[]]; for (const i of idxs) { if (raw[i] === '\x0c') parts.push([]); else parts[parts.length - 1].push(i); }
     const pa = pAttrs(endIdx);
-    return parts.map((pt, k) => (k ? '<div class="page-break"></div>' : '') + `<${pa.tag}${pa.attr}>${runsHtml(pt, pa)}</${pa.tag}>`).join('');
+    const html = parts.map((pt, k) => (k ? '<div class="page-break"></div>' : '') + `<${pa.tag}${pa.attr}>${runsHtml(pt, pa)}</${pa.tag}>`).join('');
+    return pa.list ? { li: html, list: pa.list, lvl: pa.ilvl } : html;
   };
   const cellHtml = (idxs, endIdx) => { const pa = pAttrs(endIdx); return `<td><p${pa.attr}>${runsHtml(idxs, pa)}</p></td>`; };
   const flushTable = () => { if (rows.length) { out.push('<table><tbody>' + rows.map((r) => '<tr>' + r.join('') + '</tr>').join('') + '</tbody></table>'); rows = []; } };
@@ -244,5 +259,17 @@ export function docToHtml(arrayBuffer) {
   if (row.length) rows.push(row);
   flushTable();
   if (seg.length) out.push(para(seg, seg[seg.length - 1]));
-  return out.join('');
+  // συνεχόμενα στοιχεία λίστας → <ul>/<ol> (με εμφώλευση κατά επίπεδο)
+  const html = []; let stack = [];
+  const close = (to) => { while (stack.length > to) html.push(`</li></${stack.pop()}>`); };
+  for (const x of out) {
+    if (typeof x === 'string') { close(0); html.push(x); continue; }
+    const lvl = Math.min(8, x.lvl || 0);
+    if (stack.length > lvl + 1) close(lvl + 1);
+    if (stack.length === lvl + 1) { if (stack[lvl] !== x.list) { close(lvl); } else { html.push('</li><li>' + x.li); continue; } }
+    while (stack.length < lvl + 1) { html.push(`<${x.list}><li>`); stack.push(x.list); if (stack.length < lvl + 1) html.push(''); }
+    html.push(x.li);
+  }
+  close(0);
+  return html.join('');
 }

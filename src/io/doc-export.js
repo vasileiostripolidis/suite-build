@@ -11,6 +11,7 @@ class Buf {
   u8(v) { this.a.push(v & 255); return this; }
   u16(v) { this.a.push(v & 255, (v >> 8) & 255); return this; }
   i16(v) { return this.u16(v < 0 ? v + 65536 : v); }
+  i32(v) { return this.u32(v < 0 ? v + 4294967296 : v); }
   u32(v) { this.a.push(v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255); return this; }
   bytes(b) { for (const x of b) this.a.push(x); return this; }
   pad(n, v = 0) { while (this.a.length < n) this.a.push(v); return this; }
@@ -39,7 +40,7 @@ function flatten(json, page) {
   const fonts = ['Times New Roman', 'Symbol', 'Arial'];
   const fontIdx = (f) => { if (!f) return null; const name = String(f).split(',')[0].replace(/["']/g, '').trim(); if (!name) return null; let i = fonts.indexOf(name); if (i < 0) { fonts.push(name); i = fonts.length - 1; } return i; };
   const defFont = fontIdx(page?.font || 'Calibri');
-  const text = []; const runs = []; const paras = []; // runs: {start,end,grpprl}; paras: {end (cp of \r inclusive), istd, grpprl}
+  const text = []; const runs = []; const paras = []; const lists = []; // runs: {start,end,grpprl}; paras: {end (cp of \r inclusive), istd, grpprl}
   let cp = 0;
   const push = (s, g) => { if (!s) return; text.push(s); runs.push({ start: cp, end: cp + s.length, g }); cp += s.length; };
   const charProps = (marks = [], extra = {}) => {
@@ -69,6 +70,7 @@ function flatten(json, page) {
     if (a.lineHeight && +a.lineHeight) b.u16(sprm.dyaLine).i16(Math.round(240 * +a.lineHeight)).i16(1);
     if (a.keepNext) b.u16(sprm.keepFollow).u8(1); if (a.pageBreakBefore) b.u16(sprm.pageBreakBefore).u8(1);
     if (ctx.inTable) { b.u16(sprm.inTable).u8(1); b.u16(sprm.itap).u32(1); }
+    if (ctx.list) { if (ctx.list.item) { b.u16(0x460b).u16(ctx.list.id); b.u16(0x260a).u8(ctx.list.lvl); } b.u16(sprm.dxaLeft).i16(720 * (ctx.list.lvl + 1)); if (ctx.list.item) b.u16(sprm.dxaLeft1).i16(-360); }
     if (ctx.level) b.u16(sprm.outLvl).u8(ctx.level - 1);
     return b.out();
   };
@@ -95,10 +97,13 @@ function flatten(json, page) {
         return;
       }
       case 'bulletList': case 'orderedList': case 'taskList': {
-        let k = +(n.attrs?.start || 1);
+        if (n.type === 'taskList') { for (const li of n.content || []) (li.content || []).forEach((c, i) => block(c, { ...ctx, indent: (ctx.indent || 0) + 24, hanging: 18, prefix: i === 0 ? (li.attrs?.checked ? '☒\t' : '☐\t') : null })); return; }
+        // πραγματική λίστα του Word: νέα λίστα για κάθε λίστα πρώτου επιπέδου, επίπεδο +1 για τις εμφωλευμένες
+        const lvl = ctx.list ? ctx.list.lvl + 1 : 0;
+        let L = ctx.list?.id; if (L == null) { lists.push({ kinds: {}, start: +(n.attrs?.start || 1) }); L = lists.length; }
+        lists[L - 1].kinds[Math.min(8, lvl)] = n.type === 'orderedList' ? 'num' : 'bullet';
         for (const li of n.content || []) {
-          const kids = li.content || []; const pre = n.type === 'orderedList' ? `${k++}.\t` : n.type === 'taskList' ? (li.attrs?.checked ? '☒\t' : '☐\t') : '•\t';
-          kids.forEach((c, i) => block(c, { ...ctx, indent: (ctx.indent || 0) + 24, hanging: 18, prefix: i === 0 && (c.type === 'paragraph' || c.type === 'heading') ? pre : null }));
+          (li.content || []).forEach((c, i) => { if (c.type === 'paragraph' || c.type === 'heading') block(c, { ...ctx, list: { id: L, lvl: Math.min(8, lvl), item: i === 0 } }); else block(c, { ...ctx, list: { id: L, lvl: Math.min(8, lvl) } }); });
         }
         return;
       }
@@ -137,7 +142,7 @@ function flatten(json, page) {
   };
   for (const n of json.content || []) block(n);
   if (!paras.length || text.join('').slice(-1) !== '\r') { push('\r', charProps([])); paras.push({ end: cp, istd: 0, g: new Uint8Array() }); }
-  return { text: text.join(''), runs, paras, fonts };
+  return { text: text.join(''), runs, paras, fonts, lists };
 }
 
 /* ---------------- FKP ---------------- */
@@ -243,7 +248,7 @@ function cfb(streams) { // streams: [{name, data}] — τομείς 512 B, χω�
 
 /* ---------------- κύρια συνάρτηση ---------------- */
 export function jsonToDoc(json, page = {}) {
-  const { text, runs, paras, fonts } = flatten(json, page);
+  const { text, runs, paras, fonts, lists } = flatten(json, page);
   const FC0 = 1024; const fcOf = (cp) => FC0 + cp * 2;
   const wd = new Buf(); wd.pad(FC0); wd.utf16(text); const textEnd = wd.length;
   // Sepx (ιδιότητες ενότητας)
@@ -264,6 +269,30 @@ export function jsonToDoc(json, page = {}) {
   put('chpx', plc(cp, cpN)); put('papx', plc(pp, ppN));
   put('sed', new Buf().u32(0).u32(text.length).u16(0).u32(fcSepx).u16(0).u32(0xffffffff).out());
   put('ffn', sttbfFfn(fonts));
+  if (lists.length) {
+    const lb = new Buf(); lb.i16(lists.length);
+    const lsid = (i) => 0x1000 + i * 7;
+    lists.forEach((l, i) => { lb.u32(lsid(i)).u32(0x04090001 + i); for (let k = 0; k < 9; k++) lb.u16(0x0fff); lb.u8(0).u8(0); });
+    const lvlsLen = lb.length; void lvlsLen;
+    const NFC = [0, 4, 2]; // δεκαδικός, πεζά γράμματα, πεζοί λατινικοί
+    lists.forEach((l) => {
+      const base = l.kinds[0] || 'bullet';
+      for (let k = 0; k < 9; k++) {
+        const kind = l.kinds[k] || base; const isNum = kind === 'num';
+        const papx = new Buf().u16(sprm.dxaLeft).i16(720 * (k + 1)).u16(sprm.dxaLeft1).i16(-360).out();
+        const chpx = isNum ? new Uint8Array() : new Buf().u16(sprm.ftc0).u16(1).u16(sprm.ftc1).u16(1).u16(sprm.ftc2).u16(1).out();
+        const xst = isNum ? [k, 0x2e] : [0xf0b7];
+        lb.i32(k === 0 ? l.start : 1).u8(isNum ? NFC[k % 3] : 23).u8(0);
+        for (let j = 0; j < 9; j++) lb.u8(isNum && j === 0 ? 1 : 0);
+        lb.u8(0).i32(0).i32(0).u8(chpx.length).u8(papx.length).u8(0).u8(0);
+        lb.bytes(papx).bytes(chpx); lb.u16(xst.length); for (const c of xst) lb.u16(c);
+      }
+    });
+    const plfLstLen = 2 + lists.length * 28;
+    pos.lst = [tb.length, plfLstLen]; tb.bytes(lb.out());
+    const lf = new Buf(); lf.i32(lists.length); lists.forEach((l, i) => { lf.u32(0x1000 + i * 7).u32(0).u32(0).u8(0).u8(0).u8(0).u8(0); }); lists.forEach(() => lf.u32(0xffffffff));
+    put('lfo', lf.out());
+  }
   const dop = new Buf(); dop.u16(0).u16(0).u16(0).u16(0).u16(0).u16(720); dop.pad(500); put('dop', dop.out());
   put('clx', new Buf().u8(2).u32(16).u32(0).u32(text.length).u16(0).u32(FC0).u16(0).out());
   // FIB
@@ -274,7 +303,7 @@ export function jsonToDoc(json, page = {}) {
   fib.u16(22); const lwAt = fib.length; for (const v of lw) fib.u32(v);
   const fl = new Array(93 * 2).fill(0);
   const set = (i, k) => { fl[i * 2] = pos[k][0]; fl[i * 2 + 1] = pos[k][1]; };
-  set(0, 'stsh'); set(1, 'stsh'); set(6, 'sed'); set(12, 'chpx'); set(13, 'papx'); set(15, 'ffn'); set(31, 'dop'); set(33, 'clx');
+  set(0, 'stsh'); set(1, 'stsh'); set(6, 'sed'); if (pos.lst) { set(73, 'lst'); set(74, 'lfo'); } set(12, 'chpx'); set(13, 'papx'); set(15, 'ffn'); set(31, 'dop'); set(33, 'clx');
   fib.u16(93); for (const v of fl) fib.u32(v); fib.u16(0);
   const wdBytes = wd.out(); wdBytes.set(fib.out(), 0);
   new DataView(wdBytes.buffer).setUint32(lwAt, wdBytes.length, true); // cbMac
