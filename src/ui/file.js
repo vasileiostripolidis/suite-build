@@ -430,6 +430,7 @@ export function init() {
     if (location.search.includes('docview=')) return;
     store.set('draft', { html: editor.getHTML(), name: state.name, path: state.path, page: state.page, at: Date.now() });
   }, 5000);
+  commands.saveDraftNow = () => { if (state.dirty) store.set('draft', { html: editor.getHTML(), name: state.name, path: state.path, page: state.page, at: Date.now() }); };
   commands.closeDoc = () => newDoc();
   /* ---------- Γραμμή τίτλου ---------- */
   $('#autoSaveTop').checked = store.get('autoSave', true);

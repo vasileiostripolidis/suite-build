@@ -70,6 +70,8 @@ import { init as initMailings } from './ui/mailings.js';
 import { init as initOptions, OPTS } from './ui/options.js';
 import { loadPolicies, applyPolicyUI, init as initPolicies } from './ui/policies.js';
 await loadPolicies();
+import { initI18n } from './core/i18n.js';
+await initI18n();
 import { init as initRibbon } from './ui/ribbon.js';
 import { init as initPrint } from './ui/print.js';
 

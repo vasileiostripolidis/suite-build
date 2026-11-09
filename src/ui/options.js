@@ -8,7 +8,7 @@ import { applyTheme, drawRuler, drawVRuler } from './page.js';
 import * as P from '../core/platform.js';
 
 export const OPTS = {
-  userInitials: ['initials', ''], appTheme: ['appTheme', 'system'], optNeverPageDark: ['neverPageDark', false], optMiniBar: ['miniBar', true], optStartScreen: ['startScreen', false],
+  userInitials: ['initials', ''], appTheme: ['appTheme', 'system'], uiLang: ['uiLang', 'el'], optNeverPageDark: ['neverPageDark', false], optMiniBar: ['miniBar', true], optStartScreen: ['startScreen', false],
   optMarks: ['alwaysMarks', false], optHidden: ['showHidden', true], optPrintBg: ['printBg', true], optPrintHidden: ['printHidden', false],
   acCaps: ['acCaps', true], acQuotes: ['acQuotes', true], acSymbols: ['acSymbols', true], acList: ['acList', 'κλπ = κ.λπ.\nπχ = π.χ.\nαπο = από\nκαι και = και'],
   autoSaveSec: ['autoSaveSec', '30'], defaultFormat: ['defaultFormat', 'docx'], optRecovery: ['recovery', true], defaultFont: ['defaultFont', 'Calibri'],
@@ -43,6 +43,10 @@ export function init() {
     const el = document.getElementById(id); if (!el) continue;
     el.addEventListener('change', () => { store.set(k, el.type === 'checkbox' ? el.checked : el.value); applyOptions(); });
   }
+  document.getElementById('uiLang')?.addEventListener('change', async (e) => {
+    const r = await dialog(e.target.value === 'en' ? 'Display language' : 'Γλώσσα εμφάνισης', e.target.value === 'en' ? '<p>The app will restart in English. Your document is kept as a recovery copy.</p>' : '<p>Η εφαρμογή θα ξεκινήσει ξανά στα ελληνικά. Το έγγραφό σου κρατιέται ως αντίγραφο ανάκτησης.</p>', [{ label: e.target.value === 'en' ? 'Later' : 'Αργότερα', value: 'cancel' }, { label: e.target.value === 'en' ? 'Restart now' : 'Επανεκκίνηση τώρα', value: 'ok', primary: true }]);
+    if (r === 'ok') { try { commands.saveDraftNow?.(); } catch { /* */ } location.reload(); }
+  });
   commands.clearPrivate = async () => {
     const r = await dialog('Εκκαθάριση', '<p>Να διαγραφούν η λίστα πρόσφατων εγγράφων και τα αντίγραφα ανάκτησης;</p>', [{ label: 'Άκυρο', value: 'cancel' }, { label: 'Εκκαθάριση', value: 'ok', danger: true }]);
     if (r === 'ok') { store.set('recent', []); clearDraft(); toast('Έγινε εκκαθάριση.'); }
