@@ -290,8 +290,18 @@ export function resolveChanges(editor, accept, range = null, authors = null) {
     if (tw && ok({ attrs: tw })) { structural++; if ((tw.kind === 'del') === accept) rowsDel.push([pos, n.nodeSize]); else tr.setNodeMarkup(pos, undefined, { ...n.attrs, tcRow: null }); }
     return true;
   });
+  const base = tr.steps.length;
   for (const [pos, size] of rowsDel.sort((a, b) => b[0] - a[0])) { const $r = tr.doc.resolve(pos); if ($r.parent.childCount > 1) tr.delete(pos, pos + size); else tr.delete($r.before(), $r.after()); }
-  for (const j of joins.sort((a, b) => b - a)) { const mp = tr.mapping.map(j); try { tr.join(mp); } catch { /* */ } }
+  for (const j of joins.sort((a, b) => b - a)) {
+    const mp = tr.mapping.slice(base).map(j); const $e = tr.doc.resolve(mp); const n = $e.nodeBefore;
+    // κενή παράγραφος (όλο το περιεχόμενο αφαιρέθηκε) → αφαιρείται ολόκληρη, μαζί με κενούς γονείς (π.χ. στοιχείο λίστας)
+    if (n && n.isTextblock && n.content.size === 0) {
+      let a = mp - n.nodeSize; let b = mp; let d = $e.depth;
+      while (d > 0 && $e.node(d).childCount === 1 && !/^(tableCell|tableHeader|doc)$/.test($e.node(d).type.name) && $e.node(d - 1).childCount > 1) { a = $e.before(d); b = $e.after(d); d--; if ($e.node(d).childCount !== 1) break; }
+      if ($e.node(d).childCount > 1 || a !== mp - n.nodeSize) { try { tr.delete(a, b); continue; } catch { /* */ } }
+    }
+    try { tr.join(mp); } catch { /* */ }
+  }
   tr.setMeta(tcKey, 'skip');
   editor.view.dispatch(tr);
   return del.length + unmark.length + fmts.length + structural;

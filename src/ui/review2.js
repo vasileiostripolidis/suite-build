@@ -77,16 +77,6 @@ async function lockTracking() {
 let origToggle = () => {};
 
 /* ---------- Σύγκριση ---------- */
-function diffChars(a, b) {
-  const A = [...a]; const B = [...b]; const n = A.length; const m = B.length;
-  if (n * m > 4e6) return null;
-  const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
-  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-  const out = []; let i = 0; let j = 0; const push = (t, s) => { const l = out[out.length - 1]; if (l && l.t === t) l.s += s; else out.push({ t, s }); };
-  while (i < n && j < m) { if (A[i] === B[j]) { push('eq', A[i]); i++; j++; } else if (dp[i + 1][j] >= dp[i][j + 1]) push('del', A[i++]); else push('ins', B[j++]); }
-  while (i < n) push('del', A[i++]); while (j < m) push('ins', B[j++]);
-  return out;
-}
 async function readAsHtml(f) {
   const ext = f.name.split('.').pop().toLowerCase();
   if (['docx', 'docm', 'dotx'].includes(ext)) return (await (await import('../io/docx-import.js')).docxToHtml(f.data)).html;
@@ -98,36 +88,22 @@ async function compareAdvanced(combine = false) {
   closeMenus();
   const r = await dialog(combine ? 'Συνδυασμός εγγράφων' : 'Σύγκριση εγγράφων', `<div class="grid2"><div><label>Αρχικό έγγραφο</label><select id="cmA"><option value="cur">Το τρέχον έγγραφο</option><option value="file">Από αρχείο…</option></select></div><div><label>Αναθεωρημένο έγγραφο</label><select id="cmB"><option value="file">Από αρχείο…</option><option value="cur">Το τρέχον έγγραφο</option></select></div>
     <div><label>Επισήμανση αλλαγών αρχικού με</label><input type="text" id="cmLA" value="Αρχικό"></div><div><label>Επισήμανση αλλαγών αναθεωρημένου με</label><input type="text" id="cmLB" placeholder="(όνομα αρχείου)"></div></div>
-    <details open><summary>Ρυθμίσεις σύγκρισης</summary><div class="checks2"><label><input type="checkbox" id="cmCase" checked> Αλλαγές πεζών-κεφαλαίων</label><label><input type="checkbox" id="cmWs" checked> Λευκό διάστημα</label><label><input type="checkbox" id="cmMoves" checked> Μετακινήσεις</label><label><input type="checkbox" id="cmPunct" checked> Σημεία στίξης</label></div>
+    <details open><summary>Ρυθμίσεις σύγκρισης</summary><div class="checks2"><label><input type="checkbox" id="cmCase" checked> Αλλαγές πεζών-κεφαλαίων</label><label><input type="checkbox" id="cmWs" checked> Λευκό διάστημα</label><label><input type="checkbox" id="cmMoves" checked> Μετακινήσεις</label><label><input type="checkbox" id="cmPunct" checked> Σημεία στίξης</label><label><input type="checkbox" id="cmFmt" checked> Μορφοποίηση</label></div>
     <label>Εμφάνιση αλλαγών σε επίπεδο</label><div class="ms-row"><label class="tg"><input type="radio" name="cmLvl" value="word" checked> Λέξης</label><label class="tg"><input type="radio" name="cmLvl" value="char"> Χαρακτήρα</label></div>
     <label>Εμφάνιση αλλαγών σε</label><div class="ms-row"><label class="tg"><input type="radio" name="cmIn" value="new" checked> Νέο έγγραφο</label><label class="tg"><input type="radio" name="cmIn" value="cur"> Τρέχον έγγραφο</label></div>
     <label class="tg"><input type="checkbox" id="cmSrc"> Εμφάνιση εγγράφων προέλευσης δίπλα-δίπλα</label></details>`,
   [{ label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }]);
   if (r !== 'ok') return;
-  const o = { case: $('#cmCase').checked, ws: $('#cmWs').checked, punct: $('#cmPunct').checked, lvl: document.querySelector('input[name="cmLvl"]:checked').value, src: $('#cmSrc').checked, la: $('#cmLA').value || 'Αρχικό', lb: $('#cmLB').value };
+  const o = { case: $('#cmCase').checked, ws: $('#cmWs').checked, punct: $('#cmPunct').checked, lvl: document.querySelector('input[name="cmLvl"]:checked').value, fmt: $('#cmFmt').checked, src: $('#cmSrc').checked, la: $('#cmLA').value || 'Αρχικό', lb: $('#cmLB').value };
   const get = async (k) => { if (k === 'cur') return { name: state.name, html: editor.getHTML() }; const f = await P.openFile(); if (!f) return null; return { name: f.name, html: await readAsHtml(f) }; };
   const A = await get($('#cmA').value); if (!A) return; const B = await get($('#cmB').value); if (!B) return;
-  const paras = (html) => { const t = document.createElement('div'); t.innerHTML = html; return [...t.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li')].filter((e) => !e.querySelector('p')).map((e) => e.textContent).join('\n'); };
-  let a = paras(A.html); let b = paras(B.html);
-  const norm = (s) => { let x = s; if (!o.case) x = x.toLocaleLowerCase('el'); if (!o.ws) x = x.replace(/[ \t]+/g, ' '); if (!o.punct) x = x.replace(/[.,;:!?«»"'()\-–—]/g, ''); return x; };
-  // σύγκριση σε κανονικοποιημένο κείμενο, εμφάνιση με το αναθεωρημένο
-  let parts;
-  const { diffWords } = await import('../io/diff.js');
-  if (o.case && o.ws && o.punct) parts = o.lvl === 'char' ? diffChars(a, b) || diffWords(a, b) : diffWords(a, b);
-  else { const pa = diffWords(norm(a), norm(b)); parts = pa.every((p) => p.t === 'eq') ? [{ t: 'eq', s: b }] : (o.lvl === 'char' ? diffChars(a, b) || diffWords(a, b) : diffWords(a, b)); }
-  const auth = escHtml(o.lb || P.baseName(B.name)); const authA = escHtml(o.la);
-  const out = []; let line = '';
-  for (const part of parts) {
-    part.s.split('\n').forEach((seg, i) => {
-      if (i > 0) { out.push(`<p>${line}</p>`); line = ''; }
-      if (!seg) return; const t = escHtml(seg);
-      line += part.t === 'eq' ? t : part.t === 'ins' ? `<ins data-track data-author="${auth}">${t}</ins>` : `<del data-track data-author="${combine ? auth : authA}">${t}</del>`;
-    });
-  }
-  if (line) out.push(`<p>${line}</p>`);
-  if (document.querySelector('input[name="cmIn"]:checked')?.value === 'new' || true) {
+  const C = await import('../editor/compare2.js');
+  const res = C.compareDocs(editor.schema, C.parseHtml(editor.schema, A.html), C.parseHtml(editor.schema, B.html), { ...o, authA: o.la, authB: o.lb || P.baseName(B.name), combine });
+  const html = C.toHtml(editor.schema, res.doc);
+  if (document.querySelector('input[name="cmIn"]:checked')?.value === 'cur') { setDocContent(html); setDirty(true); }
+  else {
     if (!(await confirmDiscard())) return;
-    setDocContent(out.join('')); setDocName(combine ? 'Συνδυασμός.docx' : 'Σύγκριση.docx', null); setDirty(true);
+    setDocContent(html); setDocName(combine ? 'Συνδυασμός.docx' : 'Σύγκριση.docx', null); setDirty(true);
   }
   toast(`${combine ? 'Ο συνδυασμός' : 'Η σύγκριση'} ολοκληρώθηκε: ${listChanges(editor.state.doc).length} αλλαγές.`);
   selectTab('review');
@@ -145,6 +121,7 @@ function showSources(A, B) {
 }
 
 export function init() {
+  window.__grafidaCompare = async (ha, hb, o = {}) => { const C = await import('../editor/compare2.js'); const r = C.compareDocs(editor.schema, C.parseHtml(editor.schema, ha), C.parseHtml(editor.schema, hb), o); return { html: C.toHtml(editor.schema, r.doc), stats: r.stats }; };
   applyTrackCss();
   // Ctrl+Enter δημοσιεύει σχόλιο στον διάλογο «Νέο σχόλιο»
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'cText') { e.preventDefault(); document.querySelector('#dlg .pill.primary')?.click(); } }, true);
