@@ -52,7 +52,18 @@ async function open(e) {
   const href = editor.getAttributes('link').href;
   actions = {};
   let html = '';
-  const sugg = w && empty ? await spelling(w.word) : null;
+  // γραμματική: προτάσεις από τη μπλε υπογράμμιση
+  const gEl = e.target.closest?.('.gram-err');
+  if (gEl && empty) {
+    let reps = []; try { reps = JSON.parse(gEl.dataset.grep || '[]'); } catch { /* */ }
+    let gFrom; try { gFrom = v.posAtDOM(gEl, 0); } catch { gFrom = null; }
+    const frag = gEl.dataset.gfrag || gEl.textContent; const gTo = gFrom != null ? gFrom + frag.length : null;
+    html += `<div class="cx-label">${escHtml(gEl.dataset.gmsg || 'Γραμματική')}</div>`;
+    reps.slice(0, 4).forEach((r, i) => { actions['gr' + i] = () => editor.chain().focus().insertContentAt({ from: gFrom, to: gTo }, r).run(); html += item(`<b>${escHtml(r === ' ' ? '(ένα κενό)' : r)}</b>`, 'gr' + i); });
+    actions.gIgnore = () => import('./grammarui.js').then((G) => G.ignore(frag, gEl.dataset.gmsg));
+    html += item('Παράβλεψη μία φορά', 'gIgnore', { icon: 'eye-off' }) + sep;
+  }
+  const sugg = w && empty && !gEl ? await spelling(w.word) : null;
   if (sugg) {
     html += sugg.length ? sugg.map((s, i) => { actions['sg' + i] = () => editor.chain().focus().insertContentAt({ from: w.from, to: w.to }, s).run(); return item(`<b>${escHtml(s)}</b>`, 'sg' + i); }).join('') : item('<i>(Καμία πρόταση ορθογραφίας)</i>', '', { cls: 'disabled' });
     actions.ignore = () => { ignored.add(w.word.toLowerCase()); toast(`Η λέξη «${escHtml(w.word)}» θα αγνοείται σε αυτή τη συνεδρία.`); };

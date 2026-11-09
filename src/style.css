@@ -1873,3 +1873,5 @@ table.kv td { padding: 2px 8px 2px 0; vertical-align: top; font-size: 12px; } ta
 .vbe-main { flex: 1; display: flex; flex-direction: column; padding: 8px; gap: 4px; min-width: 0; }
 #vbeCode { flex: 1; font: 13px/1.45 Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace; border: 1px solid var(--border-2); border-radius: 4px; padding: 8px; resize: none; tab-size: 4; white-space: pre; color: var(--text); background: var(--surface); user-select: text; }
 #vbeImm { height: 90px; margin: 0; overflow: auto; font: 12px Consolas, "DejaVu Sans Mono", monospace; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 6px; user-select: text; }
+.ProseMirror .gram-err { text-decoration: underline double #2b6cd4; text-decoration-skip-ink: none; text-underline-offset: 2px; }
+@media print { .ProseMirror .gram-err { text-decoration: none !important; } }

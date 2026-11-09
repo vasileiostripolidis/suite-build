@@ -10,7 +10,7 @@ function allCss() {
   let css = '';
   for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) { if (r.constructor?.name === 'CSSPageRule' || (r.media && /print/.test(r.media.mediaText) && !/screen/.test(r.media.mediaText))) continue; css += r.cssText + '\n'; } } catch { /* */ } }
   // χωρίς @media print/@page: αποδίδουμε ήδη τη σελίδα
-  return css + '\n.proof-dup,.proof-excl,.fmt-inconsistent,.spell-err{text-decoration:none!important}.search-hit,.comment-mark{background:none!important;border:0!important}.repeat-tools,.pl-spacer::after{display:none!important}';
+  return css + '\n.proof-dup,.gram-err,.proof-excl,.fmt-inconsistent,.spell-err{text-decoration:none!important}.search-hit,.comment-mark{background:none!important;border:0!important}.repeat-tools,.pl-spacer::after{display:none!important}';
 }
 async function pagePng(box, css, scale) {
   const w = box.offsetWidth; const h = box.offsetHeight;
