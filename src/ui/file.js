@@ -102,9 +102,9 @@ export async function loadFile(f) {
         state.page.size = Math.abs(short - 12240) < 100 ? (long > 18000 ? 'Legal' : 'Letter') : Math.abs(short - 8391) < 100 ? 'A5' : Math.abs(short - 16838) < 150 ? 'A3' : Math.abs(short - 11906) < 150 && Math.abs(long - 16838) < 150 ? 'A4' : Math.abs(short - 9978) < 150 ? 'B5' : Math.abs(short - 10440) < 150 ? 'Executive' : 'Custom';
         if (state.page.size === 'Custom') { PAGE_SIZES.Custom = [Math.round(short / 15), Math.round(long / 15), short, long]; state.page.paperW = Math.round(short / 56.69); state.page.paperH = Math.round(long / 56.69); }
         // περιθώρια: προκαθορισμένα αν ταιριάζουν, αλλιώς ακριβώς όπως στο αρχείο
-        const mg = page.margins; const px = (tw) => Math.round(tw / 15);
+        const mg = page.margins; const px = (tw) => Math.round((tw / 15) * 100) / 100;
         const side = (v, k) => (typeof v === 'number' ? v : v[k]) * 15;
-        const preset = mg && Object.entries(MARGINS).find(([, v]) => ['t', 'b', 'l', 'r'].every((k) => Math.abs(mg[k] - side(v, k)) < 30));
+        const preset = mg && Object.entries(MARGINS).find(([, v]) => ['t', 'b', 'l', 'r'].every((k) => Math.abs(mg[k] - side(v, k)) < 3));
         if (!mg) state.page.margins = 'normal';
         else if (preset) state.page.margins = preset[0];
         else { state.page.margins = 'custom'; state.page.custom = { t: px(mg.t), b: px(mg.b), l: px(mg.l), r: px(mg.r) }; }
@@ -121,6 +121,9 @@ export async function loadFile(f) {
         if (page.pageColor) state.page.design.pageColor = page.pageColor;
         if (page.pageBorder) state.page.design.pageBorder = page.pageBorder;
         if (page.lineNumbers) state.page.design.lineNumbers = true;
+        if (page.pspace) state.page.design.pspace = page.pspace;
+        if (page.bodyFont) state.page.design.bodyFont = /^(Calibri)$/i.test(page.bodyFont) ? '' : page.bodyFont;
+        if (page.bodySize) state.page.design.bodySize = page.bodySize;
         if (page.meta) {
           const mt = page.meta;
           state.page.props = { ...state.page.props, ...Object.fromEntries(Object.entries(mt.props).filter(([, v]) => v)) };

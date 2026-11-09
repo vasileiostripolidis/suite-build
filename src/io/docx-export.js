@@ -575,7 +575,7 @@ export async function htmlDocToDocx(json, page) {
     ...(design.pageColor ? { background: { color: toHex(design.pageColor) } } : {}),
     styles: {
       default: {
-        document: { run: { font: design.bodyFont || 'Calibri', size: Math.round((design.bodySize || 11) * 2) }, paragraph: { spacing: { after: Math.round(parseFloat((design.pspace || '8|1.15').split('|')[0]) * 20), line: Math.round(parseFloat((design.pspace || '8|1.15').split('|')[1]) * 240), lineRule: LineRuleType.AUTO } } },
+        document: { run: { font: design.bodyFont || 'Calibri', size: Math.round((design.bodySize || 11) * 2) }, paragraph: { spacing: { after: Math.round(parseFloat((design.pspace || '8|1.08').split('|')[0]) * 20), line: Math.round(parseFloat((design.pspace || '8|1.08').split('|')[1]) * 240), lineRule: LineRuleType.AUTO } } },
         heading1: { run: { size: 32, bold: true, color: toHex(theme.h1), ...(design.headFont ? { font: design.headFont } : {}) }, paragraph: { spacing: { before: 240, after: 80 } } },
         heading2: { run: { size: 26, bold: true, color: toHex(theme.h2), ...(design.headFont ? { font: design.headFont } : {}) }, paragraph: { spacing: { before: 200, after: 80 } } },
         heading3: { run: { size: 24, bold: true, color: toHex(theme.h3), ...(design.headFont ? { font: design.headFont } : {}) }, paragraph: { spacing: { before: 160, after: 60 } } },

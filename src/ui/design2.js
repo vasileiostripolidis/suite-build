@@ -63,7 +63,7 @@ function renderFontsMenu() {
 /* ---------- Διάστημα παραγράφων ---------- */
 async function customSpacing() {
   closeMenus();
-  const [after, lh, before] = (state.page.design.pspace || '8|1.15').split('|');
+  const [after, lh, before] = (state.page.design.pspace || '8|1.08').split('|');
   const r = await dialog('Διαχείριση στυλ — Ορισμός προεπιλογών (διάστημα παραγράφων)', `<div class="grid2"><div><label>Πριν (pt)</label><input type="number" id="csB" min="0" step="1" value="${before || 0}"></div><div><label>Μετά (pt)</label><input type="number" id="csA" min="0" step="1" value="${after}"></div>
     <div><label>Διάστιχο</label><select id="csL"><option value="1">Μονό</option><option value="1.08">1,08</option><option value="1.15">1,15</option><option value="1.5">1,5 γραμμές</option><option value="2">Διπλό</option><option value="custom">Πολλαπλό…</option></select></div><div><label>Πολλαπλό</label><input type="number" id="csM" min="0.5" max="5" step="0.05" value="${lh}"></div></div>
     <label class="tg"><input type="radio" name="csScope" value="doc" checked> Μόνο σε αυτό το έγγραφο</label><label class="tg"><input type="radio" name="csScope" value="all"> Νέα έγγραφα που βασίζονται σε αυτό το πρότυπο</label>`,
@@ -121,7 +121,7 @@ async function browseTheme() {
 function resetTheme() {
   closeMenus();
   const def = store.get('defaultDesign', null);
-  Object.assign(state.page.design, { theme: 'grafida', bodyFont: '', headFont: '', styleSet: '', pspace: '8|1.15', effects: '' }, def ? { theme: def.theme, bodyFont: def.bodyFont, headFont: def.headFont, styleSet: def.styleSet, pspace: def.pspace } : {});
+  Object.assign(state.page.design, { theme: 'grafida', bodyFont: '', headFont: '', styleSet: '', pspace: '8|1.08', effects: '' }, def ? { theme: def.theme, bodyFont: def.bodyFont, headFont: def.headFont, styleSet: def.styleSet, pspace: def.pspace } : {});
   applyDesign(); setDirty(true); toast('Έγινε επαναφορά στο θέμα του προτύπου.');
 }
 

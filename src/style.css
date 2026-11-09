@@ -316,11 +316,11 @@ button, input, select { font: inherit; color: inherit; }
 .hf-empty .rm-page-header-left::after { content: ""; }
 
 .ProseMirror {
-  outline: none; font-family: var(--doc-font, Calibri, Carlito, "Segoe UI", Arial, sans-serif); font-size: 11pt; line-height: var(--p-lh, 1.15);
+  outline: none; font-family: var(--doc-font, Calibri, Carlito, "Segoe UI", Arial, sans-serif); font-size: 11pt; line-height: calc(var(--p-lh, 1.15) * var(--lhr, 1));
   word-wrap: break-word; caret-color: var(--accent); position: relative;
 }
 .ProseMirror p { margin: 0 0 var(--p-after, 8pt); }
-.ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror h5, .ProseMirror h6 { margin: 12pt 0 4pt; line-height: 1.2; }
+.ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror h5, .ProseMirror h6 { margin: 12pt 0 4pt; line-height: calc(var(--p-lh, 1.15) * var(--lhr, 1)); }
 .ProseMirror h1 { font-size: 16pt; font-weight: 600; color: var(--h1, #1e3a8a); }
 .ProseMirror h2 { font-size: 13pt; font-weight: 600; color: var(--h2, #1a55ab); }
 .ProseMirror h3 { font-size: 12pt; font-weight: 600; color: var(--h3, #374151); }
@@ -330,8 +330,11 @@ button, input, select { font: inherit; color: inherit; }
 :root.page-dark .ProseMirror h1, :root.page-dark .ProseMirror h2 { filter: brightness(1.9) saturate(.8); }
 :root.page-dark .ProseMirror h3 { color: #e2e8f0; }
 .ProseMirror p.doc-title-style { font-size: 28pt; font-weight: 300; margin-bottom: 12pt; letter-spacing: -.5px; line-height: 1.1; }
-.ProseMirror ul, .ProseMirror ol { padding-left: 26px; margin: 0 0 8pt; }
-.ProseMirror li > p { margin: 0 0 2pt; }
+.ProseMirror ul, .ProseMirror ol { padding-left: 26px; margin: 0 0 var(--p-after, 8pt); }
+.ProseMirror li ul, .ProseMirror li ol { margin-bottom: 0; }
+.ProseMirror li > p { margin: 0; }
+/* όπως στο Word: χωρίς διάστημα ανάμεσα σε διαδοχικές παραγράφους με «Να μην προστίθεται διάστημα» */
+.ProseMirror p[data-contextual]:has(+ p[data-contextual]) { margin-bottom: 0 !important; } .ProseMirror p[data-contextual] + p[data-contextual] { margin-top: 0 !important; }
 .ProseMirror ul[data-type="taskList"] { list-style: none; padding-left: 4px; }
 .ProseMirror ul[data-type="taskList"] li { display: flex; gap: 8px; align-items: flex-start; }
 .ProseMirror ul[data-type="taskList"] li > label { margin-top: 2px; }
@@ -347,8 +350,8 @@ button, input, select { font: inherit; color: inherit; }
 .ProseMirror img { max-width: 100%; height: auto; }
 .ProseMirror img.ProseMirror-selectednode { outline: 3px solid var(--accent); }
 .ProseMirror hr { border: 0; border-top: 1px solid #999; margin: 12pt 0; }
-.ProseMirror table { border-collapse: collapse; width: 100%; margin: 0 0 8pt; table-layout: fixed; }
-.ProseMirror td, .ProseMirror th { border: 1px solid #8a8a8a; padding: 4px 7px; vertical-align: top; position: relative; min-width: 30px; }
+.ProseMirror table { border-collapse: collapse; width: 100%; margin: 0; table-layout: fixed; }
+.ProseMirror td, .ProseMirror th { border: 1px solid #8a8a8a; padding: 0 5.4pt; vertical-align: top; position: relative; min-width: 30px; }
 .ProseMirror th { background: rgba(27,92,184,.07); font-weight: 600; }
 .ProseMirror td > p, .ProseMirror th > p { margin: 0; }
 .ProseMirror .selectedCell::after { content: ""; position: absolute; inset: 0; background: rgba(27,92,184,.15); pointer-events: none; }
@@ -1856,3 +1859,4 @@ body:not(.outline-view) .ProseMirror .subdoc { border-color: transparent; paddin
 #sigPane .sp-body { padding: 8px 12px; } #sigPane h4 { margin: 8px 0 4px; font-size: 12px; }
 #sigPane .sp-item { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border, #eee); font-size: 12px; } #sigPane .sp-item > div { flex: 1; }
 table.kv td { padding: 2px 8px 2px 0; vertical-align: top; font-size: 12px; } table.kv td:first-child { color: #666; white-space: nowrap; }
+@media print { .pl-widow { visibility: hidden; } }

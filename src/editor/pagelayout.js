@@ -159,9 +159,10 @@ export function computeLayout(editor) {
     if (sk !== layoutState.shiftKey) { layoutState.shiftKey = sk; layoutState.shift = { dx, at: new Set(shifts) }; view.dispatch(view.state.tr.setMeta('pageLayoutRebuild', true).setMeta('addToHistory', false).setMeta('preventTrack', true)); }
     layoutState.maxW = Math.max(D.w, ...widths.filter(Boolean));
     layoutSpacers(editor);
+    widowControl(editor);
   } finally { running = false; }
 }
-export const layoutState = { secOf: [], secs: [], widths: [], nums: [], fmts: [], total: 1, shift: null, shiftKey: '', maxW: 0, colStyles: {}, colKey: '' };
+export const layoutState = { widow: [], widowKey: '[]', widowPasses: 0, secOf: [], secs: [], widths: [], nums: [], fmts: [], total: 1, shift: null, shiftKey: '', maxW: 0, colStyles: {}, colKey: '' };
 
 /* ---------- γεωμετρία: κατοπτρικά, πλάτος ενοτήτων, φύλλα ---------- */
 function applyGeometry(editor, D, secOf, widths) {
@@ -226,9 +227,57 @@ function layoutSpacers(editor) {
   }
 }
 
+/* ---------- έλεγχος χήρων/ορφανών γραμμών (όπως το Word, ενεργός από προεπιλογή) ---------- */
+function linesOf(el) {
+  const r = document.createRange(); r.selectNodeContents(el); const out = [];
+  for (const x of r.getClientRects()) { if (x.width < 0.5 || x.height < 2) continue; const l = out.find((o) => Math.abs(o.top - x.top) < 3); if (l) { l.bottom = Math.max(l.bottom, x.bottom); l.left = Math.min(l.left, x.left); } else out.push({ top: x.top, bottom: x.bottom, left: x.left, h: x.height }); }
+  return out.sort((a, b) => a.top - b.top);
+}
+function widowControl(editor) {
+  const view = editor.view; const hr = view.dom.getBoundingClientRect(); const scale = hr.width / (view.dom.offsetWidth || 1) || 1;
+  const brs = breakers(view).map((b) => b.getBoundingClientRect()); if (!brs.length) { if (layoutState.widow.length) { layoutState.widow = []; layoutState.widowKey = '[]'; view.dispatch(view.state.tr.setMeta('pageLayoutRebuild', true).setMeta('addToHistory', false).setMeta('preventTrack', true)); } return; }
+  const nextBr = (y) => brs.find((b) => b.top >= y - 0.5);
+  // 1) ύψη των υπαρχόντων διαστημάτων, με τη σειρά
+  for (const sp of view.dom.querySelectorAll('.pl-widow')) {
+    let top;
+    if (sp.dataset.kind === 'wid') { sp.style.display = 'none'; try { top = view.coordsAtPos(+sp.dataset.pos).top; } catch { top = 0; } sp.style.display = 'inline-block'; }
+    else { sp.style.height = '0px'; top = sp.getBoundingClientRect().top; }
+    const b = nextBr(top);
+    const lh = parseFloat(getComputedStyle(sp.parentElement).lineHeight) || 20;
+    const gap = b ? (b.top - top) / scale : Infinity;
+    sp.dataset.ok = gap < lh * (sp.dataset.kind === 'orph' ? 2.2 : 1.6) ? '1' : '';
+    sp.style.height = sp.dataset.ok ? gap + 0.5 + 'px' : '0px';
+  }
+  // 2) έλεγχος κάθε παραγράφου πρώτου επιπέδου
+  const want = [];
+  for (const el of view.dom.children) {
+    if (!/^(P|H[1-6])$/.test(el.tagName) || el.hasAttribute('data-no-widow') || el.hasAttribute('data-keep-lines')) continue;
+    let pos; try { pos = view.posAtDOM(el, 0) - 1; } catch { continue; } if (pos < 0) continue;
+    const prevSp = el.previousElementSibling?.classList.contains('pl-widow') ? el.previousElementSibling : null;
+    const inSp = el.querySelector('.pl-widow');
+    if (prevSp?.dataset.ok) { want.push({ pos, kind: 'orph' }); continue; }
+    if (inSp?.dataset.ok) { const lines = linesOf(el); const spr = inSp.getBoundingClientRect(); const after2 = lines.filter((l) => l.top >= spr.bottom - 1).length; if (after2 === 2) { want.push({ pos: +inSp.dataset.pos, kind: 'wid' }); continue; } }
+    const lines = linesOf(el); if (lines.length < 2) continue;
+    const b = nextBr(lines[0].top); if (!b) continue;
+    const a = lines.filter((l) => l.bottom <= b.top + 1).length; const rest = lines.length - a;
+    if (a < 1 || rest < 1) continue;
+    if (a === 1) { want.push({ pos, kind: 'orph' }); continue; }
+    if (rest === 1 && lines.length >= 3) {
+      const L = lines[a - 1]; const hit = view.posAtCoords({ left: L.left + 1, top: (L.top + L.bottom) / 2 });
+      if (hit && hit.pos > pos + 1) want.push({ pos: hit.pos, kind: 'wid' });
+    }
+  }
+  const key = JSON.stringify(want);
+  if (key !== layoutState.widowKey && layoutState.widowPasses < 8) {
+    layoutState.widowPasses++; layoutState.widow = want; layoutState.widowKey = key;
+    view.dispatch(view.state.tr.setMeta('pageLayoutRebuild', true).setMeta('addToHistory', false).setMeta('preventTrack', true));
+    schedule(editor, 40, true);
+  } else if (key === layoutState.widowKey) layoutState.widowPasses = 0;
+}
+
 /* ---------- προγραμματισμός ---------- */
 let timer = null;
-export function schedule(editor, ms = 140, internal = false) { if (!internal) passes = 0; clearTimeout(timer); timer = setTimeout(() => requestAnimationFrame(() => computeLayout(editor)), ms); }
+export function schedule(editor, ms = 140, internal = false) { if (!internal) { passes = 0; layoutState.widowPasses = 0; } clearTimeout(timer); timer = setTimeout(() => requestAnimationFrame(() => computeLayout(editor)), ms); }
 
 /* ---------- άνισες στήλες ---------- */
 export function unequalColumns(view) {
@@ -275,6 +324,10 @@ export const PageLayout = Extension.create({
           if (n.type.name === 'pageBreak' && n.attrs.section) { const d = layoutCfg.sectDims(n.attrs.sect || {}); cur = d && d.w !== D.w ? d.w - D.w : null; return; }
           if (cur) decos.push(Decoration.node(pos, pos + n.nodeSize, { style: `margin-right:${-cur}px`, class: 'sect-wide' }));
         });
+      }
+      for (const w of layoutState.widow || []) {
+        if (w.pos < 0 || w.pos > doc.content.size) continue;
+        decos.push(Decoration.widget(w.pos, () => { const d = document.createElement(w.kind === 'orph' ? 'div' : 'span'); d.className = 'pl-widow'; d.dataset.kind = w.kind; d.dataset.pos = w.pos; d.contentEditable = 'false'; d.style.cssText = w.kind === 'orph' ? 'display:block;height:0' : 'display:inline-block;width:100%;height:0;vertical-align:top;text-indent:0'; return d; }, { side: -1, key: 'plw-' + w.kind + '-' + w.pos, ignoreSelection: true }));
       }
       for (const [cp, st] of Object.entries(layoutState.colStyles || {})) { const n = doc.nodeAt(+cp); if (n) decos.push(Decoration.node(+cp, +cp + n.nodeSize, { style: st })); }
       const sh = layoutState.shift; if (sh?.dx) doc.forEach((n, pos) => { if (sh.at.has(pos)) decos.push(Decoration.node(pos, pos + n.nodeSize, { style: `transform:translateX(${sh.dx}px)` })); });

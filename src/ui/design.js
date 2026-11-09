@@ -16,6 +16,14 @@ export const THEMES = {
   rose: { name: 'Τριαντάφυλλο', h1: '#be185d', h2: '#db2777', h3: '#9d174d', accent: '#ec4899', sw: ['#9d174d', '#db2777', '#f9a8d4', '#7c3aed'] },
   mono: { name: 'Μονόχρωμο', h1: '#111827', h2: '#374151', h3: '#4b5563', accent: '#374151', sw: ['#111827', '#4b5563', '#9ca3af', '#e5e7eb'] },
 };
+/** Φυσικό ύψος γραμμής της γραματοσειράς του εγγράφου (όπως το «Μονό» διάστιχο του Word), ως λόγος του μεγέθους. */
+export function measureLhr() {
+  const el = editor.view.dom; const ff = getComputedStyle(el).fontFamily;
+  const s = document.createElement('span'); s.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font-family:${ff};font-size:100px;line-height:normal`; s.textContent = 'Hg';
+  document.body.appendChild(s); const r = s.getBoundingClientRect().height / 100; s.remove();
+  if (r > 0.8 && r < 2) el.style.setProperty('--lhr', r.toFixed(4));
+  if (document.fonts && !measureLhr.hooked) { measureLhr.hooked = true; document.fonts.ready.then(() => measureLhr()); }
+}
 export function applyDesign() {
   const d = state.page.design || (state.page.design = defaultPage().design);
   Object.assign(THEMES, store.get('customThemes', {}), state.page.themeDefs || {});
@@ -25,8 +33,9 @@ export function applyDesign() {
   if (d.bodyFont) el.style.setProperty('--doc-font', `"${d.bodyFont}", Calibri, sans-serif`); else el.style.removeProperty('--doc-font');
   if (d.headFont) el.style.setProperty('--doc-head-font', `"${d.headFont}", "Calibri Light", sans-serif`); else el.style.removeProperty('--doc-head-font');
   el.style.fontSize = (d.bodySize || 11) + 'pt';
-  const [after, lh, before] = (d.pspace || '8|1.15').split('|');
+  const [after, lh, before] = (d.pspace || '8|1.08').split('|');
   el.style.setProperty('--p-after', after + 'pt'); el.style.setProperty('--p-lh', lh); el.style.setProperty('--p-before', (before || 0) + 'pt');
+  measureLhr();
   $$('.theme-card').forEach((c) => c.classList.toggle('on', c.dataset.themeId === d.theme));
   document.body.classList.toggle('line-numbers', !!d.lineNumbers);
   document.body.classList.toggle('hyphenate', !!d.hyphen);

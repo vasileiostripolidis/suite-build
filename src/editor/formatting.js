@@ -49,13 +49,20 @@ export const ParagraphFormat = Extension.create({
       attributes: {
         lineHeight: {
           default: null,
-          parseHTML: (el) => el.style.lineHeight || null,
-          renderHTML: (a) => (a.lineHeight ? { style: `line-height:${a.lineHeight}` } : {}),
+          parseHTML: (el) => { const v = el.style.lineHeight || ''; if (!v) return null; const m = v.match(/^calc\(\s*([\d.]+)\s*\*/); return m ? m[1] : v; },
+          // όπως στο Word: τα «πολλαπλά» διάστιχα πολλαπλασιάζουν το φυσικό ύψος γραμμής της γραμματοσειράς (--lhr), όχι το μέγεθός της
+          renderHTML: (a) => (a.lineHeight ? { style: `line-height:${/^[\d.]+$/.test(String(a.lineHeight)) ? `calc(${a.lineHeight} * var(--lhr, 1))` : a.lineHeight}` } : {}),
         },
         indent: {
           default: 0,
-          parseHTML: (el) => { const m = parseFloat(el.style.marginLeft); return m ? Math.round(m / 36) : 0; },
+          parseHTML: (el) => { const m = parseFloat(el.style.marginLeft); return m ? Math.round((m / 36) * 1000) / 1000 : 0; },
           renderHTML: (a) => (a.indent ? { style: `margin-left:${a.indent * 36}pt` } : {}),
+        },
+        // μέγεθος του σημαδιού παραγράφου (όπως στο Word ορίζει το ελάχιστο ύψος γραμμής)
+        markSize: {
+          default: null,
+          parseHTML: (el) => (el.style.fontSize && /pt$/.test(el.style.fontSize) ? parseFloat(el.style.fontSize) : null),
+          renderHTML: (a) => (a.markSize ? { style: `font-size:${a.markSize}pt` } : {}),
         },
         spaceBefore: {
           default: null,

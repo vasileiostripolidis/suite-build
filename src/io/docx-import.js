@@ -147,13 +147,22 @@ export async function docxToHtml(arrayBuffer) {
   }
 
   // styles: id -> {heading level, name, rPr, pPr, basedOn}
+  // γραμματοσειρές θέματος (minor/major) για rFonts με asciiTheme/hAnsiTheme
+  const themeFonts = { minor: 'Calibri', major: 'Calibri Light' };
+  try {
+    const tx = await read('word/theme/theme1.xml');
+    if (tx) { const td = parseXml(tx); const A = 'http://schemas.openxmlformats.org/drawingml/2006/main'; for (const k of ['minor', 'major']) { const el = td.getElementsByTagNameNS(A, k + 'Font')[0]; const lat = el && [...el.children].find((c) => c.localName === 'latin'); const tf = lat?.getAttribute('typeface'); if (tf) themeFonts[k] = tf; } }
+  } catch { /* */ }
   const styles = {};
-  let defaultRun = {};
+  let docFont = 'Calibri'; let docSize = 11;
+  let defaultRun = {}; let pPrDefault = null; let defaultParaStyle = 'Normal';
   const stylesXml = await read('word/styles.xml');
   if (stylesXml) {
     const sd = parseXml(stylesXml);
     const rPrDefault = sd.getElementsByTagNameNS(W, 'rPrDefault')[0];
     if (rPrDefault) defaultRun = runProps(kid(rPrDefault, 'rPr'), null);
+    pPrDefault = kid(sd.getElementsByTagNameNS(W, 'pPrDefault')[0], 'pPr');
+    for (const s of sd.getElementsByTagNameNS(W, 'style')) if (wAttr(s, 'type') === 'paragraph' && /^(1|true|on)$/.test(wAttr(s, 'default') || '')) defaultParaStyle = wAttr(s, 'styleId');
     for (const s of sd.getElementsByTagNameNS(W, 'style')) {
       const id = wAttr(s, 'styleId');
       const name = (wAttr(kid(s, 'name'), 'val') || '').toLowerCase();
@@ -344,7 +353,7 @@ export async function docxToHtml(arrayBuffer) {
         case 'vertAlign': p.va = wAttr(c, 'val'); break;
         case 'color': { const v = wAttr(c, 'val'); if (v && v !== 'auto') p.color = '#' + v; break; }
         case 'sz': p.sz = (+wAttr(c, 'val')) / 2; break;
-        case 'rFonts': { const f = wAttr(c, 'ascii') || wAttr(c, 'hAnsi') || wAttr(c, 'cs'); if (f) p.font = f; break; }
+        case 'rFonts': { const th = (v) => (v ? themeFonts[/^major/.test(v) ? 'major' : 'minor'] : null); const f = wAttr(c, 'hAnsi') || wAttr(c, 'ascii') || th(wAttr(c, 'hAnsiTheme')) || th(wAttr(c, 'asciiTheme')) || wAttr(c, 'cs'); if (f) p.font = f; break; }
         case 'highlight': { const v = wAttr(c, 'val'); if (HIGHLIGHT[v]) p.hl = HIGHLIGHT[v]; break; }
         case 'shd': { const v = wAttr(c, 'fill'); if (v && v !== 'auto' && v !== 'FFFFFF') p.hl = '#' + v; break; }
         case 'caps': p.caps = onOff(c); break;
@@ -383,8 +392,8 @@ export async function docxToHtml(arrayBuffer) {
   function styleRun(h, p) {
     const css = [];
     if (p.color) css.push(`color:${p.color}`);
-    if (p.sz && Math.abs(p.sz - 11) > 0.01) css.push(`font-size:${p.sz}pt`);
-    if (p.font && !/^(\+|Calibri$)/.test(p.font)) css.push(`font-family:${esc(p.font)}`);
+    if (p.sz && Math.abs(p.sz - docSize) > 0.01) css.push(`font-size:${p.sz}pt`);
+    if (p.font && !/^\+/.test(p.font) && p.font !== docFont) css.push(`font-family:${esc(p.font)}`);
     if (p.caps) css.push('text-transform:uppercase');
     if (p.sc) css.push('font-variant:small-caps');
     if (p.ls) css.push(`letter-spacing:${p.ls}pt`);
@@ -561,15 +570,31 @@ export async function docxToHtml(arrayBuffer) {
     return out;
   }
 
+  // διαστήματα παραγράφου όπως στο Word: προεπιλογές εγγράφου → αλυσίδα στυλ → άμεση μορφοποίηση
+  const pChain = (sid) => { const out = []; let s0 = styles[sid || defaultParaStyle]; let g = 0; while (s0 && g++ < 10) { if (s0.pPr) out.unshift(s0.pPr); s0 = styles[s0.basedOn]; } if (pPrDefault) out.unshift(pPrDefault); return out; };
+  const spacingOf = (chain) => {
+    const r = { before: 0, after: 0, line: 1, ctx: false };
+    for (const pp of chain) {
+      const sp = kid(pp, 'spacing');
+      if (sp) {
+        if (wAttr(sp, 'before') != null) r.before = +wAttr(sp, 'before') / 20;
+        if (wAttr(sp, 'after') != null) r.after = +wAttr(sp, 'after') / 20;
+        if (wAttr(sp, 'line') != null) { const rule = wAttr(sp, 'lineRule') || 'auto'; const v = +wAttr(sp, 'line'); r.line = rule === 'auto' ? +(v / 240).toFixed(3) : (v / 20) + 'pt'; }
+      }
+      if (kid(pp, 'contextualSpacing')) r.ctx = onOff(kid(pp, 'contextualSpacing'));
+    }
+    return r;
+  };
+  const baseSp = spacingOf(pChain(null)); const tblPPrStack = [];
+  { let nr = { ...defaultRun }; for (const r of styleChainRPr(defaultParaStyle)) nr = runProps(r, nr); docFont = nr.font || 'Calibri'; docSize = nr.sz || 10; }
   async function paragraph(p) {
     const pPr = kid(p, 'pPr');
     const styleId = wAttr(kid(pPr, 'pStyle'), 'val');
     const st = styles[styleId] || {};
     // base run props: doc defaults → paragraph style chain
     let base = { ...defaultRun };
-    for (const r of styleChainRPr(styleId)) base = runProps(r, base);
-    if (st.level) { delete base.color; delete base.sz; delete base.b; delete base.font; }
-    if (st.title) { delete base.sz; delete base.font; }
+    for (const r of styleChainRPr(styleId || defaultParaStyle)) base = runProps(r, base);
+    if (st.level) delete base.b;
 
     // paragraph props (style chain then direct)
     const pprChain = [];
@@ -615,7 +640,7 @@ export async function docxToHtml(arrayBuffer) {
       const sp = kid(pp, 'spacing');
       if (sp && wAttr(sp, 'line') && (wAttr(sp, 'lineRule') || 'auto') === 'auto') lineHeight = (+wAttr(sp, 'line') / 240).toFixed(2).replace(/\.?0+$/, '');
       const ind = kid(pp, 'ind');
-      if (ind) { const l = +(wAttr(ind, 'left') || wAttr(ind, 'start') || 0); indent = Math.round(l / 720); }
+      if (ind && (wAttr(ind, 'left') != null || wAttr(ind, 'start') != null)) { const l = +(wAttr(ind, 'left') || wAttr(ind, 'start') || 0); indent = l / 20; }
       const np = kid(pp, 'numPr');
       if (np) { numId = wAttr(kid(np, 'numId'), 'val'); ilvl = +(wAttr(kid(np, 'ilvl'), 'val') || 0); }
       if (kid(pp, 'pageBreakBefore') && onOff(kid(pp, 'pageBreakBefore'))) pageBreakBefore = true;
@@ -628,9 +653,17 @@ export async function docxToHtml(arrayBuffer) {
     const attrs = [];
     const css = [];
     if (align && align !== 'left') css.push(`text-align:${align}`);
-    if (lineHeight && lineHeight !== '1') css.push(`line-height:${lineHeight}`);
-    if (indent && !numId) css.push(`margin-left:${indent * 36}pt`);
-    if (spaceBefore != null && spaceBefore !== 0) css.push(`margin-top:${spaceBefore}pt`);
+    const inTbl = tblPPrStack.length ? tblPPrStack[tblPPrStack.length - 1] : null;
+    // σε κελί πίνακα: προεπιλογές → στυλ πίνακα → στυλ παραγράφου (εκτός από το Κανονικό) → άμεση
+    const spc = inTbl ? spacingOf([...(pPrDefault ? [pPrDefault] : []), ...(styleId && styleId !== defaultParaStyle ? [] : pChain(null).slice(pPrDefault ? 1 : 0)), ...inTbl, ...(styleId && styleId !== defaultParaStyle ? pChain(styleId).slice(pPrDefault ? 1 : 0) : []), ...(pPr ? [pPr] : [])]) : spacingOf([...pChain(styleId), ...(pPr ? [pPr] : [])]);
+    const cellAll = !!inTbl;
+    // μέγεθος γραμμής: σημάδι παραγράφου ή, αν όλα τα τμήματα έχουν ίδιο μέγεθος, αυτό
+    { const mk = runProps(kid(pPr, 'rPr'), { ...base }).sz; const szs = new Set(); for (const r of p.getElementsByTagNameNS(W, 'r')) { if (!r.getElementsByTagNameNS(W, 't').length) continue; szs.add(runProps(kid(r, 'rPr'), { ...base }).sz || docSize); }
+      const one = szs.size === 1 ? [...szs][0] : null; const ms = one || (kid(kid(pPr, 'rPr'), 'sz') ? mk : null);
+      if (ms && Math.abs(ms - docSize) > 0.01 && !st.level) css.push(`font-size:${ms}pt`); }
+    if (spc.line !== baseSp.line || cellAll) css.push(`line-height:${spc.line}`);
+    if (indent && !numId) css.push(`margin-left:${indent}pt`);
+    if (spc.before !== baseSp.before || st.level || cellAll) css.push(`margin-top:${spc.before}pt`);
     if (firstLine && !numId) css.push(`text-indent:${firstLine}pt`);
     if (indRight) css.push(`margin-right:${indRight}pt`);
     if (pShd) { attrs.push(`data-shading="${pShd}"`); }
@@ -643,7 +676,8 @@ export async function docxToHtml(arrayBuffer) {
     if (ext.distributed) attrs.push('data-distributed=""');
     if (ext.tabs?.length) attrs.push(`data-tabs="${esc(JSON.stringify(ext.tabs))}"`);
     if (styleId && st.type === 'paragraph' && !st.level && !st.title && !/^(Normal|Heading\d|Title|Subtitle|DefaultParagraphFont|TableNormal|NoList|Quote|IntenseQuote|ListParagraph|NoSpacing|Hyperlink)$/i.test(styleId)) attrs.push(`data-pstyle="${/^u_/.test(styleId) ? '' : 'w_'}${esc(styleId)}"`);
-    if (spaceAfter != null && spaceAfter !== 8) css.push(`margin-bottom:${spaceAfter}pt`);
+    if (spc.after !== baseSp.after || st.level || cellAll || (numId && !spc.ctx)) css.push(`margin-bottom:${spc.after}pt`);
+    if (spc.ctx) attrs.push('data-contextual=""');
     if (css.length) attrs.push(`style="${css.join(';')}"`);
     let tag = 'p';
     if (st.level) tag = 'h' + Math.min(st.level, 6);
@@ -669,6 +703,8 @@ export async function docxToHtml(arrayBuffer) {
 
   async function table(tbl) {
     const rows = kids(tbl, 'tr');
+    const tsId = wAttr(kid(kid(tbl, 'tblPr'), 'tblStyle'), 'val'); const tsChain = []; { let t = styles[tsId]; let g = 0; while (t && g++ < 10) { if (t.pPr) tsChain.unshift(t.pPr); t = styles[t.basedOn]; } }
+    tblPPrStack.push(tsChain);
     // compute grid with vertical merges
     const grid = [];
     for (const tr of rows) {
@@ -705,10 +741,12 @@ export async function docxToHtml(arrayBuffer) {
         const at = [];
         if (c.span > 1) at.push(`colspan="${c.span}"`);
         if (c.rowspan > 1) at.push(`rowspan="${c.rowspan}"`);
+        { const gc = kids(kid(tbl, 'tblGrid'), 'gridCol').map((g) => +wAttr(g, 'w') || 0); const c0 = row.slice(0, row.indexOf(c)).reduce((a, x) => a + x.span, 0); const w = gc.slice(c0, c0 + c.span); if (w.length === c.span && w.every((x) => x > 0)) at.push(`colwidth="${w.map((x) => Math.round(x / 15)).join(',')}"`); }
         html += `<td${at.length ? ' ' + at.join(' ') : ''}>${inner || '<p></p>'}</td>`;
       }
       html += '</tr>';
     }
+    tblPPrStack.pop();
     return html + '</tbody></table>';
   }
 
@@ -801,6 +839,8 @@ export async function docxToHtml(arrayBuffer) {
     const pgSz = kid(sect, 'pgSz');
     const pgMar = kid(sect, 'pgMar');
     page = {
+      bodyFont: docFont, bodySize: docSize,
+      pspace: `${baseSp.after}|${typeof baseSp.line === 'number' ? baseSp.line : 1}|${baseSp.before}`,
       w: pgSz ? +wAttr(pgSz, 'w') : 11906,
       h: pgSz ? +wAttr(pgSz, 'h') : 16838,
       landscape: wAttr(pgSz, 'orient') === 'landscape',
