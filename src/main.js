@@ -46,6 +46,7 @@ import { init as initPartB5 } from './ui/partB5.js';
 import { init as initPartB6 } from './ui/partB6.js';
 import { init as initModel3d } from './ui/model3d.js';
 import { init as initMultiWindow } from './ui/multiwindow.js';
+import { init as initMasterDoc } from './ui/masterdoc.js';
 import { highlightActiveComment, refreshSidesSoon } from './ui/panes.js';
 import { renderReviewPaneSoon } from './ui/review.js';
 import * as P from './core/platform.js';
@@ -124,6 +125,7 @@ initPartB5();
 initPartB6();
 initModel3d();
 initMultiWindow();
+initMasterDoc();
 initPolicies(); applyPolicyUI(OPTS);
 
 if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands, pdfTools: () => import('./ui/print.js').then((m) => m.pdfTools), pdfLib: () => import('pdf-lib'), docx: async () => ({ ...(await import('./io/docx-export.js')), ...(await import('./io/docx-import.js')) }), pageForExport: () => import('./ui/file.js').then((m) => m.pageForExport?.()), layout: () => import('./editor/pagelayout.js') };
@@ -152,7 +154,8 @@ hooks.footerClick = (e) => editHeaderFooter('footer', { pageNumber: e?.pageNumbe
   $('#appVersion').textContent = await P.appVersion().catch(() => '—');
 
   const secondary = new URLSearchParams(location.search).has('docview');
-  const f = secondary ? null : await P.startupFile().catch(() => null);
+  const openArg = new URLSearchParams(location.search).get('open');
+  const f = secondary ? null : openArg ? await P.readPath(openArg).catch(() => null) : await P.startupFile().catch(() => null);
   if (f) await loadFile(f);
   else if (!secondary) {
     const d = store.get('draft', null);

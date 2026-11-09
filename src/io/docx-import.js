@@ -740,6 +740,8 @@ export async function docxToHtml(arrayBuffer) {
   /** Block w:sdt: επαναλαμβανόμενη ενότητα (w15:repeatingSection) ή απλό περιεχόμενο. */
   async function blockSdt(n) {
     const pr = kid(n, 'sdtPr'); const isRep = pr && kids(pr).some((c) => c.localName === 'repeatingSection');
+    const tagV = wAttr(kid(pr, 'tag'), 'val') || '';
+    if (tagV.startsWith('DOC-subdoc:')) { const path = tagV.slice(11); return `<div data-subdoc="" data-path="${esc(path)}" data-name="${esc(wAttr(kid(pr, 'alias'), 'val') || path.split(/[\\/]/).pop())}">${(await blocksToHtml(kid(n, 'sdtContent'))) || '<p></p>'}</div>`; }
     if (!isRep) return blocksToHtml(kid(n, 'sdtContent'));
     const title = wAttr(kid(pr, 'alias'), 'val') || ''; const tag = wAttr(kid(pr, 'tag'), 'val') || '';
     let items = '';

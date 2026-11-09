@@ -13,6 +13,7 @@ import { CharacterCount, Placeholder } from '@tiptap/extensions';
 import { PaginationPlus } from '../editor/pagination/PaginationPlus.js';
 import { PageLayout } from '../editor/pagelayout.js';
 import { MultiSelection } from '../editor/multisel.js';
+import { Subdocument } from '../editor/subdoc.js';
 
 import { $, store, setEditor } from './context.js';
 import { Search } from '../editor/search.js';
@@ -60,7 +61,7 @@ export const editor = new Editor({
     PageLayout, MultiSelection, PageBreak, ParagraphFormat, Search,
     Insertion, Deletion, TrackChanges, FormatChange, StructureChanges, Comment, Footnote, Columns, TableOfContents,
     CharFormat, ParagraphExtra, Equation, TextBox, ColumnBreak, Bookmark, Citation, Bibliography, TableOfFigures, TableExtra,
-    IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect, PageLayoutAttr, ExtraFormat, Ruby, TabStops, OnlineVideo, FileObject, Sheet, OutlineFold, Syllables, ContentControl, RepeatSection, RepeatItem, ProofingAttrs, PartBAttrs,
+    IndexEntry, IndexList, AuthoritiesList, DocField, MergeField, AutoCorrect, PageLayoutAttr, ExtraFormat, Ruby, TabStops, OnlineVideo, FileObject, Sheet, OutlineFold, Syllables, ContentControl, RepeatSection, RepeatItem, Subdocument, ProofingAttrs, PartBAttrs,
   ],
   content: '<p></p>',
   autofocus: true,

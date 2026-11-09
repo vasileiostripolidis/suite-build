@@ -302,6 +302,13 @@ export async function htmlDocToDocx(json, page) {
           spacing: { after: 0 }, shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'F3F2F8' },
           children: [new TextRun({ text: line, font: 'Consolas', size: 20 })],
         }));
+      case 'subdocument': {
+        const i = lastRepeats.length; lastRepeats.push({ title: node.attrs?.name || 'Δευτερεύον έγγραφο', tag: 'DOC-subdoc:' + (node.attrs?.path || node.attrs?.name || ''), plain: true });
+        const out = [new Paragraph({ children: [new TextRun({ text: `\u2060RS${i}\u2060` })] })];
+        for (const c of node.content || []) out.push(...(await block(c, ctx)));
+        out.push(new Paragraph({ children: [new TextRun({ text: '\u2060RP\u2060' })] }));
+        return out;
+      }
       case 'repeatSection': {
         const i = lastRepeats.length; lastRepeats.push({ title: node.attrs?.title || '', tag: node.attrs?.tag || '' });
         const out = [new Paragraph({ children: [new TextRun({ text: `\u2060RS${i}\u2060` })] })];

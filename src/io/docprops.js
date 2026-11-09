@@ -116,9 +116,9 @@ export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [
     for (let guard = 0; guard < 2000; guard++) {
       const m = docX.match(new RegExp('<w:p(?: [^>]*)?>(?:(?!</w:p>).)*?<w:t(?: [^>]*)?>\u2060RS(\\d+)\u2060</w:t>(?:(?!</w:p>).)*?</w:p>', 's')); if (!m) break;
       const r = repeats[+m[1]] || {};
-      docX = docX.replace(m[0], `<w:sdt><w:sdtPr>${r.title ? `<w:alias w:val="${escA(r.title)}"/>` : ''}${r.tag ? `<w:tag w:val="${escA(r.tag)}"/>` : ''}<w:id w:val="${id++}"/><w15:repeatingSection/></w:sdtPr><w:sdtContent>${item}`);
+      docX = docX.replace(m[0], `<w:sdt><w:sdtPr>${r.title ? `<w:alias w:val="${escA(r.title)}"/>` : ''}${r.tag ? `<w:tag w:val="${escA(r.tag)}"/>` : ''}<w:id w:val="${id++}"/>${r.plain ? '<w:richText/>' : '<w15:repeatingSection/>'}</w:sdtPr><w:sdtContent>${r.plain ? '' : item}`);
     }
-    docX = docX.replace(new RegExp(para('RI').source, 'gs'), end + item).replace(new RegExp(para('RE').source, 'gs'), end + end);
+    docX = docX.replace(new RegExp(para('RI').source, 'gs'), end + item).replace(new RegExp(para('RE').source, 'gs'), end + end).replace(new RegExp(para('RP').source, 'gs'), end);
     if (!/xmlns:w15=/.test(docX.slice(0, 4000))) docX = docX.replace('<w:document ', '<w:document xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" ');
     zip.file('word/document.xml', docX);
   }
