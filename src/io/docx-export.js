@@ -8,6 +8,7 @@ import {
 import { LEGACY_KIND } from '../editor/fieldengine.js';
 import { computeGrid } from '../editor/sheet.js';
 import { latexToOmml } from './latex-omml.js';
+import { ChartRun } from 'docx/charts';
 import { citationText, bibEntry, collectSources, CAPTION_LABEL, citeCfg } from '../editor/references.js';
 
 const HEADINGS = [null, HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6];
@@ -360,6 +361,7 @@ export async function htmlDocToDocx(json, page) {
         return out;
       }
       case 'image': {
+        if (node.attrs?.chart) { const cr = wordChart(node.attrs.chart, +node.attrs.width || node.attrs.chart.w || 560, contentWidthPx, node.attrs); if (cr) return [new Paragraph({ alignment: node.attrs.align === 'center' ? AlignmentType.CENTER : node.attrs.align === 'right' ? AlignmentType.RIGHT : undefined, children: [cr] })]; }
         try {
           const img = await imageData(node.attrs.src);
           let w = +node.attrs.width || img.w; let h = +node.attrs.height || Math.round((img.h / img.w) * w);
@@ -594,4 +596,37 @@ export async function htmlDocToDocx(json, page) {
     })),
   });
   return Packer.toBlob(doc);
+}
+
+/** Γράφημα του DOC → εγγενές γράφημα του Word (με ενσωματωμένο βιβλίο εργασίας). null για τύπους που το Word γράφει αλλιώς (γίνονται εικόνα). */
+export function wordChart(c, width, maxW, a = {}) {
+  try {
+    const W = Math.min(width, maxW || width); const H = Math.round(W * ((c.h || 340) / (c.w || 560)));
+    const title = c.title || undefined; const legend = !c.legend || c.legend === 'none' ? false : { position: c.legend === 'right' ? 'right' : c.legend === 'top' ? 'top' : 'bottom' };
+    const base = { title, legend, transformation: { width: W, height: H }, altText: { name: c.title || 'Γράφημα', description: a.alt || c.title || '' } };
+    const cats = (c.labels || []).map(String); const ser = (c.series || []).filter((s) => s && s.values);
+    const num = (v) => (Number.isFinite(+v) ? +v : null);
+    const S = (s) => ({ name: s.name || 'Σειρά', values: cats.map((_, i) => num(s.values[i])) });
+    const dl = c.dataLabels ? { dataLabels: { value: true } } : {};
+    const axes = { ...(c.xTitle ? { categoryAxis: { title: c.xTitle } } : {}), ...(c.yTitle ? { valueAxis: { title: c.yTitle } } : {}) };
+    const cat = (type, stacking = 'none', extra = {}) => new ChartRun({ ...base, type, categories: cats, series: ser.map(S), stacking, ...dl, ...axes, ...(c.dataTable ? { dataTable: true } : {}), ...extra });
+    switch (c.type) {
+      case 'column': return cat('column');
+      case 'stacked': return cat('column', 'stacked');
+      case 'stacked100': return cat('column', 'percent');
+      case 'bar': return cat('bar');
+      case 'stackedBar': return cat('bar', 'stacked');
+      case 'stacked100Bar': return cat('bar', 'percent');
+      case 'line': return cat('line', 'none', { markers: true });
+      case 'area': return cat('area');
+      case 'stackedArea': return cat('area', 'stacked');
+      case 'combo': { const isLine = (s, i) => s.kind === 'line' || (!ser.some((x) => x.kind) && i === ser.length - 1 && ser.length > 1); return new ChartRun({ ...base, type: 'column', categories: cats, series: ser.map((s, i) => ({ ...S(s), ...(isLine(s, i) ? { type: 'line', ...(s.axis === 'secondary' ? { axis: 'secondary' } : {}) } : {}) })), ...dl, ...axes }); }
+      case 'pie': case 'doughnut': return new ChartRun({ ...base, type: c.type, categories: cats, series: [{ name: ser[0]?.name || 'Σειρά', values: cats.map((_, i) => Math.max(0, num(ser[0]?.values[i]) ?? 0)) }], ...(c.dataLabels ? { dataLabels: { value: true } } : {}) });
+      case 'radar': case 'radarFilled': return new ChartRun({ ...base, type: 'radar', categories: cats, series: ser.map(S), ...(c.type === 'radarFilled' ? { filled: true } : { markers: true }) });
+      case 'scatter': { const xs = ser[0]?.values || []; return new ChartRun({ ...base, type: 'scatter', series: ser.slice(1).map((s) => ({ name: s.name, points: s.values.map((v, i) => ({ x: num(xs[i]) ?? i, y: num(v) ?? 0 })).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) })) }); }
+      case 'bubble': { const xs = ser[0]?.values || []; const out = []; for (let k = 1; k < ser.length; k += 2) { const ys = ser[k]; const zs = ser[k + 1] || { values: ys.values.map(() => 1) }; out.push({ name: ys.name, points: ys.values.map((v, i) => ({ x: num(xs[i]) ?? i, y: num(v) ?? 0, size: Math.max(0.0001, num(zs.values[i]) ?? 1) })) }); } return new ChartRun({ ...base, type: 'bubble', series: out }); }
+      case 'stock': { const four = ser.length >= 4; const [o, h, l, cl] = four ? ser : [null, ser[0], ser[1], ser[2]]; if (!h || !l || !cl) return null; const v = (s) => cats.map((_, i) => num(s.values[i])); return new ChartRun({ ...base, type: 'stock', categories: cats, ...(o ? { open: v(o) } : {}), high: v(h), low: v(l), close: v(cl) }); }
+      default: return null; // καταρράκτης, χωνί, ιστόγραμμα, δενδρικός χάρτης, ηλιακή έκρηξη, θηκόγραμμα → εικόνα
+    }
+  } catch (e) { console.warn('wordChart', e); return null; }
 }

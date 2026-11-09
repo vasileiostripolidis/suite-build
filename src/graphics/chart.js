@@ -1,3 +1,4 @@
+import { EXTRA_TYPES, extraChart } from './chart2.js';
 // Γραφήματα σε SVG με πολλές σειρές και στοιχεία: τύποι στήλες/ράβδοι/γραμμή/περιοχή/πίτα/δακτύλιος/διασπορά,
 // στυλ και χρωματικές παλέτες, τίτλοι αξόνων, ετικέτες δεδομένων, υπόμνημα, γραμμές πλέγματος, γραμμή τάσης, πίνακας δεδομένων.
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -10,14 +11,15 @@ export const PALETTES = {
   orange: ['#7f2704', '#a63603', '#d94801', '#f16913', '#fd8d3c', '#fdae6b', '#fdd0a2', '#fee6ce'],
   gray: ['#252525', '#525252', '#737373', '#969696', '#bdbdbd', '#d9d9d9', '#f0f0f0', '#ffffff'],
 };
-export const CHART_TYPES = { column: 'Στήλες', stacked: 'Στοιβαγμένες στήλες', bar: 'Ράβδοι', line: 'Γραμμή', area: 'Περιοχή', pie: 'Πίτα', doughnut: 'Δακτύλιος', scatter: 'Διασπορά (XY)' };
+export const CHART_TYPES = { column: 'Στήλες', stacked: 'Στοιβαγμένες στήλες', bar: 'Ράβδοι', line: 'Γραμμή', area: 'Περιοχή', pie: 'Πίτα', doughnut: 'Δακτύλιος', scatter: 'Διασπορά (XY)', ...EXTRA_TYPES };
 export function defaultChart() {
   return { type: 'column', title: 'Τίτλος γραφήματος', labels: ['Κατηγορία 1', 'Κατηγορία 2', 'Κατηγορία 3', 'Κατηγορία 4'], series: [{ name: 'Σειρά 1', values: [4.3, 2.5, 3.5, 4.5] }, { name: 'Σειρά 2', values: [2.4, 4.4, 1.8, 2.8] }, { name: 'Σειρά 3', values: [2, 2, 3, 5] }], palette: 'office', style: 'flat', legend: 'bottom', dataLabels: false, gridlines: true, xTitle: '', yTitle: '', trendline: false, dataTable: false, w: 560, h: 340 };
 }
 const fmt = (v) => (Math.round(v * 100) / 100).toLocaleString('el-GR');
 function niceMax(m) { if (m <= 0) return 1; const p = 10 ** Math.floor(Math.log10(m)); const n = m / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
 export function chartSvg2(spec) {
-  const c = { ...defaultChart(), ...spec }; const W = c.w || 560; const H0 = c.h || 340;
+  const c = { ...defaultChart(), ...spec };
+  if (EXTRA_TYPES[c.type]) { const out = extraChart(c, PALETTES[c.palette] || PALETTES.office); if (out) return out; } const W = c.w || 560; const H0 = c.h || 340;
   const pal = PALETTES[c.palette] || PALETTES.office; const col = (i) => pal[i % pal.length];
   const series = (c.series || []).filter((s) => s && s.values); const labels = c.labels || [];
   const legendItems = c.type === 'pie' || c.type === 'doughnut' ? labels.map((l, i) => [l, col(i)]) : series.map((s, i) => [s.name, col(i)]);

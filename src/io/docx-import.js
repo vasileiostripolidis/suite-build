@@ -16,6 +16,45 @@ const HIGHLIGHT = {
 };
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+import { chartSvg2 } from '../graphics/chart.js';
+/** Γράφημα του Word (word/charts/chartN.xml) → προδιαγραφή γραφήματος του DOC. */
+export function chartSpecFromXml(xml) {
+  try {
+    const C = 'http://schemas.openxmlformats.org/drawingml/2006/chart'; const AA = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+    const d = new DOMParser().parseFromString(xml, 'application/xml'); const q = (el, n) => el?.getElementsByTagNameNS(C, n)[0]; const qa = (el, n) => (el ? [...el.getElementsByTagNameNS(C, n)] : []);
+    const val = (el) => el?.getAttribute('val');
+    const pts = (el) => { if (!el) return []; const out = []; for (const pt of qa(el, 'pt')) out[+pt.getAttribute('idx')] = q(pt, 'v')?.textContent ?? ''; const cnt = +val(q(el, 'ptCount')) || out.length; return Array.from({ length: cnt }, (_, i) => out[i] ?? ''); };
+    const plot = q(d, 'plotArea'); if (!plot) return null;
+    const kinds = [...plot.children].filter((e) => /Chart$/.test(e.localName));
+    if (!kinds.length) return null;
+    const title = [...(q(q(d, 'chart'), 'title')?.getElementsByTagNameNS(AA, 't') || [])].map((t) => t.textContent).join('') || '';
+    const lp = val(q(q(d, 'legend'), 'legendPos')); const legend = !q(d, 'legend') ? 'none' : lp === 'r' ? 'right' : lp === 't' ? 'top' : 'bottom';
+    let labels = []; const series = []; let type = 'column';
+    kinds.forEach((k, ki) => {
+      const name = k.localName; const grouping = val(q(k, 'grouping')) || 'clustered';
+      let t = name === 'barChart' ? (val(q(k, 'barDir')) === 'bar' ? (grouping === 'stacked' ? 'stackedBar' : grouping === 'percentStacked' ? 'stacked100Bar' : 'bar') : (grouping === 'stacked' ? 'stacked' : grouping === 'percentStacked' ? 'stacked100' : 'column'))
+        : name === 'lineChart' ? 'line' : name === 'areaChart' ? (grouping === 'stacked' ? 'stackedArea' : 'area') : name === 'pieChart' || name === 'pie3DChart' ? 'pie' : name === 'doughnutChart' ? 'doughnut'
+          : name === 'radarChart' ? (val(q(k, 'radarStyle')) === 'filled' ? 'radarFilled' : 'radar') : name === 'scatterChart' ? 'scatter' : name === 'bubbleChart' ? 'bubble' : name === 'stockChart' ? 'stock' : name === 'bar3DChart' ? 'column' : name === 'line3DChart' ? 'line' : 'column';
+      if (ki === 0) type = t;
+      for (const sr of qa(k, 'ser').filter((x) => x.parentNode === k)) {
+        const nm = pts(q(q(sr, 'tx'), 'strCache'))[0] || q(sr, 'tx')?.textContent?.trim() || `Σειρά ${series.length + 1}`;
+        if (t === 'scatter' || t === 'bubble') {
+          const xs = pts(q(q(sr, 'xVal'), 'numCache') || q(q(sr, 'xVal'), 'strCache')).map(Number); const ys = pts(q(q(sr, 'yVal'), 'numCache')).map(Number);
+          if (!series.length) series.push({ name: 'Χ', values: xs }); series.push({ name: nm, values: ys });
+          if (t === 'bubble') series.push({ name: nm + ' (μέγεθος)', values: pts(q(q(sr, 'bubbleSize'), 'numCache')).map(Number) });
+          continue;
+        }
+        const cats = pts(q(q(sr, 'cat'), 'strCache') || q(q(sr, 'cat'), 'numCache')); if (cats.length > labels.length) labels = cats;
+        const s = { name: nm, values: pts(q(q(sr, 'val'), 'numCache')).map((v) => (v === '' ? 0 : +v)) };
+        if (ki > 0 && name === 'lineChart') { s.kind = 'line'; type = 'combo'; }
+        series.push(s);
+      }
+    });
+    if (type === 'stock') { /* σειρές: (Άνοιγμα), Υψηλή, Χαμηλή, Κλείσιμο */ }
+    const showVal = qa(plot, 'showVal').some((e) => val(e) === '1');
+    return { type, title, labels: labels.length ? labels : series[0]?.values.map((_, i) => String(i + 1)) || [], series, legend, dataLabels: showVal, palette: 'office', style: 'flat', gridlines: true };
+  } catch (e) { console.warn('chart import', e); return null; }
+}
 const kids = (el, local) => (el ? Array.from(el.childNodes).filter((n) => n.nodeType === 1 && (!local || n.localName === local)) : []);
 const kid = (el, local) => kids(el, local)[0] || null;
 /** Ενσωματωμένο w:sdt → στοιχείο ελέγχου περιεχομένου του DOC (ή null για να διαβαστεί ως απλό περιεχόμενο). */
@@ -428,6 +467,19 @@ export async function docxToHtml(arrayBuffer) {
               }
               case 'instrText': if (state.fld?.length) state.fld[state.fld.length - 1].instr += c.textContent; break;
               case 'drawing': {
+                const chEl = c.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/chart', 'chart')[0];
+                if (chEl && !c.getElementsByTagNameNS(A, 'blip')[0]) {
+                  const crid = chEl.getAttributeNS(R, 'id') || chEl.getAttribute('r:id'); const crel = rels[crid];
+                  const cxml = crel && (await read('word/' + crel.target.replace(/^\/?(word\/)?/, '')));
+                  const spec = cxml && chartSpecFromXml(cxml);
+                  if (spec) {
+                    const ext = c.getElementsByTagNameNS(WP, 'extent')[0]; const w = ext ? Math.round(+ext.getAttribute('cx') / 9525) : 560; const h = ext ? Math.round(+ext.getAttribute('cy') / 9525) : 340;
+                    spec.w = 560; spec.h = Math.round(560 * (h / w));
+                    const svg = chartSvg2(spec); const src = 'data:image/svg+xml;base64,' + bytesToB64(new TextEncoder().encode(svg));
+                    state.images.push(`<img src="${src}" width="${w}" data-chart='${JSON.stringify(spec).replace(/&/g, '&amp;').replace(/'/g, '&#39;')}' alt="${esc(spec.title || 'Γράφημα')}">`);
+                    break;
+                  }
+                }
                 const blip = c.getElementsByTagNameNS(A, 'blip')[0];
                 const rid = blip && (blip.getAttributeNS(R, 'embed') || blip.getAttribute('r:embed'));
                 const src = rid && (await imageSrc(rid));
