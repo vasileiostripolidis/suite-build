@@ -102,18 +102,22 @@ export function imageExtension(Image) {
         chart: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-chart')); } catch { return null; } }, renderHTML: (a) => (a.chart ? { 'data-chart': JSON.stringify(a.chart) } : {}) },
         icon: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-icon')); } catch { return null; } }, renderHTML: (a) => (a.icon ? { 'data-icon': JSON.stringify(a.icon) } : {}) },
         linkPath: { default: null, parseHTML: (el) => el.getAttribute('data-link-path'), renderHTML: (a) => (a.linkPath ? { 'data-link-path': a.linkPath } : {}) },
+        group: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-group')); } catch { return null; } }, renderHTML: (a) => (a.group ? { 'data-group': JSON.stringify(a.group) } : {}) },
+        rot3d: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-rot3d')); } catch { return null; } }, renderHTML: (a) => (a.rot3d ? { 'data-rot3d': JSON.stringify(a.rot3d) } : {}) },
         ink: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-ink')); } catch { return null; } }, renderHTML: (a) => (a.ink ? { 'data-ink': JSON.stringify(a.ink) } : {}) },
         decorative: { default: false, parseHTML: (el) => el.hasAttribute('data-decorative'), renderHTML: (a) => (a.decorative ? { 'data-decorative': '', role: 'presentation' } : {}) },
         lockAnchor: { default: false, parseHTML: (el) => el.hasAttribute('data-lock'), renderHTML: (a) => (a.lockAnchor ? { 'data-lock': '' } : {}) },
         layoutCss: {
           default: null, parseHTML: () => null,
           renderHTML: (a) => {
-            const tf = []; if (a.rotate) tf.push(`rotate(${a.rotate}deg)`); if (a.flipH) tf.push('scaleX(-1)'); if (a.flipV) tf.push('scaleY(-1)');
+            const tf = []; if (a.rot3d && (a.rot3d.x || a.rot3d.y)) tf.push(`perspective(${a.rot3d.persp || 600}px) rotateX(${-(a.rot3d.x || 0)}deg) rotateY(${a.rot3d.y || 0}deg)`); if (a.rotate) tf.push(`rotate(${a.rotate}deg)`); if (a.flipH) tf.push('scaleX(-1)'); if (a.flipV) tf.push('scaleY(-1)');
             const st = []; if (tf.length) st.push(`transform:${tf.join(' ')}`);
             const free = a.wrap === 'behind' || a.wrap === 'front';
             if (free) st.push(`translate:${a.posX || 0}px ${a.posY || 0}px`);
             if (a.dist != null && (a.wrap === 'square' || a.wrap === 'tight')) st.push(`--wrap-dist:${a.dist}px`);
             if (a.z) st.push(`--z:${a.z}`);
+            // το nodeView αντικαθιστά όλο το style σε κάθε ενημέρωση· κρατάμε εδώ και το μέγεθος
+            if (a.width) st.push(`width:${a.width}px`); if (a.height) st.push(`height:${a.height}px`);
             return { ...(a.rotate ? { 'data-rotate': a.rotate } : {}), ...(a.flipH ? { 'data-flip-h': '' } : {}), ...(a.flipV ? { 'data-flip-v': '' } : {}), ...(free ? { 'data-x': a.posX || 0, 'data-y': a.posY || 0 } : {}), ...(a.dist != null ? { 'data-dist': a.dist } : {}), ...(a.z ? { 'data-z': a.z } : {}), ...(st.length ? { style: st.join(';') } : {}) };
           },
         },

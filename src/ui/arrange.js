@@ -182,6 +182,5 @@ export function init() {
   Object.assign(commands, menusCmd, {
     layoutDialog: () => layoutDialog('pos'), layoutWrap: () => layoutDialog('wrap'), selectionPane,
     rotateRight: () => rotate('right'), rotateLeft: () => rotate('left'), flipH: () => rotate('flipH'), flipV: () => rotate('flipV'),
-    groupObjects: () => toast('Η ομαδοποίηση αντικειμένων δεν υποστηρίζεται ακόμη.'),
   });
 }

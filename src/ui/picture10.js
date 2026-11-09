@@ -8,6 +8,7 @@ import { closeMenus, dialog, toast, toggleMenu } from '../app/ui.js';
 import { icons } from '../core/icons.js';
 import { CHART_TYPES, PALETTES, chartSvg2, defaultChart } from '../graphics/chart.js';
 import { SHAPES, svgToDataUrl } from '../graphics/svg.js';
+import { polysToD, sampleGeometry, projector, affineOf } from '../graphics/shapegeo.js';
 import { ICONS } from '../core/icons.js';
 import * as P from '../core/platform.js';
 
@@ -222,8 +223,8 @@ function renderPane() {
 }
 
 /* =================== Σχήματα =================== */
-const SHAPE_KINDS = { rect: 'Ορθογώνιο', rounded: 'Στρογγυλεμένο ορθογώνιο', ellipse: 'Έλλειψη', triangle: 'Τρίγωνο', arrow: 'Βέλος', star: 'Αστέρι', callout: 'Επεξήγηση', diamond: 'Ρόμβος', hexagon: 'Εξάγωνο', heart: 'Καρδιά', cloud: 'Σύννεφο', banner: 'Κορδέλα', line: 'Γραμμή' };
-const EXTRA = {
+export const SHAPE_KINDS = { rect: 'Ορθογώνιο', rounded: 'Στρογγυλεμένο ορθογώνιο', ellipse: 'Έλλειψη', triangle: 'Τρίγωνο', arrow: 'Βέλος', star: 'Αστέρι', callout: 'Επεξήγηση', diamond: 'Ρόμβος', hexagon: 'Εξάγωνο', heart: 'Καρδιά', cloud: 'Σύννεφο', banner: 'Κορδέλα', line: 'Γραμμή' };
+export const EXTRA = {
   diamond: 'M100 4 L196 60 L100 116 L4 60 Z', hexagon: 'M50 4 H150 L196 60 L150 116 H50 L4 60 Z',
   heart: 'M100 34 C100 6 50 0 26 22 C0 48 30 86 100 116 C170 86 200 48 174 22 C150 0 100 6 100 34 Z',
   cloud: 'M50 100 C20 100 8 76 26 60 C14 36 44 18 64 32 C74 8 120 6 132 30 C156 16 188 36 176 62 C196 74 186 104 158 100 Z',
@@ -231,7 +232,7 @@ const EXTRA = {
 };
 export function shapeSvg2(s) {
   const fill = s.fill || '#c7d2fe'; const stroke = s.stroke || '#1f2937'; const sw = s.strokeW ?? 2; const W = 200; const H = 120;
-  const geo = SHAPES[s.kind] ? SHAPES[s.kind](fill).replace(/stroke="#1f2937"/g, `stroke="${stroke}"`).replace(/stroke-width="\d+"/, `stroke-width="${sw}"`) : `<path d="${EXTRA[s.kind] || EXTRA.diamond}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+  let geo = s.kind === 'custom' ? `<path d="${polysToD(s.polys || [], s.smooth, s.open)}" fill="${s.open ? 'none' : fill}" fill-rule="evenodd" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"${s.stretch ? ' vector-effect="non-scaling-stroke"' : ''}/>` : SHAPES[s.kind] ? SHAPES[s.kind](fill).replace(/stroke="#1f2937"/g, `stroke="${stroke}"`).replace(/stroke-width="\d+"/, `stroke-width="${sw}"`) : `<path d="${EXTRA[s.kind] || EXTRA.diamond}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
   const fx = s.shadow ? '<defs><filter id="s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="3" dy="3" stdDeviation="3" flood-opacity=".35"/></filter></defs>' : s.glow ? `<defs><filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="5" flood-color="${s.glow}"/></filter></defs>` : '';
   let text = '';
   if (s.text) {
@@ -247,12 +248,17 @@ export function shapeSvg2(s) {
       text = `<text font-size="${size}" font-family="${s.font || 'Segoe UI, sans-serif'}" font-weight="${s.bold ? 700 : 400}" text-anchor="${anchor}" fill="${s.textFill || '#111'}"${s.textStroke ? ` stroke="${s.textStroke}" stroke-width="1"` : ''}${wa === 'wave' ? ' transform="skewY(-6) translate(0,10)"' : wa === 'slant' ? ' transform="rotate(-8 100 60)"' : ''}>${lines.map((l, i) => `<tspan x="${tx}" y="${y0 + i * lh}">${escHtml(l)}</tspan>`).join('')}</text>`;
     }
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${fx}<g${fx ? ' filter="url(#s)"' : ''}${s.opacity != null ? ` opacity="${s.opacity}"` : ''}>${geo}</g>${text}</svg>`;
+  if (s.rot3d && (s.rot3d.x || s.rot3d.y)) {
+    const g = s.kind === 'custom' ? { polys: s.polys || [], smooth: s.smooth, open: s.open } : sampleGeometry(geo); const pr = projector(s.rot3d);
+    geo = `<path d="${polysToD(g.polys.map((p) => p.map(pr)), g.smooth, g.open)}" fill="${g.open ? 'none' : fill}" fill-rule="evenodd" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+    if (text) text = `<g transform="${affineOf(pr)}">${text}</g>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"${s.stretch ? ' preserveAspectRatio="none"' : ''}>${fx}<g${fx ? ' filter="url(#s)"' : ''}${s.opacity != null ? ` opacity="${s.opacity}"` : ''}>${geo}</g>${text}</svg>`;
 }
 async function shapeDialog(pos = selImg()?.pos) {
   closeMenus(); const n = pos != null ? editor.state.doc.nodeAt(pos) : null;
   const s = { kind: 'rounded', fill: '#c7d2fe', stroke: '#1f2937', strokeW: 2, text: '', fontSize: 16, textFill: '#111111', align: 'center', valign: 'middle', pad: 12, ...(n?.attrs.shape || {}) };
-  const r = await dialog(n ? 'Μορφοποίηση σχήματος' : 'Νέο σχήμα', `<div class="grid2"><div><label>Σχήμα</label><select id="shK">${Object.entries(SHAPE_KINDS).map(([k, l]) => `<option value="${k}" ${k === s.kind ? 'selected' : ''}>${l}</option>`).join('')}</select></div><div><label>Γέμισμα</label><div class="ms-row"><input type="color" id="shF" value="${s.fill === 'none' ? '#ffffff' : s.fill}"><label class="tg"><input type="checkbox" id="shNoF" ${s.fill === 'none' ? 'checked' : ''}> Χωρίς</label></div></div>
+  const r = await dialog(n ? 'Μορφοποίηση σχήματος' : 'Νέο σχήμα', `<div class="grid2"><div><label>Σχήμα</label><select id="shK">${s.kind === 'custom' ? '<option value="custom" selected>Ελεύθερο σχήμα</option>' : ''}${Object.entries(SHAPE_KINDS).map(([k, l]) => `<option value="${k}" ${k === s.kind ? 'selected' : ''}>${l}</option>`).join('')}</select></div><div><label>Γέμισμα</label><div class="ms-row"><input type="color" id="shF" value="${s.fill === 'none' ? '#ffffff' : s.fill}"><label class="tg"><input type="checkbox" id="shNoF" ${s.fill === 'none' ? 'checked' : ''}> Χωρίς</label></div></div>
     <div><label>Περίγραμμα</label><div class="ms-row"><input type="color" id="shS" value="${s.stroke === 'none' ? '#000000' : s.stroke}"><input type="number" id="shSW" min="0" max="12" value="${s.strokeW}" style="width:60px"> px</div></div><div><label>Εφέ</label><select id="shFx"><option value="">Κανένα</option><option value="shadow">Σκιά</option><option value="glow">Λάμψη</option></select></div></div>
     <label>Κείμενο μέσα στο σχήμα</label><textarea id="shT" rows="2">${escHtml(s.text)}</textarea>
     <div class="grid3"><div><label>Μέγεθος</label><input type="number" id="shFS" min="6" max="60" value="${s.fontSize}"></div><div><label>Χρώμα κειμένου</label><input type="color" id="shTF" value="${s.textFill}"></div><div><label>Περίγραμμα κειμένου</label><input type="color" id="shTS" value="${s.textStroke || '#000000'}"><label class="tg small"><input type="checkbox" id="shTSon" ${s.textStroke ? 'checked' : ''}> ναι</label></div>
@@ -261,7 +267,7 @@ async function shapeDialog(pos = selImg()?.pos) {
     <label>Προεπισκόπηση</label><div class="preview" id="shPrev" style="height:140px"></div>`,
   [{ label: 'Άκυρο', value: 'cancel' }, { label: n ? 'OK' : 'Εισαγωγή', value: 'ok', primary: true }], (d) => {
     d.querySelector('#shA').value = s.align; d.querySelector('#shV').value = s.valign; d.querySelector('#shW').value = s.wordart || ''; d.querySelector('#shFx').value = s.shadow ? 'shadow' : s.glow ? 'glow' : '';
-    const read = () => ({ kind: d.querySelector('#shK').value, fill: d.querySelector('#shNoF').checked ? 'none' : d.querySelector('#shF').value, stroke: d.querySelector('#shS').value, strokeW: +d.querySelector('#shSW').value, text: d.querySelector('#shT').value, fontSize: +d.querySelector('#shFS').value || 16, textFill: d.querySelector('#shTF').value, textStroke: d.querySelector('#shTSon').checked ? d.querySelector('#shTS').value : null, align: d.querySelector('#shA').value, valign: d.querySelector('#shV').value, pad: +d.querySelector('#shP').value, wordart: d.querySelector('#shW').value || null, bold: d.querySelector('#shBold').checked, shadow: d.querySelector('#shFx').value === 'shadow', glow: d.querySelector('#shFx').value === 'glow' ? '#ffd54f' : null });
+    const read = () => ({ polys: s.polys, smooth: s.smooth, open: s.open, stretch: s.stretch, rot3d: s.rot3d, kind: d.querySelector('#shK').value, fill: d.querySelector('#shNoF').checked ? 'none' : d.querySelector('#shF').value, stroke: d.querySelector('#shS').value, strokeW: +d.querySelector('#shSW').value, text: d.querySelector('#shT').value, fontSize: +d.querySelector('#shFS').value || 16, textFill: d.querySelector('#shTF').value, textStroke: d.querySelector('#shTSon').checked ? d.querySelector('#shTS').value : null, align: d.querySelector('#shA').value, valign: d.querySelector('#shV').value, pad: +d.querySelector('#shP').value, wordart: d.querySelector('#shW').value || null, bold: d.querySelector('#shBold').checked, shadow: d.querySelector('#shFx').value === 'shadow', glow: d.querySelector('#shFx').value === 'glow' ? '#ffd54f' : null });
     const prev = () => { d.querySelector('#shPrev').innerHTML = shapeSvg2(read()).replace(/width="200" height="120"/, 'style="max-height:130px"'); };
     d.querySelectorAll('input,select,textarea').forEach((x) => x.addEventListener('input', prev)); prev(); d._read = read;
   });

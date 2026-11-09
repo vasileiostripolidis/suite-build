@@ -207,7 +207,7 @@ function shapeDrawing() {
     if (!start || !drawShape) return; const w = Math.max(30, Math.abs(e.clientX - start.x)); const h = Math.max(20, Math.abs(e.clientY - start.y)); const kind = drawShape; box?.remove(); box = null;
     const pos = editor.view.posAtCoords({ left: Math.min(start.x, e.clientX), top: Math.min(start.y, e.clientY) })?.pos; start = null; drawShape = null; document.body.classList.remove('shape-drawing');
     const { shapeSvg2 } = await import('./picture10.js'); const { svgToDataUrl } = await import('../graphics/svg.js');
-    const spec = { kind, fill: $('#shapeColor')?.value || '#c7d2fe', stroke: '#1f2937', strokeW: 2, text: '', fontSize: 16, textFill: '#111111', align: 'center', valign: 'middle', pad: 12 };
+    const spec = { kind, stretch: true, fill: $('#shapeColor')?.value || '#c7d2fe', stroke: '#1f2937', strokeW: 2, text: '', fontSize: 16, textFill: '#111111', align: 'center', valign: 'middle', pad: 12 };
     const svg = shapeSvg2(spec).replace('width="200" height="120"', `width="${w}" height="${h}" preserveAspectRatio="none"`);
     editor.chain().focus().insertContentAt(pos ?? editor.state.selection.from, { type: 'image', attrs: { src: svgToDataUrl(svg), width: w, shape: spec } }).run();
   });
