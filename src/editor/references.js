@@ -181,7 +181,7 @@ function autoListNode(name, tag, title, build, extraAttrs = {}) {
     selectable: true,
     addAttributes() { return { title: { default: title, parseHTML: (el) => el.getAttribute('data-title') || title }, ...extraAttrs }; },
     parseHTML() { return [{ tag: `div[${tag}]` }]; },
-    renderHTML({ node }) { const ex = {}; for (const k of Object.keys(extraAttrs)) if (node.attrs[k] != null) ex['data-' + k] = node.attrs[k]; return ['div', { [tag]: '', 'data-title': node.attrs.title, ...ex, class: 'auto-list' }]; },
+    renderHTML({ node }) { const ex = {}; for (const k of Object.keys(extraAttrs)) if (node.attrs[k] != null) ex['data-' + k] = typeof node.attrs[k] === 'object' ? JSON.stringify(node.attrs[k]) : node.attrs[k]; return ['div', { [tag]: '', 'data-title': node.attrs.title, ...ex, class: 'auto-list' }]; },
     addNodeView() {
       return ({ editor, node }) => {
         const dom = document.createElement('div');
@@ -225,22 +225,22 @@ export const IndexEntry = Node.create({
       term: { default: '', parseHTML: (el) => el.getAttribute('data-term') || '' }, kind: { default: 'index', parseHTML: (el) => el.getAttribute('data-kind') || 'index' },
       sub: s('sub'), see: s('see'), bm: s('bm'), level: { default: null, parseHTML: (el) => (el.getAttribute('data-level') ? +el.getAttribute('data-level') : null) },
       bold: { default: false, parseHTML: (el) => el.hasAttribute('data-bold') }, italic: { default: false, parseHTML: (el) => el.hasAttribute('data-italic') },
-      cat: s('cat'),
+      cat: s('cat'), ixType: { default: null, parseHTML: (el) => el.getAttribute('data-ix-type') || null },
     };
   },
   parseHTML() { return [{ tag: 'span[data-index-entry]' }]; },
   renderHTML({ node }) {
     const a = node.attrs; const o = { 'data-index-entry': '', 'data-term': a.term, 'data-kind': a.kind, class: 'index-entry' };
-    for (const k of ['sub', 'see', 'bm', 'cat']) if (a[k]) o['data-' + k] = a[k];
+    for (const k of ['sub', 'see', 'bm', 'cat']) if (a[k]) o['data-' + k] = a[k]; if (a.ixType) o['data-ix-type'] = a.ixType;
     if (a.level) o['data-level'] = a.level; if (a.bold) o['data-bold'] = ''; if (a.italic) o['data-italic'] = '';
-    return ['span', o, `{ ${a.kind === 'tc' ? 'TC' : a.kind === 'authority' ? 'TA' : 'XE'} "${a.term}${a.sub ? ':' + a.sub : ''}" }`];
+    return ['span', o, `{ ${a.kind === 'tc' ? 'TC' : a.kind === 'authority' ? 'TA' : 'XE'} "${a.term}${a.sub ? ':' + a.sub : ''}"${a.ixType ? ` \\f "${a.ixType}"` : ''} }`];
   },
 });
-function entriesWithPages(doc, editor, kind, cat = null) {
+function entriesWithPages(doc, editor, kind, cat = null, ixType = undefined) {
   const map = new Map(); const bms = {};
   doc.descendants((n, pos) => { if (n.type.name === 'bookmark') bms[n.attrs.name] = pos; });
   doc.descendants((n, pos) => {
-    if (n.type.name === 'indexEntry' && n.attrs.kind === kind && (!cat || (n.attrs.cat || '') === cat)) {
+    if (n.type.name === 'indexEntry' && n.attrs.kind === kind && (!cat || (n.attrs.cat || '') === cat) && (ixType === undefined || (n.attrs.ixType || null) === ixType)) {
       const key = n.attrs.term + (n.attrs.sub ? '\u0001' + n.attrs.sub : '');
       if (!map.has(key)) map.set(key, { term: n.attrs.term, sub: n.attrs.sub, pages: new Map(), see: null });
       const e = map.get(key);
@@ -254,9 +254,9 @@ function entriesWithPages(doc, editor, kind, cat = null) {
 }
 export const indexCfg = { get: () => ({}) };
 const pageList = (e) => [...e.pages.entries()].sort((a, b) => parseInt(a[0], 10) - parseInt(b[0], 10)).map(([p, f]) => { let x = esc(p); if (f.bold) x = `<b>${x}</b>`; if (f.italic) x = `<i>${x}</i>`; return x; }).join(', ') + (e.see ? `${e.pages.size ? '. ' : ''}<i>Βλέπε</i> ${esc(e.see)}` : '');
-export const IndexList = autoListNode('indexList', 'data-index-list', 'Ευρετήριο', (doc, editor) => {
-  const c = { type: 'indent', cols: 2, right: false, leader: 'dots', headings: true, ...(indexCfg.get() || {}) };
-  const e = entriesWithPages(doc, editor, 'index');
+export const IndexList = autoListNode('indexList', 'data-index-list', 'Ευρετήριο', (doc, editor, node) => {
+  const c = { type: 'indent', cols: 2, right: false, leader: 'dots', headings: true, ...(indexCfg.get() || {}), ...(node?.attrs.cfg || {}) };
+  const e = entriesWithPages(doc, editor, 'index', null, node?.attrs.filter || null);
   if (!e.length) return '<div class="toc-empty">Επίλεξε λέξεις και πάτα «Σήμανση καταχώρισης» για να εμφανιστούν εδώ.</div>';
   let last = ''; let lastMain = null; let html = `<div class="index-cols ix-${c.type}${c.right ? ' ix-right ix-lead-' + c.leader : ''}" style="column-count:${c.cols}">`;
   const line = (label, pages, sub) => (c.right ? `<div class="ix${sub ? ' ix-sub' : ''}"><span>${label}</span><span class="dots"></span><span>${pages}</span></div>` : `<div class="ix${sub ? ' ix-sub' : ''}">${label}${pages ? ', ' + pages : ''}</div>`);
@@ -267,7 +267,7 @@ export const IndexList = autoListNode('indexList', 'data-index-list', 'Ευρε�
     html += c.type === 'runin' ? `<span class="ix-runin">; ${esc(x.sub)}, ${pageList(x)}</span>` : line(esc(x.sub), pageList(x), true);
   }
   return html + '</div>';
-});
+}, { filter: { default: null, parseHTML: (el) => el.getAttribute('data-filter') || null }, cfg: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-cfg')); } catch { return null; } } } });
 export const AuthoritiesList = autoListNode('authoritiesList', 'data-authorities', 'Πίνακας πηγών', (doc, editor) => {
   const e = entriesWithPages(doc, editor, 'authority');
   return e.length ? e.map((x) => `<p class="bib">${esc(x.term)} ……… ${pageList(x)}</p>`).join('') : '<div class="toc-empty">Επίλεξε μια πηγή (π.χ. νόμο ή απόφαση) και πάτα «Σήμανση πηγής».</div>';

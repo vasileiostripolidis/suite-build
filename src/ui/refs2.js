@@ -288,11 +288,11 @@ async function markEntry() {
   const r = await dialog('Σήμανση καταχώρισης ευρετηρίου', `<div class="grid2"><div><label>Κύρια καταχώριση</label><input type="text" id="ixT" value="${escHtml(sel)}"></div><div><label>Υποκαταχώριση</label><input type="text" id="ixS"></div></div>
     <label>Επιλογές</label><label class="tg"><input type="radio" name="ixO" value="page" checked> Τρέχουσα σελίδα</label><label class="tg"><input type="radio" name="ixO" value="see"> Παραπομπή: <i>Βλέπε</i> <input type="text" id="ixSee" style="width:180px"></label><label class="tg"><input type="radio" name="ixO" value="range"> Εύρος σελίδων ως τον σελιδοδείκτη <select id="ixBm">${bms.map((b) => `<option>${escHtml(b)}</option>`).join('') || '<option value="">(κανένας)</option>'}</select></label>
     <label>Μορφή αριθμού σελίδας</label><div class="ms-row"><label class="tg"><input type="checkbox" id="ixB"> Έντονα</label><label class="tg"><input type="checkbox" id="ixI"> Πλάγια</label></div>
-    <div class="ms-row"><label class="tg"><input type="checkbox" id="ixAll"> Σήμανση όλων των εμφανίσεων</label></div>`,
+    <div class="ms-row"><label class="tg"><input type="checkbox" id="ixAll"> Σήμανση όλων των εμφανίσεων</label><label class="tg" style="margin-left:auto">Ευρετήριο (τύπος) <input type="text" id="ixType" maxlength="1" style="width:36px" placeholder="—" title="Ένα γράμμα (π.χ. Π για πρόσωπα). Κενό = κύριο ευρετήριο"></label></div>`,
   [{ label: 'Άκυρο', value: 'cancel' }, { label: 'Σήμανση', value: 'ok', primary: true }]);
   const term = $('#ixT')?.value.trim(); if (r !== 'ok' || !term) return;
   const opt = document.querySelector('input[name="ixO"]:checked').value;
-  const attrs = { term, sub: $('#ixS').value.trim() || null, see: opt === 'see' ? ($('#ixSee').value.trim() || null) : null, bm: opt === 'range' ? ($('#ixBm').value || null) : null, bold: $('#ixB').checked, italic: $('#ixI').checked };
+  const attrs = { term, sub: $('#ixS').value.trim() || null, see: opt === 'see' ? ($('#ixSee').value.trim() || null) : null, bm: opt === 'range' ? ($('#ixBm').value || null) : null, bold: $('#ixB').checked, italic: $('#ixI').checked, ixType: ($('#ixType').value.trim().slice(0, 1) || null) };
   if ($('#ixAll').checked) markAll(sel || term, attrs); else editor.chain().focus().insertContentAt(to, { type: 'indexEntry', attrs }).run();
 }
 function markAll(word, attrs) {
@@ -320,6 +320,7 @@ async function indexDialog() {
   const r = await dialog('Ευρετήριο', `<div class="grid2"><div><label>Τύπος</label><select id="idT"><option value="indent">Με εσοχές</option><option value="runin">Συνεχές</option></select></div><div><label>Στήλες</label><input type="number" id="idC" min="1" max="4" value="${c.cols}"></div>
     <div><label class="tg"><input type="checkbox" id="idR" ${c.right ? 'checked' : ''}> Δεξιά στοίχιση αριθμών σελίδων</label></div><div><label>Οδηγός στηλοθέτη</label><select id="idL"><option value="dots">.......</option><option value="dashes">-------</option><option value="line">_______</option><option value="none">(κανένας)</option></select></div>
     <div><label class="tg"><input type="checkbox" id="idH" ${c.headings ? 'checked' : ''}> Γράμματα-επικεφαλίδες (Α, Β, Γ…)</label></div><div><label>Γλώσσα ταξινόμησης</label><select id="idLang"><option value="el">Ελληνικά</option><option value="en">Αγγλικά</option></select></div></div>
+    <div class="grid2"><div><label>Ευρετήριο τύπου (γράμμα \\f)</label><input type="text" id="idF" maxlength="1" list="idFList" placeholder="κύριο ευρετήριο"><datalist id="idFList">${[...new Set((() => { const o = []; editor.state.doc.descendants((n) => { if (n.type.name === 'indexEntry' && n.attrs.ixType) o.push(n.attrs.ixType); }); return o; })())].map((x) => `<option value="${escHtml(x)}">`).join('')}</datalist></div><div><label>Τίτλος</label><input type="text" id="idTitle" placeholder="Ευρετήριο"></div></div>
     <div class="ms-row"><button type="button" class="pill sm" id="idMark">Σήμανση καταχώρισης…</button><button type="button" class="pill sm" id="idAuto">Αυτόματη σήμανση (αρχείο αντιστοιχίας)…</button></div>`,
   [{ label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }], (d) => {
     d.querySelector('#idT').value = c.type; d.querySelector('#idL').value = c.leader; d.querySelector('#idLang').value = c.lang || 'el';
@@ -329,8 +330,10 @@ async function indexDialog() {
   if (r !== 'ok') return;
   state.page.indexCfg = { type: $('#idT').value, cols: Math.max(1, +$('#idC').value || 2), right: $('#idR').checked, leader: $('#idL').value, headings: $('#idH').checked, lang: $('#idLang').value };
   setDirty(true);
-  let has = false; editor.state.doc.descendants((n) => { if (n.type.name === 'indexList') has = true; return !has; });
-  if (!has) ch().insertContent({ type: 'indexList' }).run(); else refresh();
+  const filter = $('#idF').value.trim().slice(0, 1) || null; const title = $('#idTitle').value.trim();
+  let at = null; editor.state.doc.descendants((n, pos) => { if (at == null && n.type.name === 'indexList' && (n.attrs.filter || null) === filter) at = pos; return at == null; });
+  if (at == null) ch().insertContent({ type: 'indexList', attrs: { filter, ...(title ? { title } : filter ? { title: `Ευρετήριο ${filter}` } : {}) } }).run();
+  else { const n = editor.state.doc.nodeAt(at); editor.view.dispatch(editor.state.tr.setNodeMarkup(at, undefined, { ...n.attrs, ...(title ? { title } : {}) })); refresh(); }
 }
 
 /* =================== Αναζήτηση (Wikipedia) =================== */

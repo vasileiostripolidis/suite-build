@@ -145,7 +145,11 @@ export async function htmlDocToDocx(json, page) {
         continue;
       }
       if (n.type === 'contentControl') { const i = lastCcs.length; lastCcs.push(n.attrs.cc || {}); out.push(new TextRun({ text: `\u2060CC${i}\u2060`, ...extra })); continue; }
-      if (n.type === 'indexEntry') continue;
+      if (n.type === 'indexEntry') {
+        const a = n.attrs || {}; const q = (t) => String(t || '').replace(/"/g, '\'\'');
+        if (a.kind === 'index' || !a.kind) out.push(new SimpleField(`XE "${q(a.term)}${a.sub ? ':' + q(a.sub) : ''}"${a.see ? ` \\t "Βλέπε ${q(a.see)}"` : ''}${a.bm ? ` \\r ${a.bm}` : ''}${a.bold ? ' \\b' : ''}${a.italic ? ' \\i' : ''}${a.ixType ? ` \\f "${q(a.ixType)}"` : ''}`, ''));
+        continue;
+      }
       if (n.type === 'mergeField') { out.push(new TextRun({ text: `«${n.attrs.name}»`, ...extra })); continue; }
       if (n.type === 'fileObject') { out.push(new TextRun({ text: `📎 ${n.attrs.caption || n.attrs.name}`, ...extra })); continue; }
       if (n.type === 'docField') {
@@ -319,8 +323,11 @@ export async function htmlDocToDocx(json, page) {
       }
       case 'indexList': case 'authoritiesList': {
         const kind = node.type === 'indexList' ? 'index' : 'authority';
-        const terms = [...new Set(indexTerms.filter((t) => t.kind === kind).map((t) => t.term))].sort((a, b) => a.localeCompare(b, 'el'));
-        return [new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(node.attrs?.title || (kind === 'index' ? 'Ευρετήριο' : 'Πίνακας πηγών'))] }), ...terms.map((t) => new Paragraph({ children: [new TextRun(t)] }))];
+        const flt = node.attrs?.filter || null;
+        const terms = [...new Set(indexTerms.filter((t) => t.kind === kind && (kind !== 'index' || (t.ixType || null) === flt)).map((t) => t.term + (t.sub ? ', ' + t.sub : '')))].sort((a, b) => a.localeCompare(b, 'el'));
+        const head = new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(node.attrs?.title || (kind === 'index' ? 'Ευρετήριο' : 'Πίνακας πηγών'))] });
+        if (kind === 'index') { const cfg = node.attrs?.cfg || page.indexCfg || {}; return [head, new Paragraph({ children: [new SimpleField(`INDEX \\c "${cfg.cols || 2}"${cfg.headings !== false ? ' \\h "A"' : ''}${flt ? ` \\f "${flt}"` : ''}${cfg.right ? ' \\e "\t"' : ''}`, terms.join('; ') || ' ')] })]; }
+        return [head, ...terms.map((t) => new Paragraph({ children: [new TextRun(t)] }))];
       }
       case 'tableOfFigures': {
         const out = [new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun('Πίνακας εικόνων')] })];

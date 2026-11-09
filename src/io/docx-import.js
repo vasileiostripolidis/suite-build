@@ -410,13 +410,21 @@ export async function docxToHtml(arrayBuffer) {
   // Returns {html, pageBreak}
   // Πεδία σώματος που έχουν νόημα ως ζωντανά πεδία στο DOC (τα TOC/PAGEREF/HYPERLINK μένουν ως κείμενο).
   const FIELD_OK = /^(DATE|TIME|CREATEDATE|SAVEDATE|PRINTDATE|EDITTIME|AUTHOR|TITLE|SUBJECT|KEYWORDS|COMMENTS|FILENAME|FILESIZE|NUMPAGES|NUMWORDS|NUMCHARS|PAGE|SECTION|SECTIONPAGES|SEQ|DOCPROPERTY|USERNAME|USERINITIALS|USERADDRESS|REVNUM|LASTSAVEDBY|TEMPLATE|=|IF|COMPARE|QUOTE|SYMBOL|STYLEREF|DISPLAYBARCODE|AUTONUM|LISTNUM|DOCVARIABLE)$/;
-  const fieldOk = (instr) => FIELD_OK.test((instr.trim().match(/^=|^\S+/) || [''])[0].toUpperCase()) || /^CITATION\s/i.test(instr.trim());
+  const fieldOk = (instr) => FIELD_OK.test((instr.trim().match(/^=|^\S+/) || [''])[0].toUpperCase()) || /^(CITATION|XE|INDEX)\b/i.test(instr.trim());
   const fieldSpan = (instr, resHtml, lock) => {
     const cm = instr.trim().match(/^CITATION\s+(\S+)(.*)$/i);
     if (cm) {
       const rest = cm[2]; const pg = rest.match(/\\p\s+("?)([^"\\]+)\1/); const more = [...rest.matchAll(/\\m\s+(\S+)/g)].map((m) => m[1]);
       return `<span data-citation="" data-src="${esc(cm[1])}"${pg ? ` data-pages="${esc(pg[2].trim())}"` : ''}${/\\n\b/.test(rest) ? ' data-no-author=""' : ''}${/\\y\b/.test(rest) ? ' data-no-year=""' : ''}${/\\t\b/.test(rest) ? ' data-no-title=""' : ''}${more.length ? ` data-more="${esc(JSON.stringify(more))}"` : ''}></span>`;
     }
+    const xe = instr.trim().match(/^XE\s+"([^"]*)"(.*)$/i);
+    if (xe) {
+      const [term, sub] = xe[1].split(':'); const rest = xe[2]; const g = (sw) => (rest.match(new RegExp('\\\\' + sw + '\\s+"([^"]*)"', 'i')) || [])[1];
+      const see = (g('t') || '').replace(/^(Βλέπε|See)\s+/i, ''); const f = g('f'); const rb = (rest.match(/\\r\s+(\S+)/i) || [])[1];
+      return `<span data-index-entry="" data-term="${esc(term.trim())}" data-kind="index"${sub ? ` data-sub="${esc(sub.trim())}"` : ''}${see ? ` data-see="${esc(see)}"` : ''}${f ? ` data-ix-type="${esc(f)}"` : ''}${rb ? ` data-bm="${esc(rb)}"` : ''}${/\\b\b/i.test(rest) ? ' data-bold=""' : ''}${/\\i\b/i.test(rest) ? ' data-italic=""' : ''}></span>`;
+    }
+    const ix = instr.trim().match(/^INDEX\b(.*)$/i);
+    if (ix) { const f = (ix[1].match(/\\f\s+"([^"]*)"/i) || [])[1]; return `</p><div data-index-list=""${f ? ` data-filter="${esc(f)}"` : ''}></div><p>`; }
     const code = instr.trim().replace(/\s+/g, ' '); const text = resHtml.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
     const kind = (code.match(/^=|^\S+/) || ['field'])[0].toLowerCase().replace(/[^a-z]/g, '') || 'formula';
     return `<span data-field="${kind}" data-code="${esc(code)}" data-result="${esc(text)}"${lock ? ' data-locked=""' : ''}>${esc(text)}</span>`;
@@ -462,6 +470,7 @@ export async function docxToHtml(arrayBuffer) {
                 else if (t === 'end' && st.length) {
                   const f = st.pop();
                   if (f.mark != null && f.mark <= out.length && st.length === 0 && fieldOk(f.instr)) { const res = out.slice(f.mark); out = out.slice(0, f.mark) + fieldSpan(f.instr, res, f.lock); }
+                  else if (f.mark == null && st.length === 0 && /^\s*(XE|TA|TC)\b/i.test(f.instr)) out += fieldSpan(f.instr, '', f.lock);
                 }
                 break;
               }
