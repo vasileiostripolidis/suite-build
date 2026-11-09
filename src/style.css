@@ -1862,3 +1862,14 @@ body:not(.outline-view) .ProseMirror .subdoc { border-color: transparent; paddin
 #sigPane .sp-item { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border, #eee); font-size: 12px; } #sigPane .sp-item > div { flex: 1; }
 table.kv td { padding: 2px 8px 2px 0; vertical-align: top; font-size: 12px; } table.kv td:first-child { color: #666; white-space: nowrap; }
 @media print { .pl-widow { visibility: hidden; } }
+/* επεξεργαστής Visual Basic */
+.vbe { position: fixed; inset: 60px 40px 40px; background: var(--surface); border: 1px solid var(--border-2); border-radius: 6px; box-shadow: var(--shadow-lg); z-index: 1500; display: flex; flex-direction: column; }
+.vbe-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.vbe-head .grow { flex: 1; }
+.vbe-body { flex: 1; display: flex; min-height: 0; }
+.vbe-side { width: 200px; border-right: 1px solid var(--border); padding: 8px; overflow: auto; }
+.vbe-mod { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 5px 6px; border-radius: 4px; cursor: pointer; }
+.vbe-mod.on, .vbe-mod:hover { background: var(--accent-soft); }
+.vbe-main { flex: 1; display: flex; flex-direction: column; padding: 8px; gap: 4px; min-width: 0; }
+#vbeCode { flex: 1; font: 13px/1.45 Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace; border: 1px solid var(--border-2); border-radius: 4px; padding: 8px; resize: none; tab-size: 4; white-space: pre; color: var(--text); background: var(--surface); user-select: text; }
+#vbeImm { height: 90px; margin: 0; overflow: auto; font: 12px Consolas, "DejaVu Sans Mono", monospace; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 6px; user-select: text; }

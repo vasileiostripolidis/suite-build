@@ -244,7 +244,8 @@ export async function serialize(name, formatId) {
   if (id === 'xml') return (await F()).docxToFlatXml(out);
   if (id === 'strict') return (await import('../io/formats2.js')).transitionalToStrict(out);
   if (['docm', 'dotx', 'dotm'].includes(id)) out = await (await F()).docxAs(out, id);
-  if (['docm', 'dotm'].includes(id)) out = await (await import('./partB6.js')).injectVba(out);
+  if (['docm', 'dotm'].includes(id)) { await (await import('../vba/macros.js')).beforeSave(id); out = await (await import('./partB6.js')).injectVba(out); }
+  else if (['docx', 'dotx', 'strict'].includes(id)) (await import('../vba/macros.js')).beforeSave(id);
   return (await import('./sec20.js')).encryptIfNeeded(out);
 }
 

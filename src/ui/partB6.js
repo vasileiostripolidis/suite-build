@@ -76,8 +76,17 @@ export async function pdfPost(path, opts, marks = []) {
   if (opts.openAfter) (await import('../core/platform.js')).openUrl(path);
 }
 
-/* =================== VBA (.docm) — διατήρηση, ποτέ εκτέλεση =================== */
-let vba = null;
+/* =================== VBA (.docm): διατήρηση του έργου κατά την αποθήκευση =================== */
+let vba = null; let vbaPromise = Promise.resolve();
+export const vbaLoaded = () => vbaPromise;
+/** Το τρέχον vbaProject.bin (αν υπάρχει). */
+export function getVbaBin() { if (!vba) return null; return vba.parts['word/' + vba.target] || null; }
+/** Αντικαθιστά/δημιουργεί το έργο VBA που θα γραφτεί στο .docm. */
+export function setVbaBin(bin) {
+  if (!bin) { vba = null; return; }
+  if (!vba) vba = { parts: {}, target: 'vbaProject.bin', cts: ['<Override PartName="/word/vbaProject.bin" ContentType="application/vnd.ms-office.vbaProject"/>'] };
+  vba.parts['word/' + vba.target] = bin;
+}
 const VBA_REL = 'http://schemas.microsoft.com/office/2006/relationships/vbaProject';
 async function captureVba(data, name) {
   vba = null; if (!/\.(docm|dotm)$/i.test(name || '') || !data) return;
@@ -254,7 +263,7 @@ function recovery() {
 }
 
 export function init() {
-  window.addEventListener('doc-opened', (e) => captureVba(e.detail?.data, e.detail?.name));
+  window.addEventListener('doc-opened', (e) => { vbaPromise = captureVba(e.detail?.data, e.detail?.name); });
   window.addEventListener('doc-new', () => { vba = null; });
   qatMenu(); shortcuts(); normalDefaults(); recovery();
   Object.assign(commands, { pdfOptions });

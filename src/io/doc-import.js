@@ -1,7 +1,7 @@
 // Ανάγνωση παλιών αρχείων Word 97–2003 (.doc): κείμενο, παράγραφοι, πίνακες, επικεφαλίδες και μορφοποίηση χαρακτήρων/παραγράφων.
 // Υλοποίηση των ανοιχτών προδιαγραφών [MS-CFB] και [MS-DOC].
 
-function readCFB(buf) {
+export function readCFB(buf) {
   const dv = new DataView(buf);
   const sig = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
   const u8 = new Uint8Array(buf);
@@ -55,7 +55,7 @@ function readCFB(buf) {
   const mdv = new DataView(miniFatData.buffer, miniFatData.byteOffset, miniFatData.byteLength);
   const miniFat = []; for (let i = 0; i + 4 <= miniFatData.length; i += 4) miniFat.push(mdv.getUint32(i, true));
 
-  return (name) => {
+  const get = (name) => {
     const e = entries.find((x) => x.name === name && x.type === 2);
     if (!e) return null;
     if (e.size >= cutoff) return readChain(e.start, e.size);
@@ -68,6 +68,8 @@ function readCFB(buf) {
     }
     return out;
   };
+  get.entries = entries;
+  return get;
 }
 
 const CP1252 = { 0x80: '€', 0x82: '‚', 0x83: 'ƒ', 0x84: '„', 0x85: '…', 0x86: '†', 0x87: '‡', 0x88: 'ˆ', 0x89: '‰', 0x8a: 'Š', 0x8b: '‹', 0x8c: 'Œ', 0x8e: 'Ž', 0x91: '‘', 0x92: '’', 0x93: '“', 0x94: '”', 0x95: '•', 0x96: '–', 0x97: '—', 0x98: '˜', 0x99: '™', 0x9a: 'š', 0x9b: '›', 0x9c: 'œ', 0x9e: 'ž', 0x9f: 'Ÿ' };

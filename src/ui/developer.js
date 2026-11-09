@@ -124,7 +124,8 @@ function recordStop() {
   if (!r?.steps.length) return toast('Δεν καταγράφηκαν βήματα.');
   // ένωση διαδοχικών κειμένων
   const steps = []; for (const s of r.steps) { const last = steps[steps.length - 1]; if (s.text != null && last?.text != null) last.text += s.text; else steps.push(s); }
-  store.set('docMacros', [...macros().filter((m) => m.name !== r.name), { ...r, steps }]); renderQat(); toast(`Η ενέργεια «${escHtml(r.name)}» αποθηκεύτηκε (${steps.length} βήματα).`);
+  store.set('docMacros', [...macros().filter((m) => m.name !== r.name), { ...r, steps }]); renderQat();
+  import('../vba/macros.js').then((V) => V.addRecorded(r.name, steps)); toast(`Η ενέργεια «${escHtml(r.name)}» αποθηκεύτηκε (${steps.length} βήματα).`);
 }
 const SKIP_CMDS = new Set(['macroRecord', 'macros', 'macroRun', 'devMenu', 'undo', 'redo']);
 export async function runMacro(m) {
