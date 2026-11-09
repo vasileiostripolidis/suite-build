@@ -191,6 +191,7 @@ export const SAVE_FORMATS = [
   { id: 'docm', ext: 'docm', name: 'Έγγραφο Word με δυνατότητα μακροεντολών (*.docm)', desc: 'Όπως το .docx, για έγγραφα με μακροεντολές (το DOC δεν εκτελεί μακροεντολές).', read: true },
   { id: 'dotx', ext: 'dotx', name: 'Πρότυπο Word (*.dotx)', desc: 'Πρότυπο για νέα έγγραφα.', read: true },
   { id: 'dotm', ext: 'dotm', name: 'Πρότυπο Word με δυνατότητα μακροεντολών (*.dotm)', desc: 'Πρότυπο με μακροεντολές.', read: true },
+  { id: 'xps', ext: 'xps', name: 'Έγγραφο XPS (*.xps)', desc: 'Σταθερή διάταξη σελίδων για το Πρόγραμμα προβολής XPS των Windows· φαίνεται όπως στην εκτύπωση.' },
   { id: 'pdf', ext: 'pdf', name: 'PDF (*.pdf)', desc: 'Για αποστολή και εκτύπωση· φαίνεται ίδιο σε κάθε υπολογιστή.' },
   { id: 'mht', ext: 'mht', name: 'Ιστοσελίδα μονού αρχείου (*.mht; *.mhtml)', desc: 'Η σελίδα και οι εικόνες της σε ένα αρχείο.', read: true },
   { id: 'html', ext: 'htm', name: 'Ιστοσελίδα (*.htm; *.html)', desc: 'Για δημοσίευση στο διαδίκτυο.', read: true },
@@ -219,6 +220,7 @@ export async function serialize(name, formatId) {
   if (id === 'mht') { const f = await F(); return f.htmlToMht(f.htmlPage(editor.getHTML(), title)); }
   if (id === 'rtf') return (await F()).jsonToRtf(editor.getJSON(), pageForExport());
   if (id === 'odt') return (await F()).jsonToOdt(editor.getJSON(), pageForExport());
+  if (id === 'xps') return (await import('../io/xps.js')).buildXps(editor, state.page.props || {});
   const { htmlDocToDocx } = await import('../io/docx-export.js');
   const blob = await htmlDocToDocx(editor.getJSON(), pageForExport());
   const { patchDocx } = await import('../io/docprops.js');
@@ -258,6 +260,7 @@ async function savePdf(path, name) {
 /** Αποθήκευση με επιλεγμένο τύπο. Με `copy`, γράφεται αντίγραφο και το τρέχον έγγραφο κρατά το όνομά του. */
 export async function saveWithFormat(formatId, baseName, { copy = false } = {}) {
   const f = SAVE_FORMATS.find((x) => x.id === formatId) || SAVE_FORMATS[0];
+  if (f.id === 'xps') copy = true; // εξαγωγή: το τρέχον έγγραφο κρατά το όνομα και τη μορφή του
   const name = `${(baseName || 'Έγγραφο').replace(/[\\/:*?"<>|]/g, '_')}.${f.ext}`;
   try {
     let path = null;
