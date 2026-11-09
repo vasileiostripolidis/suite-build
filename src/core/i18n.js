@@ -32,6 +32,7 @@ const skip = (el) => !el || (el.closest && el.closest(SKIP));
 function textNode(n) { const p = n.parentElement; if (skip(p)) return; const v = n.nodeValue; if (!GREEK.test(v)) return; const t = tr(v); if (t !== v) n.nodeValue = t; }
 function element(el) {
   if (skip(el)) return;
+  if (el.dataset?.en && el.textContent !== el.dataset.en) { el.textContent = el.dataset.en; return; }
   for (const a of ATTRS) { const v = el.getAttribute?.(a); if (v && GREEK.test(v)) { const t = tr(v); if (t !== v) el.setAttribute(a, t); } }
   if (el.tagName === 'INPUT' && (el.type === 'button' || el.type === 'submit') && GREEK.test(el.value)) el.value = tr(el.value);
 }
