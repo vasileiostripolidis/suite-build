@@ -88,6 +88,7 @@ export function applyPage() {
   commands.refsSync?.();
   refreshStyles();
   setTimeout(() => { setZoom(state.zoom); layoutPageBreaks(editor); refreshStatus(); }, 50);
+  window.__docNotifyPage?.();
 }
 export function setZoom(z) {
   state.zoom = Math.max(30, Math.min(300, Math.round(z / 10) * 10));

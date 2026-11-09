@@ -424,6 +424,7 @@ export function init() {
   setInterval(() => {
     if (!state.dirty || docVersion === draftVersion || !store.get('recovery', true)) return;
     draftVersion = docVersion;
+    if (location.search.includes('docview=')) return;
     store.set('draft', { html: editor.getHTML(), name: state.name, path: state.path, page: state.page, at: Date.now() });
   }, 5000);
   commands.closeDoc = () => newDoc();
