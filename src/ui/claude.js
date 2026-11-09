@@ -127,8 +127,38 @@ function applyEdit(obj, ctx) {
 
 /* ---------- αποστολή ---------- */
 function mode() { return store.get('claudeMode', 'edit'); }
+async function agentSend(prompt) {
+  const { agentDocHtml, applyAgentEdits, AGENT_SYSTEM } = await import('./agent.js');
+  addMsg('me', prompt); const prog = addMsg('bot thinking', 'Ο πράκτορας ξεκινά…');
+  $('#claudeSendBtn').disabled = true; const ac = new AbortController(); claude.busy = ac; $('#claudeStop').hidden = false;
+  const tc = editor.storage.trackChanges; const wasTc = tc.enabled; if (store.get('claudeTrack', false)) tc.enabled = true;
+  const conv = []; let steps = 0; let total = 0;
+  try {
+    for (let step = 1; step <= 6; step++) {
+      const { html, keep } = agentDocHtml();
+      const comments = listComments(editor.state.doc).map((c) => `- id=${c.id}: ${c.text}`).join('\n');
+      const user = step === 1 ? `Εργασία: ${prompt}\n\nΈγγραφο:\n${html}${comments ? `\n\nΣχόλια:\n${comments}` : ''}` : `Βήμα ${step}. Το έγγραφο μετά τις αλλαγές σου:\n${html}\nΣυνέχισε την εργασία ή απάντησε με "continue": false αν τελείωσε.`;
+      conv.push({ role: 'user', content: user });
+      prog.textContent = `Βήμα ${step}: σκέφτομαι…`;
+      const out = await streamClaude(AGENT_SYSTEM, conv.slice(-6), (t) => { prog.textContent = `Βήμα ${step}: γράφω… (${t.length.toLocaleString('el-GR')} χαρακτήρες)`; }, 16000, ac.signal);
+      let obj; try { obj = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); } catch { obj = { reply: out, edits: [], continue: false }; }
+      conv.push({ role: 'assistant', content: out });
+      const n = applyAgentEdits(Array.isArray(obj.edits) ? obj.edits : [], keep); total += n;
+      const done = await applyOps(Array.isArray(obj.ops) ? obj.ops : []);
+      steps = step;
+      const m = addMsg('bot', `Βήμα ${step}: ${obj.reply || 'Έγινε.'}`); linkCitations(m);
+      if (n || done.length) appliedNote(m, [...(n ? [`${n} αλλαγές μπλοκ`] : []), ...done]);
+      if (!obj.continue) break;
+    }
+    prog.remove();
+    addMsg('bot', `✓ Ο πράκτορας ολοκλήρωσε σε ${steps} ${steps === 1 ? 'βήμα' : 'βήματα'} (${total} αλλαγές). Τα ειδικά στοιχεία του εγγράφου διατηρήθηκαν. Ctrl+Z για αναίρεση κάθε βήματος.`);
+    claude.history.push({ role: 'user', content: prompt }, { role: 'assistant', content: `Ολοκληρώθηκε η εργασία σε ${steps} βήματα.` });
+  } catch (e) { prog.remove(); addMsg('err', e.name === 'AbortError' ? 'Διακόπηκε.' : (e.message || String(e))); }
+  finally { tc.enabled = wasTc; $('#claudeSendBtn').disabled = false; claude.busy = null; $('#claudeStop').hidden = true; }
+}
 async function claudeSend(promptText, extra = {}) {
   const prompt = (promptText ?? $('#claudePrompt').value).trim(); if (!prompt) return;
+  if (mode() === 'agent' && !extra.silent) { if (promptText == null) $('#claudePrompt').value = ''; return agentSend(prompt); }
   if (promptText == null) $('#claudePrompt').value = '';
   if (!extra.silent) addMsg('me', prompt + (claude.attachments.length ? `\n📎 ${claude.attachments.map((a) => a.name).join(', ')}` : ''));
   const prog = addMsg('bot thinking', 'Διαβάζω το έγγραφο…');
@@ -292,7 +322,7 @@ export function init() {
   // νέα στοιχεία στο παράθυρο
   $('.claude-chips')?.insertAdjacentHTML('beforeend', '<button data-cl="coach">Συμβουλές γραφής</button><button data-cl="image">Εικόνα (SVG)</button><button data-cl="transcript">Απομαγνητοφώνηση → έγγραφο</button><button data-cl="summaryCite">Περίληψη με παραπομπές</button>');
   $('.claude-chips')?.addEventListener('click', (e) => { const b = e.target.closest('[data-cl]'); if (!b) return; ({ coach: coaching, image: aiImage, transcript: transcriptToDoc, summaryCite: () => claudeSend('Γράψε περίληψη του εγγράφου σε 5–8 κουκκίδες, με παραπομπές [¶n] στις παραγράφους από όπου προκύπτει κάθε σημείο. Μην αλλάξεις το έγγραφο.') })[b.dataset.cl]?.(); });
-  $('.claude-input')?.insertAdjacentHTML('afterbegin', `<div class="claude-bar"><select id="claudeMode" class="select" title="Τι επιτρέπεται στο Claude"><option value="edit">Να επιτρέπεται η επεξεργασία</option><option value="chat">Μόνο συνομιλία</option></select><label class="tg small" title="Εμφάνιση πρότασης πριν από την εφαρμογή"><input type="checkbox" id="claudePrev" ${store.get('claudePreview', true) ? 'checked' : ''}> Προεπισκόπηση</label><button class="btn sm" id="claudeAttBtn" title="Αναφορά σε αρχείο του υπολογιστή (ή πληκτρολόγησε /)">📎</button><button class="pill sm" id="claudeStop" hidden>Διακοπή</button></div>`);
+  $('.claude-input')?.insertAdjacentHTML('afterbegin', `<div class="claude-bar"><select id="claudeMode" class="select" title="Τι επιτρέπεται στο Claude"><option value="edit">Να επιτρέπεται η επεξεργασία</option><option value="chat">Μόνο συνομιλία</option><option value="agent">Λειτουργία πράκτορα (πολλά βήματα)</option></select><label class="tg small" title="Εμφάνιση πρότασης πριν από την εφαρμογή"><input type="checkbox" id="claudePrev" ${store.get('claudePreview', true) ? 'checked' : ''}> Προεπισκόπηση</label><button class="btn sm" id="claudeAttBtn" title="Αναφορά σε αρχείο του υπολογιστή (ή πληκτρολόγησε /)">📎</button><button class="pill sm" id="claudeStop" hidden>Διακοπή</button></div>`);
   $('#claudeMode').value = mode(); $('#claudeMode').onchange = (e) => store.set('claudeMode', e.target.value);
   $('#claudePrev').onchange = (e) => store.set('claudePreview', e.target.checked);
   $('#claudeAttBtn').onclick = attachFile; $('#claudeStop').onclick = () => claude.busy?.abort();
