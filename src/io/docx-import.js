@@ -410,7 +410,7 @@ export async function docxToHtml(arrayBuffer) {
   // Returns {html, pageBreak}
   // Πεδία σώματος που έχουν νόημα ως ζωντανά πεδία στο DOC (τα TOC/PAGEREF/HYPERLINK μένουν ως κείμενο).
   const FIELD_OK = /^(DATE|TIME|CREATEDATE|SAVEDATE|PRINTDATE|EDITTIME|AUTHOR|TITLE|SUBJECT|KEYWORDS|COMMENTS|FILENAME|FILESIZE|NUMPAGES|NUMWORDS|NUMCHARS|PAGE|SECTION|SECTIONPAGES|SEQ|DOCPROPERTY|USERNAME|USERINITIALS|USERADDRESS|REVNUM|LASTSAVEDBY|TEMPLATE|=|IF|COMPARE|QUOTE|SYMBOL|STYLEREF|DISPLAYBARCODE|AUTONUM|LISTNUM|DOCVARIABLE)$/;
-  const fieldOk = (instr) => FIELD_OK.test((instr.trim().match(/^=|^\S+/) || [''])[0].toUpperCase()) || /^(CITATION|XE|INDEX)\b/i.test(instr.trim());
+  const fieldOk = (instr) => FIELD_OK.test((instr.trim().match(/^=|^\S+/) || [''])[0].toUpperCase()) || /^(CITATION|XE|INDEX|TA|TOA)\b/i.test(instr.trim());
   const fieldSpan = (instr, resHtml, lock) => {
     const cm = instr.trim().match(/^CITATION\s+(\S+)(.*)$/i);
     if (cm) {
@@ -423,6 +423,10 @@ export async function docxToHtml(arrayBuffer) {
       const see = (g('t') || '').replace(/^(Βλέπε|See)\s+/i, ''); const f = g('f'); const rb = (rest.match(/\\r\s+(\S+)/i) || [])[1];
       return `<span data-index-entry="" data-term="${esc(term.trim())}" data-kind="index"${sub ? ` data-sub="${esc(sub.trim())}"` : ''}${see ? ` data-see="${esc(see)}"` : ''}${f ? ` data-ix-type="${esc(f)}"` : ''}${rb ? ` data-bm="${esc(rb)}"` : ''}${/\\b\b/i.test(rest) ? ' data-bold=""' : ''}${/\\i\b/i.test(rest) ? ' data-italic=""' : ''}></span>`;
     }
+    const ta = instr.trim().match(/^TA\b(.*)$/i);
+    if (ta) { const g = (sw) => (ta[1].match(new RegExp('\\\\' + sw + '\\s+"([^"]*)"', 'i')) || [])[1]; const c = (ta[1].match(/\\c\s+"?(\d+)"?/i) || [])[1] || '1'; return `<span data-index-entry="" data-kind="authority" data-term="${esc(g('l') || '')}"${g('s') ? ` data-short="${esc(g('s'))}"` : ''} data-cat="${esc(c)}"></span>`; }
+    const toa = instr.trim().match(/^TOA\b(.*)$/i);
+    if (toa) { const c = (toa[1].match(/\\c\s+"?(\d+)"?/i) || [])[1]; return `</p><div data-authorities=""${c ? ` data-cat="${esc(c)}"` : ''}${/\\p\b/i.test(toa[1]) ? '' : ' data-passim="false"'}></div><p>`; }
     const ix = instr.trim().match(/^INDEX\b(.*)$/i);
     if (ix) { const f = (ix[1].match(/\\f\s+"([^"]*)"/i) || [])[1]; return `</p><div data-index-list=""${f ? ` data-filter="${esc(f)}"` : ''}></div><p>`; }
     const code = instr.trim().replace(/\s+/g, ' '); const text = resHtml.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');

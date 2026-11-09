@@ -1826,3 +1826,6 @@ body.fn-page .ProseMirror .footnotes > hr:first-child, body.fn-page .ProseMirror
 .ProseMirror tr.tc-row-del > td, .ProseMirror tr.tc-row-del > th { background: rgba(229,72,77,.10) !important; }
 .markup-final .ProseMirror tr.tc-row-del { display: none; }
 @media print { .markup-final .ProseMirror p.tc-para-ins::after, .ProseMirror p.tc-para-del::after { content: none; } }
+.toa .toa-cat { font-weight: 700; margin: 10pt 0 4pt; }
+.toa .ix { display: flex; gap: 4px; } .toa .ix .dots { flex: 1; border-bottom: 1px dotted #999; margin-bottom: 4px; }
+.toa.ix-lead-none .ix .dots { border: 0; } .toa.ix-lead-dashes .ix .dots { border-bottom-style: dashed; } .toa.ix-lead-line .ix .dots { border-bottom-style: solid; }

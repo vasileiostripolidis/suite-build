@@ -1,4 +1,5 @@
 // Αναφορές: πίνακας περιεχομένων, υποσημειώσεις, παραπομπές, λεζάντες, ευρετήριο.
+import { TOA_CATS, authorities, toaCfg } from '../editor/references.js';
 import { $, $$, ch, commands, escHtml, state } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, gotoPos, setDirty, toast } from '../app/ui.js';
@@ -108,12 +109,7 @@ export function init() {
       } else editor.chain().focus().insertContentAt(to, { type: 'indexEntry', attrs: { term } }).run();
     },
     insertIndex: () => ch().insertContent({ type: 'indexList' }).run(),
-    markAuthority: async () => {
-      const { from, to, empty } = editor.state.selection;
-      const r = await dialog('Σήμανση πηγής', `<label>Πηγή (π.χ. ν. 4624/2019, απόφαση ΣτΕ 123/2020)</label><input type="text" id="taT" value="${escHtml(empty ? '' : editor.state.doc.textBetween(from, to, ' '))}">`, [{ label: 'Άκυρο', value: 'cancel' }, { label: 'Σήμανση', value: 'ok', primary: true }]);
-      const term = $('#taT')?.value.trim(); if (r === 'ok' && term) editor.chain().focus().insertContentAt(to, { type: 'indexEntry', attrs: { term, kind: 'authority' } }).run();
-    },
-    insertAuthorities: () => ch().insertContent({ type: 'authoritiesList' }).run(),
+    markAuthority: () => markAuthorityDialog(), insertAuthorities: () => authoritiesDialog(), toaCategories: () => toaCategories(),
   });
   commands.citePlaceholder = async () => {
     closeMenus();
@@ -123,3 +119,59 @@ export function init() {
   $('#citeStyle').addEventListener('change', (e) => { state.page.design.citeStyle = e.target.value; citeCfg.style = e.target.value; editor.emit('citeStyle'); setDirty(true); });
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-bib]'); if (b) { closeMenus(); ch().insertContent({ type: 'bibliography', attrs: { title: b.dataset.bib } }).run(); } });
 }
+
+/* =================== Πίνακας πηγών δικαίου =================== */
+const CITE_RE = /(?:(?<![\p{L}\p{N}])(?:ν\.|Ν\.|π\.δ\.|Π\.Δ\.|ΑΠ|ΣτΕ|ΕλΣυν|ΜΠρ\w*|ΠΠρ\w*|ΕφΑθ|ΕφΘεσ|ΑΕΔ|Ολ\s?ΑΠ|άρθρ(?:ο|α)|αρ\.|ΚΥΑ|Υ\.Α\.|Οδηγία|Κανονισμ(?:ός|ού)|ΔΕΕ|ΕΔΔΑ|v\.|U\.S\.C\.|§)\s*[\w./()-]*\d[\w./()-]*)/u;
+function catsList() { return state.page.toaCats?.length ? state.page.toaCats : TOA_CATS; }
+async function toaCategories() {
+  const cur = [...catsList()];
+  const r = await dialog('Επεξεργασία κατηγοριών', `<p class="muted small">Οι κατηγορίες 1–16 του πίνακα πηγών. Άλλαξε το όνομα όπου χρειάζεται.</p><div class="grid2">${cur.map((c, i) => `<div><label>${i + 1}</label><input type="text" data-tc="${i}" value="${escHtml(c)}"></div>`).join('')}</div>`, [{ label: 'Επαναφορά', value: 'reset' }, { label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }]);
+  if (r === 'reset') state.page.toaCats = null;
+  else if (r === 'ok') state.page.toaCats = [...document.querySelectorAll('[data-tc]')].map((i) => i.value.trim() || TOA_CATS[+i.dataset.tc]);
+  else return;
+  setDirty(true); editor.view.dispatch(editor.state.tr.setMeta('tocRefresh', true));
+}
+function findNextCitation(from) {
+  let found = null;
+  editor.state.doc.descendants((n, pos) => { if (found || !n.isText) return !found; const t = n.text; const re = new RegExp(CITE_RE.source, 'gu'); let m; while ((m = re.exec(t))) { const a = pos + m.index; if (a >= from) { found = { from: a, to: a + m[0].length }; break; } } return !found; });
+  return found;
+}
+async function markAuthorityDialog() {
+  closeMenus();
+  const { from, to, empty } = editor.state.selection; let sel = empty ? '' : editor.state.doc.textBetween(from, to, ' ');
+  const known = authorities(editor.state.doc, editor);
+  const r = await dialog('Σήμανση παραπομπής', `<label>Επιλεγμένο κείμενο</label><textarea id="taSel" rows="2">${escHtml(sel)}</textarea>
+    <div class="grid2"><div><label>Κατηγορία</label><select id="taCat">${catsList().map((c, i) => `<option value="${i + 1}">${escHtml(c)}</option>`).join('')}</select></div><div><label>Σύντομη παραπομπή</label><input type="text" id="taShort" value="${escHtml(sel)}" list="taShorts"><datalist id="taShorts">${known.map((k) => `<option value="${escHtml(k.short || k.term)}">`).join('')}</datalist></div></div>
+    <label>Πλήρης παραπομπή</label><input type="text" id="taLong" value="${escHtml(sel)}">
+    <div class="ms-row"><button type="button" class="pill sm" id="taNext">Επόμενη παραπομπή</button><button type="button" class="pill sm" id="taCats">Κατηγορίες…</button></div>
+    <p class="muted small">«Σήμανση όλων» σημαίνει κάθε εμφάνιση της σύντομης και της πλήρους παραπομπής.</p>`,
+  [{ label: 'Κλείσιμο', value: 'cancel' }, { label: 'Σήμανση όλων', value: 'all' }, { label: 'Σήμανση', value: 'ok', primary: true }], (d) => {
+    d.querySelector('#taShort').addEventListener('input', (e) => { const k = known.find((x) => (x.short || x.term) === e.target.value); if (k) { d.querySelector('#taLong').value = k.term; d.querySelector('#taCat').value = k.cat; } });
+    d.querySelector('#taNext').onclick = () => { const f = findNextCitation(editor.state.selection.to); if (!f) return toast('Δεν βρέθηκε άλλη παραπομπή.'); editor.chain().setTextSelection(f).scrollIntoView().run(); const t = editor.state.doc.textBetween(f.from, f.to, ' '); d.querySelector('#taSel').value = t; d.querySelector('#taShort').value = t; d.querySelector('#taLong').value = t; };
+    d.querySelector('#taCats').onclick = () => { d.close('cancel'); setTimeout(toaCategories, 50); };
+  });
+  if (r !== 'ok' && r !== 'all') return;
+  const long = $('#taLong').value.trim(); const short = $('#taShort').value.trim() || long; const cat = $('#taCat').value; if (!long) return;
+  const at = editor.state.selection.to;
+  if (r === 'ok') { const first = !authorities(editor.state.doc, editor).some((k) => k.term === long); editor.chain().focus().insertContentAt(at, { type: 'indexEntry', attrs: { kind: 'authority', term: first ? long : '', short, cat } }).run(); return; }
+  // σήμανση όλων: η πρώτη εμφάνιση παίρνει την πλήρη παραπομπή, οι επόμενες τη σύντομη
+  const words = [...new Set([long, short])]; const hits = [];
+  editor.state.doc.descendants((n, pos) => { if (!n.isText) return; for (const w of words) { let i = n.text.indexOf(w); while (i >= 0) { hits.push(pos + i + w.length); i = n.text.indexOf(w, i + 1); } } });
+  const already = new Set(); editor.state.doc.descendants((n, pos) => { if (n.type.name === 'indexEntry' && n.attrs.kind === 'authority') already.add(pos); });
+  const uniq = [...new Set(hits)].filter((p) => !already.has(p)).sort((a, b) => a - b); const tr = editor.state.tr; let firstDone = authorities(editor.state.doc, editor).some((k) => k.term === long);
+  const ins = uniq.map((p) => { const a = { kind: 'authority', term: firstDone ? '' : long, short, cat }; firstDone = true; return [p, a]; });
+  for (const [p, a] of ins.reverse()) tr.insert(p, editor.schema.nodes.indexEntry.create(a));
+  editor.view.dispatch(tr); toast(`Σημάνθηκαν ${uniq.length} εμφανίσεις.`);
+}
+async function authoritiesDialog() {
+  closeMenus();
+  const r = await dialog('Πίνακας πηγών', `<div class="grid2"><div><label>Κατηγορία</label><select id="toaCat"><option value="">Όλες</option>${catsList().map((c, i) => `<option value="${i + 1}">${escHtml(c)}</option>`).join('')}</select></div>
+    <div><label>Οδηγός στηλοθέτη</label><select id="toaLead"><option value="dots">.......</option><option value="dashes">-------</option><option value="line">_______</option><option value="none">(κανένας)</option></select></div></div>
+    <label class="tg"><input type="checkbox" id="toaPassim" checked> Χρήση «passim» (5 ή περισσότερες σελίδες)</label>
+    <div class="ms-row"><button type="button" class="pill sm" id="toaMark">Σήμανση παραπομπής…</button><button type="button" class="pill sm" id="toaCats">Κατηγορίες…</button></div>`,
+  [{ label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }], (d) => { d.querySelector('#toaMark').onclick = () => d.close('mark'); d.querySelector('#toaCats').onclick = () => d.close('cats'); });
+  if (r === 'mark') return markAuthorityDialog(); if (r === 'cats') return toaCategories(); if (r !== 'ok') return;
+  ch().insertContent({ type: 'authoritiesList', attrs: { cat: $('#toaCat').value || null, passim: $('#toaPassim').checked, leader: $('#toaLead').value } }).run();
+}
+
+toaCfg.cats = () => catsList();

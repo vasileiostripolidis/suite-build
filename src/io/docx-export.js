@@ -147,6 +147,7 @@ export async function htmlDocToDocx(json, page) {
       if (n.type === 'contentControl') { const i = lastCcs.length; lastCcs.push(n.attrs.cc || {}); out.push(new TextRun({ text: `\u2060CC${i}\u2060`, ...extra })); continue; }
       if (n.type === 'indexEntry') {
         const a = n.attrs || {}; const q = (t) => String(t || '').replace(/"/g, '\'\'');
+        if (a.kind === 'authority') { out.push(new SimpleField(`TA${a.term ? ` \\l "${q(a.term)}"` : ''}${a.short ? ` \\s "${q(a.short)}"` : ''} \\c ${a.cat || 1}`, '')); continue; }
         if (a.kind === 'index' || !a.kind) out.push(new SimpleField(`XE "${q(a.term)}${a.sub ? ':' + q(a.sub) : ''}"${a.see ? ` \\t "Βλέπε ${q(a.see)}"` : ''}${a.bm ? ` \\r ${a.bm}` : ''}${a.bold ? ' \\b' : ''}${a.italic ? ' \\i' : ''}${a.ixType ? ` \\f "${q(a.ixType)}"` : ''}`, ''));
         continue;
       }
@@ -327,7 +328,16 @@ export async function htmlDocToDocx(json, page) {
         const terms = [...new Set(indexTerms.filter((t) => t.kind === kind && (kind !== 'index' || (t.ixType || null) === flt)).map((t) => t.term + (t.sub ? ', ' + t.sub : '')))].sort((a, b) => a.localeCompare(b, 'el'));
         const head = new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(node.attrs?.title || (kind === 'index' ? 'Ευρετήριο' : 'Πίνακας πηγών'))] });
         if (kind === 'index') { const cfg = node.attrs?.cfg || page.indexCfg || {}; return [head, new Paragraph({ children: [new SimpleField(`INDEX \\c "${cfg.cols || 2}"${cfg.headings !== false ? ' \\h "A"' : ''}${flt ? ` \\f "${flt}"` : ''}${cfg.right ? ' \\e "\t"' : ''}`, terms.join('; ') || ' ')] })]; }
-        return [head, ...terms.map((t) => new Paragraph({ children: [new TextRun(t)] }))];
+        // πίνακας πηγών: ένα πεδίο TOA ανά κατηγορία (το Word το ενημερώνει)
+        const tas = indexTerms.filter((t) => t.kind === 'authority'); const cats = page.toaCats?.length ? page.toaCats : ['Νομολογία', 'Νόμοι', 'Άλλες πηγές', 'Κανονισμοί', 'Συμβάσεις', 'Σύνταγμα'];
+        const used = node.attrs?.cat ? [String(node.attrs.cat)] : [...new Set(tas.map((t) => String(t.cat || 1)))].sort((a, b) => a - b);
+        const out = [head];
+        for (const c of used) {
+          const names = [...new Set(tas.filter((t) => String(t.cat || 1) === c && t.term).map((t) => t.term))].sort((x, y) => x.localeCompare(y, 'el'));
+          out.push(new Paragraph({ children: [new TextRun({ text: cats[+c - 1] || 'Κατηγορία ' + c, bold: true })] }));
+          out.push(new Paragraph({ children: [new SimpleField(`TOA \\c "${c}"${node.attrs?.passim !== false ? ' \\p' : ''} \\e "\t"`, names.join('; ') || ' ')] }));
+        }
+        return out;
       }
       case 'tableOfFigures': {
         const out = [new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun('Πίνακας εικόνων')] })];

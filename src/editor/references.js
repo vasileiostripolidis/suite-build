@@ -225,13 +225,13 @@ export const IndexEntry = Node.create({
       term: { default: '', parseHTML: (el) => el.getAttribute('data-term') || '' }, kind: { default: 'index', parseHTML: (el) => el.getAttribute('data-kind') || 'index' },
       sub: s('sub'), see: s('see'), bm: s('bm'), level: { default: null, parseHTML: (el) => (el.getAttribute('data-level') ? +el.getAttribute('data-level') : null) },
       bold: { default: false, parseHTML: (el) => el.hasAttribute('data-bold') }, italic: { default: false, parseHTML: (el) => el.hasAttribute('data-italic') },
-      cat: s('cat'), ixType: { default: null, parseHTML: (el) => el.getAttribute('data-ix-type') || null },
+      cat: s('cat'), short: s('short'), ixType: { default: null, parseHTML: (el) => el.getAttribute('data-ix-type') || null },
     };
   },
   parseHTML() { return [{ tag: 'span[data-index-entry]' }]; },
   renderHTML({ node }) {
     const a = node.attrs; const o = { 'data-index-entry': '', 'data-term': a.term, 'data-kind': a.kind, class: 'index-entry' };
-    for (const k of ['sub', 'see', 'bm', 'cat']) if (a[k]) o['data-' + k] = a[k]; if (a.ixType) o['data-ix-type'] = a.ixType;
+    for (const k of ['sub', 'see', 'bm', 'cat', 'short']) if (a[k]) o['data-' + k] = a[k]; if (a.ixType) o['data-ix-type'] = a.ixType;
     if (a.level) o['data-level'] = a.level; if (a.bold) o['data-bold'] = ''; if (a.italic) o['data-italic'] = '';
     return ['span', o, `{ ${a.kind === 'tc' ? 'TC' : a.kind === 'authority' ? 'TA' : 'XE'} "${a.term}${a.sub ? ':' + a.sub : ''}"${a.ixType ? ` \\f "${a.ixType}"` : ''} }`];
   },
@@ -268,10 +268,27 @@ export const IndexList = autoListNode('indexList', 'data-index-list', 'Ευρε�
   }
   return html + '</div>';
 }, { filter: { default: null, parseHTML: (el) => el.getAttribute('data-filter') || null }, cfg: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-cfg')); } catch { return null; } } } });
-export const AuthoritiesList = autoListNode('authoritiesList', 'data-authorities', 'Πίνακας πηγών', (doc, editor) => {
-  const e = entriesWithPages(doc, editor, 'authority');
-  return e.length ? e.map((x) => `<p class="bib">${esc(x.term)} ……… ${pageList(x)}</p>`).join('') : '<div class="toc-empty">Επίλεξε μια πηγή (π.χ. νόμο ή απόφαση) και πάτα «Σήμανση πηγής».</div>';
-});
+export const TOA_CATS = ['Νομολογία', 'Νόμοι', 'Άλλες πηγές', 'Κανονισμοί', 'Συμβάσεις', 'Σύνταγμα', 'Κατηγορία 7', 'Κατηγορία 8', 'Κατηγορία 9', 'Κατηγορία 10', 'Κατηγορία 11', 'Κατηγορία 12', 'Κατηγορία 13', 'Κατηγορία 14', 'Κατηγορία 15', 'Κατηγορία 16'];
+export const toaCfg = { cats: () => TOA_CATS };
+/** Πηγές δικαίου με σελίδες: οι σύντομες παραπομπές (\s) ενώνονται με την πλήρη (\l) της ίδιας πηγής. */
+export function authorities(doc, editor) {
+  const byShort = new Map(); const list = new Map(); const occ = [];
+  doc.descendants((n, pos) => { if (n.type.name === 'indexEntry' && n.attrs.kind === 'authority') occ.push({ a: n.attrs, pos }); });
+  for (const { a } of occ) if (a.term) { const key = a.term; if (!list.has(key)) list.set(key, { term: a.term, short: a.short || null, cat: a.cat || '1', pages: new Set() }); if (a.short) byShort.set(a.short, key); }
+  for (const { a, pos } of occ) {
+    const key = a.term || byShort.get(a.short || '') || a.short; if (!key) continue;
+    if (!list.has(key)) list.set(key, { term: key, short: a.short, cat: a.cat || '1', pages: new Set() });
+    list.get(key).pages.add(pageOfPos(editor, pos));
+  }
+  return [...list.values()].sort((x, y) => x.term.localeCompare(y.term, 'el'));
+}
+export const AuthoritiesList = autoListNode('authoritiesList', 'data-authorities', 'Πίνακας πηγών', (doc, editor, node) => {
+  const all = authorities(doc, editor); const cat = node?.attrs.cat || null; const passim = node?.attrs.passim !== false; const cats = toaCfg.cats();
+  if (!all.length) return '<div class="toc-empty">Επίλεξε μια πηγή (π.χ. νόμο ή απόφαση) και πάτα «Σήμανση πηγής».</div>';
+  const pages = (x) => { const ps = [...x.pages].sort((a, b) => a - b); return passim && ps.length >= 5 ? '<i>passim</i>' : ps.join(', '); };
+  const block = (c) => { const items = all.filter((x) => String(x.cat) === String(c)); if (!items.length) return ''; return `<div class="toa-cat">${esc(cats[+c - 1] || 'Κατηγορία ' + c)}</div>` + items.map((x) => `<div class="ix toa-row"><span>${esc(x.term)}</span><span class="dots"></span><span>${pages(x)}</span></div>`).join(''); };
+  return `<div class="toa ix-right ix-lead-${node?.attrs.leader || 'dots'}">${cat ? block(cat) : cats.map((_, i) => block(i + 1)).join('')}</div>`;
+}, { cat: { default: null, parseHTML: (el) => el.getAttribute('data-cat') || null }, passim: { default: true, parseHTML: (el) => el.getAttribute('data-passim') !== 'false' }, leader: { default: 'dots', parseHTML: (el) => el.getAttribute('data-leader') || 'dots' } });
 
 export function listCaptions(doc, kind) {
   const out = []; let n = 0;
