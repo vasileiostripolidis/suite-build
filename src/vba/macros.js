@@ -99,7 +99,7 @@ async function macrosDialog() {
   const r = await dialog('Μακροεντολές', `<label>Όνομα μακροεντολής</label><input type="text" id="vmName" value="${escHtml(list[0]?.name || '')}">
     <select id="vmList" size="9" style="width:100%">${list.map((m) => `<option value="${escHtml(m.name)}">${escHtml(m.name)}</option>`).join('')}</select>
     <div class="ms-row" style="justify-content:space-between"><span class="muted small">Μακροεντολές σε: ${escHtml(state.name || 'Έγγραφο1')} (έγγραφο)</span><span class="muted small" id="vmState">${!vba || !hasCode() ? '' : vba.enabled ? 'Ενεργοποιημένες' : 'Απενεργοποιημένες'}</span></div>`,
-  [{ label: 'Διαγραφή', value: 'del', danger: true }, { label: 'Επεξεργασία', value: 'edit' }, { label: 'Δημιουργία', value: 'create' }, { label: 'Ενέργειες DOC…', value: 'actions' }, { label: 'Άκυρο', value: 'cancel' }, { label: 'Εκτέλεση', value: 'run', primary: true }], (d) => {
+  [{ label: 'Διαγραφή', value: 'del', danger: true }, { label: 'Επεξεργασία…', value: 'edit' }, { label: 'Δημιουργία', value: 'create' }, { label: 'Ενέργειες DOC…', value: 'actions' }, { label: 'Άκυρο', value: 'cancel' }, { label: 'Εκτέλεση', value: 'run', primary: true }], (d) => {
     const s = d.querySelector('#vmList'); const n = d.querySelector('#vmName'); if (list.length) s.selectedIndex = 0; s.onchange = () => { n.value = s.value; }; s.ondblclick = () => { d.returnValue = 'run'; d.close(); };
   });
   const name = ($('#vmName')?.value || '').trim();
