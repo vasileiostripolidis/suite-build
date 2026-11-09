@@ -1848,3 +1848,5 @@ body.fn-page .ProseMirror .footnotes > hr:first-child, body.fn-page .ProseMirror
 body:not(.outline-view) .ProseMirror .subdoc { border-color: transparent; padding: 0; } body:not(.outline-view) .ProseMirror .subdoc::before { display: none; }
 @media print { .ProseMirror .subdoc { border: 0 !important; padding: 0 !important; } .ProseMirror .subdoc::before { display: none !important; } }
 .outline-bar .md-group { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; }
+.page-ink-layer { position: absolute; z-index: 30; cursor: crosshair; touch-action: none; }
+.btn[data-cmd="inkPage"].on, .btn[data-cmd="inkPageEraser"].on { background: var(--accent-soft, #dce8fb); }

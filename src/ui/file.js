@@ -208,6 +208,7 @@ const fmtByExt = (ext) => SAVE_FORMATS.find((f) => f.ext === ext || (ext === 'ht
 
 if (typeof window !== 'undefined') window.__grafidaSerialize = () => serialize((state.name || 'Έγγραφο').replace(/\.[^.]+$/, '') + '.docx');
 export async function serialize(name, formatId) {
+  window.__grafidaPageInk?.commit();
   const ext = name.split('.').pop().toLowerCase();
   const id = formatId || fmtByExt(ext)?.id || 'docx';
   const title = name.replace(/\.[^.]+$/, '');
