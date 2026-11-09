@@ -98,6 +98,7 @@ export function imageExtension(Image) {
         origSrc: { default: null, parseHTML: (el) => el.getAttribute('data-orig'), renderHTML: (a) => (a.origSrc ? { 'data-orig': a.origSrc } : {}) },
         fx: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-fx')); } catch { return null; } }, renderHTML: (a) => (a.fx ? { 'data-fx': JSON.stringify(a.fx) } : {}) },
         shape: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-shape')); } catch { return null; } }, renderHTML: (a) => (a.shape ? { 'data-shape': JSON.stringify(a.shape) } : {}) },
+        model3d: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-model3d')); } catch { return null; } }, renderHTML: (a) => (a.model3d ? { 'data-model3d': JSON.stringify(a.model3d) } : {}) },
         chart: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-chart')); } catch { return null; } }, renderHTML: (a) => (a.chart ? { 'data-chart': JSON.stringify(a.chart) } : {}) },
         icon: { default: null, parseHTML: (el) => { try { return JSON.parse(el.getAttribute('data-icon')); } catch { return null; } }, renderHTML: (a) => (a.icon ? { 'data-icon': JSON.stringify(a.icon) } : {}) },
         linkPath: { default: null, parseHTML: (el) => el.getAttribute('data-link-path'), renderHTML: (a) => (a.linkPath ? { 'data-link-path': a.linkPath } : {}) },

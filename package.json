@@ -38,6 +38,7 @@
     "pptxgenjs": "^4.0.1",
     "qrcode-generator": "^2.0.4",
     "temml": "^0.14.0",
+    "three": "^0.187.0",
     "tiptap-pagination-plus": "^3.1.0",
     "utif": "^3.1.0"
   },

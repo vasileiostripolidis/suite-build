@@ -1838,3 +1838,6 @@ body.fn-page .ProseMirror .footnotes > hr:first-child, body.fn-page .ProseMirror
 .ProseMirror .repeat-item:hover > .repeat-tools { opacity: 1; }
 .ProseMirror .repeat-tools button { width: 18px; height: 18px; line-height: 14px; padding: 0; border: 1px solid #1b5cb8; color: #1b5cb8; background: #fff; border-radius: 3px; cursor: pointer; font-weight: 700; }
 @media print { .ProseMirror .repeat-tools, #printPages .repeat-tools { display: none; } .ProseMirror .repeat-section, .ProseMirror .repeat-item { border: 0; padding: 0; } .ProseMirror .repeat-section::before { content: none; } }
+.m3d { display: flex; gap: 12px; } .m3d canvas { border: 1px solid var(--border, #d0d4dc); border-radius: 6px; background: repeating-conic-gradient(#f3f4f6 0% 25%, #fff 0% 50%) 50% / 20px 20px; cursor: grab; }
+.m3d-side { width: 230px; display: flex; flex-direction: column; gap: 6px; } .m3d-views { display: flex; flex-wrap: wrap; gap: 4px; }
+.m3d-side { flex-shrink: 0; } dialog:has(#m3dCv) { max-width: 95vw; width: fit-content; }

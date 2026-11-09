@@ -44,6 +44,7 @@ import { init as initPartB3 } from './ui/partB3.js';
 import { init as initPartB4 } from './ui/partB4.js';
 import { init as initPartB5 } from './ui/partB5.js';
 import { init as initPartB6 } from './ui/partB6.js';
+import { init as initModel3d } from './ui/model3d.js';
 import { highlightActiveComment, refreshSidesSoon } from './ui/panes.js';
 import { renderReviewPaneSoon } from './ui/review.js';
 import * as P from './core/platform.js';
@@ -120,6 +121,7 @@ initPartB3();
 initPartB4();
 initPartB5();
 initPartB6();
+initModel3d();
 initPolicies(); applyPolicyUI(OPTS);
 
 if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafida = { editor, serialize, loadFile, state, applyPage, commands, pdfTools: () => import('./ui/print.js').then((m) => m.pdfTools), pdfLib: () => import('pdf-lib'), docx: async () => ({ ...(await import('./io/docx-export.js')), ...(await import('./io/docx-import.js')) }), pageForExport: () => import('./ui/file.js').then((m) => m.pageForExport?.()), layout: () => import('./editor/pagelayout.js') };

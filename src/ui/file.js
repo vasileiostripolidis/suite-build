@@ -133,7 +133,7 @@ export async function loadFile(f) {
             if (ds.styles) state.page.styles = { ...(state.page.styles || {}), ...ds.styles };
             if (Array.isArray(ds.objs) && ds.objs.length) {
               const imgs = []; editor.state.doc.descendants((n, pos) => { if (n.type.name === 'image') imgs.push(pos); return true; });
-              const tr = editor.state.tr; for (const o of ds.objs) { const pos = imgs[o.i]; const n = pos != null && tr.doc.nodeAt(pos); if (n) tr.setNodeMarkup(pos, undefined, { ...n.attrs, chart: o.chart || null, shape: o.shape || null, icon: o.icon || null, smartart: o.smartart || null, fx: o.fx || null, ink: o.ink || null, decorative: !!o.decorative }); }
+              const tr = editor.state.tr; for (const o of ds.objs) { const pos = imgs[o.i]; const n = pos != null && tr.doc.nodeAt(pos); if (n) tr.setNodeMarkup(pos, undefined, { ...n.attrs, chart: o.chart || null, shape: o.shape || null, icon: o.icon || null, smartart: o.smartart || null, fx: o.fx || null, ink: o.ink || null, decorative: !!o.decorative, model3d: o.model3d || null }); }
               tr.setMeta('addToHistory', false); editor.view.dispatch(tr);
             }
             if (Array.isArray(ds.ccs) && ds.ccs.length) {
@@ -227,7 +227,7 @@ export async function serialize(name, formatId) {
   const DOC_KEYS = ['design', 'setup', 'notes', 'sources', 'captionLabels', 'captionFmt', 'indexCfg', 'themeDefs', 'listDefs', 'docVars', 'styles', 'sens', 'autoLinks', 'noSpell', 'pageNum', 'lineNumCfg', 'colsCfg', 'hyphenCfg', 'paperW', 'paperH', 'restrict', 'toaCats'];
   const docState = Object.fromEntries(DOC_KEYS.filter((k) => state.page[k] != null).map((k) => [k, state.page[k]]));
   // επεξεργάσιμα δεδομένα αντικειμένων (γραφήματα, σχήματα, εικονίδια, SmartArt, εφέ εικόνας) ανά σειρά εικόνας
-  const objs = []; let oi = 0; editor.state.doc.descendants((n) => { if (n.type.name === 'image') { const a = n.attrs; if (a.chart || a.shape || a.icon || a.smartart || a.fx || a.ink || a.decorative) objs.push({ i: oi, chart: a.chart, shape: a.shape, icon: a.icon, smartart: a.smartart, fx: a.fx, ink: a.ink, decorative: a.decorative }); oi++; } return true; });
+  const objs = []; let oi = 0; editor.state.doc.descendants((n) => { if (n.type.name === 'image') { const a = n.attrs; if (a.chart || a.shape || a.icon || a.smartart || a.fx || a.ink || a.decorative || a.model3d) objs.push({ i: oi, chart: a.chart, shape: a.shape, icon: a.icon, smartart: a.smartart, fx: a.fx, ink: a.ink, decorative: a.decorative, model3d: a.model3d }); oi++; } return true; });
   if (objs.length) docState.objs = objs;
   const { lastCcs, lastRevs, lastRepeats } = await import('../io/docx-export.js'); const { ccDisplay } = await import('../editor/contentcontrol.js');
   if (lastCcs.length) docState.ccs = lastCcs;
