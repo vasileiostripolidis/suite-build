@@ -1890,3 +1890,9 @@ table.kv td { padding: 2px 8px 2px 0; vertical-align: top; font-size: 12px; } ta
 .dict-menu label { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
 .dict-interim { flex-basis: 100%; min-height: 1em; }
 .dict-help code { background: var(--hover, #eef2f8); padding: 1px 5px; border-radius: 4px; margin: 1px; display: inline-block; }
+/* ανάγνωση φωναχτά */
+.ra-sent { position: fixed; background: rgba(31, 78, 140, .10); border-radius: 3px; pointer-events: none; z-index: 4; display: none; }
+.ra-bar2 { flex-wrap: wrap; max-width: 380px; }
+.ra-cfg { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.ra-cfg label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ra-cfg select { max-width: 210px; }

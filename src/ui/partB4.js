@@ -69,37 +69,146 @@ async function wordCount() {
 }
 
 /* =================== Ανάγνωση φωναχτά =================== */
-const RA = { on: false, paused: false, idx: 0, blocks: [], rate: store.get('raRate', 1), voice: store.get('raVoice', '') };
-function raBlocks() { const out = []; editor.state.doc.descendants((n, pos) => { if (n.isTextblock && n.textContent.trim()) out.push({ pos, text: n.textContent }); return !n.isTextblock; }); return out; }
+// Πέρα από το Word: αυτόματη επιλογή φωνής ανά γλώσσα παραγράφου (προτιμώνται οι φυσικές φωνές Microsoft),
+// επισήμανση λέξης και πρότασης, πλοήγηση ανά πρόταση και παράγραφο, τόνος και ένταση,
+// προφορά συντομογραφιών (π.χ., κ.λπ., κ.) και προσωπικό λεξικό προφοράς, κλικ στο κείμενο για μετάβαση.
+const RA = { on: false, paused: false, idx: 0, units: [], rate: store.get('raRate', 1), pitch: store.get('raPitch', 1), volume: store.get('raVol', 1), voice: store.get('raVoice', ''), voiceEn: store.get('raVoiceEn', ''), gen: 0 };
+const ABBR = [[/(?<![\p{L}])π\.χ\./gu, 'παραδείγματος χάρη'], [/(?<![\p{L}])κ\.λπ\.?/gu, 'και λοιπά'], [/(?<![\p{L}])κλπ\.?/gu, 'και λοιπά'], [/(?<![\p{L}])δηλ\./gu, 'δηλαδή'], [/(?<![\p{L}])βλ\./gu, 'βλέπε'], [/(?<![\p{L}])σελ\./gu, 'σελίδα'], [/(?<![\p{L}])αρ\./gu, 'αριθμός'], [/(?<![\p{L}])κ\.(?=\s\p{Lu}\p{L}*ε(?!\p{L}))/gu, 'κύριε'], [/(?<![\p{L}])κ\.(?=\s\p{Lu}\p{L}*(?:ου|η)(?!\p{L}))/gu, 'κυρίου'], [/(?<![\p{L}])κ\.(?=\s\p{Lu})/gu, 'κύριος'], [/(?<![\p{L}])κα\.?(?=\s\p{Lu})/gu, 'κυρία'], [/(?<![\p{L}])π\.Χ\./gu, 'προ Χριστού'], [/(?<![\p{L}])μ\.Χ\./gu, 'μετά Χριστόν'], [/(?<![\p{L}])e\.g\./giu, 'for example'], [/(?<![\p{L}])i\.e\./giu, 'that is'], [/(?<![\p{L}])etc\./giu, 'et cetera'], [/(?<![\p{L}])Dr\./gu, 'Doctor'], [/(?<![\p{L}])Mr\./gu, 'Mister'], [/(?<![\p{L}])Mrs\./gu, 'Missis']];
+/** Κείμενο προς εκφώνηση με αντιστοίχιση κάθε χαρακτήρα στη θέση του αρχικού. */
+function spoken(text) {
+  const reps = []; const lex = store.get('raLexicon', []);
+  const all = [...ABBR, ...lex.filter((x) => x.word).map((x) => [new RegExp(`(?<![\\p{L}])${x.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'giu'), x.say])];
+  for (const [re, say] of all) for (const m of text.matchAll(re)) reps.push({ i: m.index, len: m[0].length, say });
+  reps.sort((x, y) => x.i - y.i); let out = ''; const map = []; let k = 0;
+  for (const r of reps) { if (r.i < k) continue; for (; k < r.i; k++) { map.push(k); out += text[k]; } for (const ch of r.say) { map.push(r.i); out += ch; } k = r.i + r.len; }
+  for (; k < text.length; k++) { map.push(k); out += text[k]; }
+  return { out, map };
+}
+function raUnits() {
+  const out = [];
+  editor.state.doc.descendants((n, pos) => {
+    if (!n.isTextblock) return true; const t = n.textContent; if (!t.trim()) return false;
+    const lang = n.attrs?.lang || (/[Ͱ-Ͽἀ-῿]/.test(t) ? 'el' : (state.lang === 'el' && /[A-Za-z]{3}/.test(t) ? 'en' : state.lang || 'el'));
+    // προτάσεις (χωρίς διάσπαση σε συντομογραφίες)
+    const re = /[^.!;?…]+(?:[.!;?…]+["»”)]*\s*|$)/gu; let m; let p = out.length;
+    while ((m = re.exec(t)) && m[0]) {
+      if (!m[0].trim()) continue;
+      const prev = out[out.length - 1];
+      if (prev && prev.para === p && /(?:^|\s)(?:\p{L}{1,3}\.)+\s*$/u.test(prev.text) && !/[!;?]\s*$/.test(prev.text)) { prev.text += m[0]; prev.end = m.index + m[0].length; continue; }
+      out.push({ para: p, pos, start: m.index, end: m.index + m[0].length, text: m[0], lang });
+    }
+    out.filter((u) => u.para === p).forEach((u) => { u.para = p; });
+    return false;
+  });
+  // αρίθμηση παραγράφων
+  let pi = -1; let lastPos = null; for (const u of out) { if (u.pos !== lastPos) { pi++; lastPos = u.pos; } u.para = pi; }
+  return out;
+}
+const voices = () => speechSynthesis.getVoices();
+const rank = (v) => (/natural/i.test(v.name) ? 0 : /online|neural/i.test(v.name) ? 1 : /microsoft/i.test(v.name) ? 2 : 3);
+function voiceFor(lang) {
+  const vs = voices(); const pick = lang.startsWith('el') ? RA.voice : RA.voiceEn;
+  const chosen = vs.find((x) => x.name === pick && x.lang?.toLowerCase().startsWith(lang.slice(0, 2)));
+  if (chosen) return chosen;
+  if (!lang.startsWith('el') && !lang.startsWith('en')) { const any = vs.find((x) => x.name === RA.voice); if (any?.lang?.toLowerCase().startsWith(lang.slice(0, 2))) return any; }
+  return vs.filter((x) => x.lang?.toLowerCase().startsWith(lang.slice(0, 2))).sort((a, b) => rank(a) - rank(b))[0] || null;
+}
 function raBar() {
   let b = $('#raBar'); if (b) return b;
-  document.body.insertAdjacentHTML('beforeend', `<div id="raBar" class="ra-bar"><button data-ra="prev" title="Προηγούμενη παράγραφος">⏮</button><button data-ra="play" title="Αναπαραγωγή/Παύση">⏸</button><button data-ra="next" title="Επόμενη παράγραφος">⏭</button><button data-ra="stop" title="Διακοπή">⏹</button><label>Ταχύτητα <input type="range" id="raRate" min="0.5" max="2" step="0.1" value="${RA.rate}"></label><select id="raVoice"></select><button data-ra="close" title="Κλείσιμο">×</button></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div id="raBar" class="ra-bar ra-bar2" role="toolbar" aria-label="Ανάγνωση φωναχτά">
+    <button data-ra="prevp" title="Προηγούμενη παράγραφος (Ctrl+Alt+↑)">⏮</button><button data-ra="prev" title="Προηγούμενη πρόταση (Ctrl+Alt+←)">◀</button><button data-ra="play" title="Αναπαραγωγή/Παύση (Ctrl+Alt+Space)">⏸</button><button data-ra="next" title="Επόμενη πρόταση (Ctrl+Alt+→)">▶</button><button data-ra="nextp" title="Επόμενη παράγραφος (Ctrl+Alt+↓)">⏭</button><button data-ra="stop" title="Διακοπή">⏹</button>
+    <button data-ra="cfg" title="Ρυθμίσεις ανάγνωσης">⚙</button><button data-ra="close" title="Κλείσιμο">×</button>
+    <div id="raCfg" class="ra-cfg" hidden>
+      <label>Ταχύτητα <input type="range" id="raRate" min="0.5" max="2.5" step="0.1" value="${RA.rate}"><output id="raRateV">${RA.rate}×</output></label>
+      <label>Τόνος <input type="range" id="raPitch" min="0.5" max="1.5" step="0.1" value="${RA.pitch}"></label>
+      <label>Ένταση <input type="range" id="raVol" min="0.1" max="1" step="0.1" value="${RA.volume}"></label>
+      <label>Φωνή για ελληνικά <select id="raVoice"></select></label>
+      <label>Φωνή για αγγλικά <select id="raVoiceEn"></select></label>
+      <label class="tg small"><input type="checkbox" id="raSent" ${store.get('raSent', true) ? 'checked' : ''}> Επισήμανση πρότασης</label>
+      <button class="pill sm" id="raLex">Λεξικό προφοράς…</button>
+      <p class="muted small" id="raHint"></p>
+    </div></div>`);
   b = $('#raBar');
-  const fillVoices = () => { const vs = speechSynthesis.getVoices(); $('#raVoice').innerHTML = '<option value="">Προεπιλεγμένη φωνή</option>' + vs.map((v) => `<option value="${escHtml(v.name)}" ${v.name === RA.voice ? 'selected' : ''}>${escHtml(v.name)} (${v.lang})</option>`).join(''); };
+  const fillVoices = () => {
+    const vs = voices(); const opt = (pref, cur) => '<option value="">Αυτόματη (καλύτερη διαθέσιμη)</option>' + vs.filter((v) => v.lang?.toLowerCase().startsWith(pref)).sort((a, c) => rank(a) - rank(c)).map((v) => `<option value="${escHtml(v.name)}" ${v.name === cur ? 'selected' : ''}>${escHtml(v.name.replace(/^Microsoft\s+/, ''))}</option>`).join('');
+    $('#raVoice').innerHTML = opt('el', RA.voice); $('#raVoiceEn').innerHTML = opt('en', RA.voiceEn);
+    $('#raHint').textContent = vs.some((v) => v.lang?.toLowerCase().startsWith('el')) ? '' : 'Δεν βρέθηκε ελληνική φωνή. Πρόσθεσέ την από Ρυθμίσεις Windows → Ώρα και γλώσσα → Ομιλία → Προσθήκη φωνών.';
+  };
   fillVoices(); speechSynthesis.onvoiceschanged = fillVoices;
-  $('#raRate').addEventListener('input', (e) => { RA.rate = +e.target.value; store.set('raRate', RA.rate); if (RA.on && !RA.paused) speak(RA.idx); });
-  $('#raVoice').addEventListener('change', (e) => { RA.voice = e.target.value; store.set('raVoice', RA.voice); if (RA.on && !RA.paused) speak(RA.idx); });
-  b.addEventListener('click', (e) => { const k = e.target.closest('[data-ra]')?.dataset.ra; if (!k) return; if (k === 'prev') speak(Math.max(0, RA.idx - 1)); if (k === 'next') speak(Math.min(RA.blocks.length - 1, RA.idx + 1)); if (k === 'play') { if (RA.paused) { speechSynthesis.resume(); RA.paused = false; } else { speechSynthesis.pause(); RA.paused = true; } b.querySelector('[data-ra="play"]').textContent = RA.paused ? '▶' : '⏸'; } if (k === 'stop' || k === 'close') stopRead(k === 'close'); });
+  const live = () => { if (RA.on && !RA.paused) speak(RA.idx); };
+  $('#raRate').addEventListener('input', (e) => { RA.rate = +e.target.value; store.set('raRate', RA.rate); $('#raRateV').textContent = RA.rate + '×'; });
+  $('#raRate').addEventListener('change', live);
+  $('#raPitch').addEventListener('change', (e) => { RA.pitch = +e.target.value; store.set('raPitch', RA.pitch); live(); });
+  $('#raVol').addEventListener('change', (e) => { RA.volume = +e.target.value; store.set('raVol', RA.volume); live(); });
+  $('#raVoice').addEventListener('change', (e) => { RA.voice = e.target.value; store.set('raVoice', RA.voice); live(); });
+  $('#raVoiceEn').addEventListener('change', (e) => { RA.voiceEn = e.target.value; store.set('raVoiceEn', RA.voiceEn); live(); });
+  $('#raSent').addEventListener('change', (e) => { store.set('raSent', e.target.checked); if (!e.target.checked) $('#raSentHl')?.remove(); });
+  $('#raLex').addEventListener('click', lexiconDialog);
+  b.addEventListener('click', (e) => { const k = e.target.closest('[data-ra]')?.dataset.ra; if (k) raAction(k); });
   return b;
 }
-function highlightWord(blk, start, len) {
-  const sel = $('#raHl') || Object.assign(document.createElement('div'), { id: 'raHl', className: 'ra-hl' }); if (!sel.parentElement) document.body.appendChild(sel);
-  try { const a = editor.view.coordsAtPos(blk.pos + 1 + start); const z = editor.view.coordsAtPos(blk.pos + 1 + start + len); Object.assign(sel.style, { left: a.left + 'px', top: a.top + 'px', width: Math.max(6, z.left - a.left) + 'px', height: a.bottom - a.top + 'px', display: 'block' }); if (a.top < 80 || a.bottom > innerHeight - 40) editor.view.dom.ownerDocument.querySelector('#canvas')?.scrollBy({ top: a.top - innerHeight / 2, behavior: 'smooth' }); } catch { /* */ }
+function raAction(k) {
+  const paraStart = (p) => RA.units.findIndex((u) => u.para === p);
+  if (k === 'prev') speak(Math.max(0, RA.idx - 1));
+  if (k === 'next') speak(Math.min(RA.units.length - 1, RA.idx + 1));
+  if (k === 'prevp') { const cur = RA.units[RA.idx]; const st = paraStart(cur?.para ?? 0); speak(RA.idx > st ? st : Math.max(0, paraStart(Math.max(0, (cur?.para ?? 0) - 1)))); }
+  if (k === 'nextp') { const cur = RA.units[RA.idx]; const n = paraStart((cur?.para ?? 0) + 1); if (n >= 0) speak(n); }
+  if (k === 'play') { if (!RA.on) return startRead(); if (RA.paused) { speechSynthesis.resume(); RA.paused = false; if (!speechSynthesis.speaking) speak(RA.idx); } else { speechSynthesis.pause(); RA.paused = true; } const pb = $('#raBar [data-ra="play"]'); if (pb) pb.textContent = RA.paused ? '▶️' : '⏸'; }
+  if (k === 'stop') stopRead(false);
+  if (k === 'close') stopRead(true);
+  if (k === 'cfg') { const c = $('#raCfg'); c.hidden = !c.hidden; }
+}
+async function lexiconDialog() {
+  const rows = () => store.get('raLexicon', []).map((x, i) => `<tr><td>${escHtml(x.word)}</td><td>${escHtml(x.say)}</td><td><button class="pill sm" data-lx="${i}">✕</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted small">Δεν υπάρχουν καταχωρήσεις.</td></tr>';
+  const p = dialog('Λεξικό προφοράς', `<p class="small">Πώς θα προφέρεται μια λέξη ή συντομογραφία κατά την ανάγνωση φωναχτά (π.χ. «ΑΑΔΕ» → «Α-Α-Δ-Ε», «ΦΠΑ» → «φι-πι-άλφα»).</p>
+    <table class="dlg-table" id="lxT"><thead><tr><th>Λέξη</th><th>Προφορά</th><th></th></tr></thead><tbody>${rows()}</tbody></table>
+    <div class="row" style="gap:6px;margin-top:8px"><input id="lxW" placeholder="Λέξη"><input id="lxS" placeholder="Προφορά"><button class="pill" id="lxTry" title="Δοκιμή">🔊</button><button class="pill" id="lxAdd">Προσθήκη</button></div>`, [{ label: 'Κλείσιμο', value: 'ok', primary: true }]);
+  setTimeout(() => {
+    const refresh = () => { $('#lxT tbody').innerHTML = rows(); };
+    $('#lxT')?.addEventListener('click', (e) => { const i = e.target.dataset?.lx; if (i == null) return; const l = store.get('raLexicon', []); l.splice(+i, 1); store.set('raLexicon', l); refresh(); });
+    $('#lxAdd')?.addEventListener('click', () => { const word = $('#lxW').value.trim(); const say = $('#lxS').value.trim(); if (!word || !say) return; store.set('raLexicon', [...store.get('raLexicon', []), { word, say }]); $('#lxW').value = ''; $('#lxS').value = ''; refresh(); });
+    $('#lxTry')?.addEventListener('click', () => { const t = $('#lxS').value.trim() || $('#lxW').value.trim(); if (!t) return; const u = new SpeechSynthesisUtterance(t); const lang = /[Ͱ-Ͽ]/.test(t) ? 'el' : 'en'; u.lang = lang === 'el' ? 'el-GR' : 'en-US'; const v = voiceFor(lang); if (v) u.voice = v; speechSynthesis.cancel(); speechSynthesis.speak(u); });
+  }, 30);
+  await p;
+}
+function placeBox(id, cls, from, to) {
+  const el = $('#' + id) || Object.assign(document.createElement('div'), { id, className: cls }); if (!el.parentElement) document.body.appendChild(el);
+  try {
+    const a = editor.view.coordsAtPos(from); const z = editor.view.coordsAtPos(to);
+    if (Math.abs(a.top - z.top) < 4) Object.assign(el.style, { left: a.left + 'px', top: a.top + 'px', width: Math.max(6, z.left - a.left) + 'px', height: a.bottom - a.top + 'px', display: 'block' });
+    else { const dom = editor.view.dom.getBoundingClientRect(); Object.assign(el.style, { left: Math.min(a.left, dom.left + 4) + 'px', top: a.top + 'px', width: Math.max(10, Math.max(z.left, dom.right - 4) - Math.min(a.left, dom.left + 4)) + 'px', height: z.bottom - a.top + 'px', display: 'block' }); }
+    return a;
+  } catch { el.style.display = 'none'; return null; }
+}
+function highlightWord(u, start, len) {
+  const from = u.pos + 1 + u.start + start; const a = placeBox('raHl', 'ra-hl', from, from + len);
+  if (a && (a.top < 90 || a.bottom > innerHeight - 50)) { const c = document.querySelector('#canvas'); c?.scrollBy({ top: a.top - innerHeight / 3, behavior: 'smooth' }); }
 }
 function speak(i) {
-  speechSynthesis.cancel(); RA.idx = i; RA.paused = false; const blk = RA.blocks[i]; if (!blk) return stopRead();
-  const u = new SpeechSynthesisUtterance(blk.text); u.rate = RA.rate; u.lang = /[Ͱ-Ͽ]/.test(blk.text) ? 'el-GR' : 'en-US';
-  const v = speechSynthesis.getVoices().find((x) => x.name === RA.voice); if (v) u.voice = v;
-  u.onboundary = (e) => { if (e.name === 'word' || e.charLength) highlightWord(blk, e.charIndex, e.charLength || (blk.text.slice(e.charIndex).match(/^\S+/) || [''])[0].length); };
-  u.onend = () => { if (RA.on && RA.idx === i) speak(i + 1); };
-  speechSynthesis.speak(u); $('#raBar [data-ra="play"]') && ($('#raBar [data-ra="play"]').textContent = '⏸');
+  speechSynthesis.cancel(); const gen = ++RA.gen; RA.idx = i; RA.paused = false; const u0 = RA.units[i]; if (!u0) return stopRead(false);
+  const { out, map } = spoken(u0.text);
+  const u = new SpeechSynthesisUtterance(out); u.rate = RA.rate; u.pitch = RA.pitch; u.volume = RA.volume;
+  u.lang = u0.lang === 'el' ? 'el-GR' : u0.lang === 'en' ? 'en-US' : u0.lang; const v = voiceFor(u0.lang); if (v) u.voice = v;
+  if (store.get('raSent', true)) placeBox('raSentHl', 'ra-sent', u0.pos + 1 + u0.start, u0.pos + 1 + u0.start + u0.text.trimEnd().length);
+  u.onboundary = (e) => { if (gen !== RA.gen) return; if (e.name && e.name !== 'word') return; const s0 = map[e.charIndex] ?? 0; const wl = e.charLength || (out.slice(e.charIndex).match(/^\S+/) || [''])[0].length; const s1 = (map[Math.min(out.length - 1, e.charIndex + wl - 1)] ?? s0) + 1; highlightWord(u0, s0, Math.max(1, s1 - s0)); };
+  u.onend = () => { if (RA.on && gen === RA.gen && !RA.paused) { if (i + 1 < RA.units.length) speak(i + 1); else stopRead(false); } };
+  speechSynthesis.speak(u); const pb = $('#raBar [data-ra="play"]'); if (pb) pb.textContent = '⏸';
 }
+function unitAt(p) { let best = 0; RA.units.forEach((u, k) => { if (p >= u.pos + 1 + u.start) best = k; }); return best; }
 function startRead() {
   if (!('speechSynthesis' in window)) return toast('Η ανάγνωση φωναχτά δεν υποστηρίζεται εδώ.');
-  RA.blocks = raBlocks(); const p = editor.state.selection.from; RA.on = true; raBar().hidden = false;
-  const i = Math.max(0, RA.blocks.findIndex((b, k) => p >= b.pos && (k === RA.blocks.length - 1 || p < RA.blocks[k + 1].pos))); speak(i);
+  const { from, to, empty } = editor.state.selection;
+  RA.units = raUnits(); if (!empty) RA.units = RA.units.filter((u) => u.pos + 1 + u.end > from && u.pos + 1 + u.start < to);
+  if (!RA.units.length) return toast('Δεν υπάρχει κείμενο για ανάγνωση.');
+  RA.on = true; raBar().hidden = false; speak(empty ? unitAt(from) : 0);
 }
-function stopRead(close = true) { RA.on = false; speechSynthesis.cancel(); $('#raHl')?.style && ($('#raHl').style.display = 'none'); if (close && $('#raBar')) $('#raBar').hidden = true; }
+function stopRead(close = true) { RA.on = false; RA.gen++; speechSynthesis.cancel(); for (const id of ['raHl', 'raSentHl']) { const e = $('#' + id); if (e) e.style.display = 'none'; } const pb = $('#raBar [data-ra="play"]'); if (pb) pb.textContent = '▶️'; if (close && $('#raBar')) $('#raBar').hidden = true; }
+function raKeys(e) {
+  if (!(e.ctrlKey && e.altKey) || e.shiftKey) return;
+  const k = { ' ': 'play', ArrowLeft: 'prev', ArrowRight: 'next', ArrowUp: 'prevp', ArrowDown: 'nextp' }[e.key]; if (!k) return;
+  if (!RA.on && k !== 'play') return; e.preventDefault(); if (k === 'play' && !RA.on) startRead(); else raAction(k);
+}
+function raClick() { if (!RA.on) return; setTimeout(() => { const { from, empty } = editor.state.selection; if (empty) { RA.units = raUnits(); speak(unitAt(from)); } }, 0); }
 
 /* =================== Μεταφραστής =================== */
 function translatorPane() {
@@ -253,6 +362,8 @@ function newWindowView() {
 export function init() {
   commands.crossRef = crossRef; commands.wordCount = wordCount;
   commands.readAloud = () => (RA.on ? stopRead() : startRead());
+  commands.readAloudLexicon = lexiconDialog;
+  document.addEventListener('keydown', raKeys, true); editor.view.dom.addEventListener('mouseup', raClick);
   commands.translatorPane = translatorPane; commands.restrictEditing = restrictDialog;
   markupMenu(); readModeTools(); draftStyleArea(); immersiveExtras(); zoomExtras(); statusExtras(); newWindowView();
   $('[data-cmd="translate"], [data-cmd="translateMenu"]')?.closest('.group')?.querySelector('.row')?.insertAdjacentHTML('beforeend', '<button class="btn lbl" data-cmd="translatorPane"><i data-lucide="languages"></i><span>Μεταφραστής</span></button>');
