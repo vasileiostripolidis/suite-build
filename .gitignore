@@ -3,3 +3,5 @@ dist/
 src-tauri/target/
 .signing/
 *.log
+src/ui/icons.js
+src-tauri/gen/

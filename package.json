@@ -1,12 +1,27 @@
 {
   "name": "xls",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "XLS — επαγγελματικό υπολογιστικό φύλλο, offline",
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "tauri": "tauri",
     "test": "node --test \"tests/**/*.test.mjs\"",
-    "test:engine": "node --test \"tests/engine/*.test.mjs\""
+    "test:engine": "node --test \"tests/engine/*.test.mjs\"",
+    "gen:functions": "node scripts/gen-function-list.mjs",
+    "predev": "node scripts/gen-icons.mjs",
+    "prebuild": "node scripts/gen-icons.mjs"
   },
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@tauri-apps/api": "^2.12.4",
+    "lucide": "^1.71.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.4",
+    "terser": "^5.51.2",
+    "vite": "^8.3.7"
+  }
 }

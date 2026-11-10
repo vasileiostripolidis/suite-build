@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="/logo.png" />
+  <title>XLS</title>
+</head>
+<body>
+  <header class="titlebar" data-tauri-drag-region>
+    <div class="brand" data-tauri-drag-region><img src="/logo-light.png" alt="XLS" class="brand-logo" /></div>
+    <div class="qat">
+      <button class="tb-btn" data-cmd="undo" title="Αναίρεση (Ctrl+Z)"><i data-lucide="undo-2"></i></button>
+      <button class="tb-btn" data-cmd="redo" title="Επανάληψη (Ctrl+Y)"><i data-lucide="redo-2"></i></button>
+    </div>
+    <div class="doc-title" data-tauri-drag-region><span id="docName">Βιβλίο1</span><span class="app-suffix" data-tauri-drag-region> — XLS</span> <span id="saveState" class="save-state" data-tauri-drag-region></span></div>
+    <div class="title-right">
+      <button class="tb-btn" data-cmd="toggleTheme" title="Σκούρο/φωτεινό θέμα"><i data-lucide="moon"></i></button>
+      <div class="win-ctl" id="winCtl" hidden>
+        <button class="wc" data-win="min" title="Ελαχιστοποίηση"><i data-lucide="minus"></i></button>
+        <button class="wc" data-win="max" title="Μεγιστοποίηση"><i data-lucide="square"></i></button>
+        <button class="wc close" data-win="close" title="Κλείσιμο"><i data-lucide="x"></i></button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab file" data-tab="file">Αρχείο</button>
+    <button class="tab active" data-tab="home">Κεντρική</button>
+    <button class="tab" data-tab="formulas">Τύποι</button>
+    <button class="tab" data-tab="view">Προβολή</button>
+  </nav>
+
+  <section class="ribbon" id="ribbon">
+    <!-- Κεντρική -->
+    <div class="panel" data-panel="home">
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="paste" title="Επικόλληση (Ctrl+V)"><i data-lucide="clipboard-paste"></i><span>Επικόλληση</span></button>
+          <div class="col">
+            <button class="btn" data-cmd="cut" title="Αποκοπή (Ctrl+X)"><i data-lucide="scissors"></i> Αποκοπή</button>
+            <button class="btn" data-cmd="copy" title="Αντιγραφή (Ctrl+C)"><i data-lucide="copy"></i> Αντιγραφή</button>
+            <button class="btn" data-cmd="formatPainter" title="Πινέλο μορφοποίησης"><i data-lucide="paintbrush"></i> Πινέλο</button>
+          </div>
+        </div>
+        <div class="glabel">Πρόχειρο</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <div class="row">
+            <select id="fontName" title="Γραμματοσειρά" class="sel w140"></select>
+            <select id="fontSize" title="Μέγεθος γραμματοσειράς" class="sel w56"></select>
+            <button class="btn ic" data-cmd="fontGrow" title="Αύξηση μεγέθους"><i data-lucide="a-arrow-up"></i></button>
+            <button class="btn ic" data-cmd="fontShrink" title="Μείωση μεγέθους"><i data-lucide="a-arrow-down"></i></button>
+          </div>
+          <div class="row">
+            <button class="btn ic" data-cmd="bold" title="Έντονα (Ctrl+B)"><i data-lucide="bold"></i></button>
+            <button class="btn ic" data-cmd="italic" title="Πλάγια (Ctrl+I)"><i data-lucide="italic"></i></button>
+            <button class="btn ic" data-cmd="underline" title="Υπογράμμιση (Ctrl+U)"><i data-lucide="underline"></i></button>
+            <button class="btn ic" data-cmd="strike" title="Διακριτή διαγραφή (Ctrl+5)"><i data-lucide="strikethrough"></i></button>
+            <span class="sep"></span>
+            <div class="split" title="Περίγραμμα">
+              <button class="btn ic" data-cmd="borderLast"><i data-lucide="square-dashed"></i></button><button class="btn caret" data-menu="borderMenu"><i data-lucide="chevron-down"></i></button>
+            </div>
+            <div class="split" title="Χρώμα γεμίσματος">
+              <button class="btn ic swatch" data-cmd="fillLast"><i data-lucide="paint-bucket"></i><span class="bar" id="fillBar"></span></button><button class="btn caret" data-menu="fillMenu"><i data-lucide="chevron-down"></i></button>
+            </div>
+            <div class="split" title="Χρώμα γραμματοσειράς">
+              <button class="btn ic swatch" data-cmd="colorLast"><i data-lucide="baseline"></i><span class="bar" id="colorBar"></span></button><button class="btn caret" data-menu="colorMenu"><i data-lucide="chevron-down"></i></button>
+            </div>
+          </div>
+        </div>
+        <div class="glabel">Γραμματοσειρά</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <div class="row">
+            <button class="btn ic" data-cmd="vTop" title="Στοίχιση επάνω"><i data-lucide="align-vertical-justify-start"></i></button>
+            <button class="btn ic" data-cmd="vMiddle" title="Στοίχιση στη μέση"><i data-lucide="align-vertical-justify-center"></i></button>
+            <button class="btn ic" data-cmd="vBottom" title="Στοίχιση κάτω"><i data-lucide="align-vertical-justify-end"></i></button>
+            <span class="sep"></span>
+            <button class="btn" data-cmd="wrap" title="Αναδίπλωση κειμένου"><i data-lucide="wrap-text"></i> Αναδίπλωση</button>
+          </div>
+          <div class="row">
+            <button class="btn ic" data-cmd="hLeft" title="Στοίχιση αριστερά"><i data-lucide="align-left"></i></button>
+            <button class="btn ic" data-cmd="hCenter" title="Στοίχιση στο κέντρο"><i data-lucide="align-center"></i></button>
+            <button class="btn ic" data-cmd="hRight" title="Στοίχιση δεξιά"><i data-lucide="align-right"></i></button>
+            <span class="sep"></span>
+            <button class="btn ic" data-cmd="indentLess" title="Μείωση εσοχής"><i data-lucide="indent-decrease"></i></button>
+            <button class="btn ic" data-cmd="indentMore" title="Αύξηση εσοχής"><i data-lucide="indent-increase"></i></button>
+          </div>
+        </div>
+        <div class="glabel">Στοίχιση</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <div class="row"><select id="numFmt" class="sel w140" title="Μορφή αριθμού"></select></div>
+          <div class="row">
+            <button class="btn ic" data-cmd="fmtCurrency" title="Νόμισμα (€)"><i data-lucide="euro"></i></button>
+            <button class="btn ic" data-cmd="fmtPercent" title="Ποσοστό (Ctrl+Shift+%)"><i data-lucide="percent"></i></button>
+            <button class="btn ic txt" data-cmd="fmtComma" title="Διαχωριστικό χιλιάδων">000</button>
+            <button class="btn ic txt" data-cmd="decMore" title="Αύξηση δεκαδικών">.0→</button>
+            <button class="btn ic txt" data-cmd="decLess" title="Μείωση δεκαδικών">←.0</button>
+          </div>
+        </div>
+        <div class="glabel">Αριθμός</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <button class="btn" data-menu="insertMenu"><i data-lucide="table-rows-split"></i> Εισαγωγή <i data-lucide="chevron-down" class="dd"></i></button>
+          <button class="btn" data-menu="deleteMenu"><i data-lucide="trash-2"></i> Διαγραφή <i data-lucide="chevron-down" class="dd"></i></button>
+          <button class="btn" data-menu="formatMenu"><i data-lucide="rows-3"></i> Μορφή <i data-lucide="chevron-down" class="dd"></i></button>
+        </div>
+        <div class="glabel">Κελιά</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <div class="split"><button class="btn" data-cmd="autoSum" title="Αυτόματη άθροιση (Alt+=)"><i data-lucide="sigma"></i> Αυτόματη άθροιση</button><button class="btn caret" data-menu="sumMenu"><i data-lucide="chevron-down"></i></button></div>
+          <button class="btn" data-menu="fillDirMenu"><i data-lucide="arrow-down-to-line"></i> Συμπλήρωση <i data-lucide="chevron-down" class="dd"></i></button>
+          <button class="btn" data-menu="clearMenu"><i data-lucide="eraser"></i> Απαλοιφή <i data-lucide="chevron-down" class="dd"></i></button>
+        </div>
+        <div class="glabel">Επεξεργασία</div>
+      </div>
+    </div>
+    <!-- Τύποι -->
+    <div class="panel" data-panel="formulas" hidden>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="insertFunction" title="Εισαγωγή συνάρτησης (Shift+F3)"><i data-lucide="square-function"></i><span>Εισαγωγή<br />συνάρτησης</span></button>
+          <button class="big" data-cmd="autoSum"><i data-lucide="sigma"></i><span>Αυτόματη<br />άθροιση</span></button>
+        </div>
+        <div class="glabel">Βιβλιοθήκη συναρτήσεων</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <button class="btn" data-cmd="nameManager"><i data-lucide="tags"></i> Διαχείριση ονομάτων</button>
+          <button class="btn" data-cmd="defineName"><i data-lucide="tag"></i> Ορισμός ονόματος</button>
+        </div>
+        <div class="glabel">Καθορισμένα ονόματα</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <label class="tg"><input type="checkbox" id="chkShowFormulas" /> Εμφάνιση τύπων (Ctrl+`)</label>
+        </div>
+        <div class="glabel">Έλεγχος τύπων</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <label class="tg"><input type="radio" name="calcMode" value="auto" checked /> Αυτόματος υπολογισμός</label>
+          <label class="tg"><input type="radio" name="calcMode" value="manual" /> Χειροκίνητος</label>
+          <button class="btn" data-cmd="calcNow" title="Υπολογισμός τώρα (F9)"><i data-lucide="calculator"></i> Υπολογισμός τώρα</button>
+        </div>
+        <div class="glabel">Υπολογισμός</div>
+      </div>
+    </div>
+    <!-- Προβολή -->
+    <div class="panel" data-panel="view" hidden>
+      <div class="group">
+        <div class="col">
+          <label class="tg"><input type="checkbox" id="chkGrid" checked /> Γραμμές πλέγματος</label>
+          <label class="tg"><input type="checkbox" id="chkHeadings" checked /> Επικεφαλίδες</label>
+          <label class="tg"><input type="checkbox" id="chkFormulaBar" checked /> Γραμμή τύπων</label>
+        </div>
+        <div class="glabel">Εμφάνιση</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="zoom100"><i data-lucide="search"></i><span>100%</span></button>
+          <button class="big" data-cmd="zoomSel"><i data-lucide="scan-search"></i><span>Ζουμ στην<br />επιλογή</span></button>
+        </div>
+        <div class="glabel">Ζουμ</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <button class="btn" data-cmd="freezePanes"><i data-lucide="snowflake"></i> Σταθεροποίηση παραθύρων</button>
+          <button class="btn" data-cmd="freezeTop"><i data-lucide="panel-top"></i> Πρώτη γραμμή</button>
+          <button class="btn" data-cmd="freezeFirst"><i data-lucide="panel-left"></i> Πρώτη στήλη</button>
+        </div>
+        <div class="glabel">Παράθυρο</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="fbar" id="fbar">
+    <input id="nameBox" class="name-box" title="Πλαίσιο ονόματος" spellcheck="false" autocomplete="off" />
+    <div class="fx-btns">
+      <button class="btn ic" id="fxCancel" title="Άκυρο (Esc)" hidden><i data-lucide="x"></i></button>
+      <button class="btn ic" id="fxEnter" title="Καταχώριση (Enter)" hidden><i data-lucide="check"></i></button>
+      <button class="btn ic" data-cmd="insertFunction" title="Εισαγωγή συνάρτησης"><i data-lucide="square-function"></i></button>
+    </div>
+    <textarea id="fx" class="fx" rows="1" spellcheck="false"></textarea>
+  </div>
+
+  <main class="grid-wrap" id="gridWrap">
+    <canvas id="gridCanvas"></canvas>
+    <div class="grid-scroll" id="gridScroll"><div id="gridSpacer"></div></div>
+    <textarea id="cellInput" class="cell-input" spellcheck="false" autocomplete="off" aria-label="Κελί"></textarea>
+    <div id="acList" class="ac-list" hidden></div>
+    <div id="fnTip" class="fn-tip" hidden></div>
+  </main>
+
+  <footer class="sheetbar">
+    <div class="sheet-nav">
+      <button class="btn ic" data-cmd="prevSheet" title="Προηγούμενο φύλλο"><i data-lucide="chevron-left"></i></button>
+      <button class="btn ic" data-cmd="nextSheet" title="Επόμενο φύλλο"><i data-lucide="chevron-right"></i></button>
+    </div>
+    <div class="sheet-tabs" id="sheetTabs"></div>
+    <button class="btn ic add-sheet" data-cmd="addSheet" title="Νέο φύλλο (Shift+F11)"><i data-lucide="plus"></i></button>
+  </footer>
+  <footer class="statusbar">
+    <span id="stMode">Έτοιμο</span>
+    <span class="grow"></span>
+    <span id="stAgg"></span>
+    <span class="zoom">
+      <button class="btn ic" data-cmd="zoomOut" title="Σμίκρυνση"><i data-lucide="minus"></i></button>
+      <input type="range" id="zoomRange" min="10" max="400" value="100" />
+      <button class="btn ic" data-cmd="zoomIn" title="Μεγέθυνση"><i data-lucide="plus"></i></button>
+      <span id="zoomPct">100%</span>
+    </span>
+  </footer>
+
+  <div id="menus"></div>
+  <div class="backstage" id="backstage" hidden></div>
+  <div class="toasts" id="toasts"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

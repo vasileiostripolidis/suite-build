@@ -142,3 +142,39 @@ export function moveRefs(f, { ownSheet, sheet, r1, c1, r2, c2, dr, dc, toSheet }
   });
   return changed ? out : f;
 }
+
+/** Οι αναφορές ενός (ίσως ημιτελούς) τύπου με τη θέση τους στο κείμενο: [{ sheet, r1,c1,r2,c2, start, end }]. */
+export function listRefs(f) {
+  let toks; try { toks = tokenize(f); } catch { // ημιτελής τύπος: κρατάμε ό,τι αναλύεται
+    for (let n = f.length - 1; n > 0; n--) { try { toks = tokenize(f.slice(0, n)); break; } catch { /* */ } }
+    if (!toks) return [];
+  }
+  const out = []; let pos = 0; const at = []; for (const t of toks) { at.push(pos); pos += t.raw.length; }
+  const part = (t) => (t && (t.k === 'id' || t.k === 'num') ? t.raw : null);
+  for (let k = 0; k < toks.length; k++) {
+    let j = k; let sheet = null;
+    if (toks[k].k === 'sheet') { sheet = sheetOfTok(toks[k]); j = k + 1; }
+    const a = part(toks[j]); if (a == null) continue;
+    const nx = toks[j + 1]; if (nx && nx.k === 'op' && nx.v === '(') continue;
+    const colon = nx && nx.k === 'op' && nx.v === ':'; const b = colon ? part(toks[j + 2]) : null;
+    const start = at[k]; let end; let g = null;
+    if (b != null) {
+      const ca = CELL.exec(a); const cb = CELL.exec(b); const xa = COL.exec(a); const xb = COL.exec(b); const ya = ROW.exec(a); const yb = ROW.exec(b);
+      if (ca && cb) g = { r1: +ca[4] - 1, c1: colIndex(ca[2]), r2: +cb[4] - 1, c2: colIndex(cb[2]) };
+      else if (xa && xb) g = { r1: 0, c1: colIndex(xa[2]), r2: MAX_ROWS - 1, c2: colIndex(xb[2]) };
+      else if (ya && yb) g = { r1: +ya[2] - 1, c1: 0, r2: +yb[2] - 1, c2: MAX_COLS - 1 };
+      if (g) { end = at[j + 2] + toks[j + 2].raw.length; k = j + 2; }
+    }
+    if (!g) { const ca = CELL.exec(a); if (ca && toks[j].k === 'id') { g = { r1: +ca[4] - 1, c1: colIndex(ca[2]), r2: +ca[4] - 1, c2: colIndex(ca[2]) }; end = at[j] + toks[j].raw.length; k = j; } }
+    if (g) out.push({ sheet: sheet ? sheet[0] : null, r1: Math.min(g.r1, g.r2), c1: Math.min(g.c1, g.c2), r2: Math.max(g.r1, g.r2), c2: Math.max(g.c1, g.c2), start, end });
+  }
+  return out;
+}
+/** F4: εναλλαγή απόλυτης/σχετικής αναφοράς στο σημείο του δρομέα. Επιστρέφει { text, start, end } ή null. */
+export function cycleAbs(f, caret) {
+  const refs = listRefs(f); const r = refs.find((x) => caret >= x.start && caret <= x.end); if (!r) return null;
+  const seg = f.slice(r.start, r.end); const bang = seg.lastIndexOf('!'); const pre = bang >= 0 ? seg.slice(0, bang + 1) : ''; const body = seg.slice(bang + 1);
+  const cyc = (p) => { const m = CELL.exec(p); if (!m) return p; const st = (m[1] ? 2 : 0) + (m[3] ? 1 : 0); const nx = { 0: 3, 3: 1, 1: 2, 2: 0 }[st]; return (nx & 2 ? '$' : '') + m[2] + (nx & 1 ? '$' : '') + m[4]; };
+  const nb = body.split(':').map(cyc).join(':'); const text = f.slice(0, r.start) + pre + nb + f.slice(r.end);
+  return { text, start: r.start, end: r.start + pre.length + nb.length };
+}
