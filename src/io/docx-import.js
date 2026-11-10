@@ -541,6 +541,22 @@ export async function docxToHtml(arrayBuffer) {
                 const dim = (k) => { const m = stl.match(new RegExp(k + ':\\s*([\\d.]+)(pt|px|in|cm|mm)?')); if (!m) return null; const v = +m[1]; return Math.round(v * ({ pt: 4 / 3, px: 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4 }[m[2] || 'px'])); };
                 const w = dim('width'); const h = dim('height');
                 let ole = null;
+                if (ctl && !oo) {
+                  // στοιχείο ελέγχου ActiveX (Forms 2.0): λειτουργικό στοιχείο στο έγγραφο
+                  try {
+                    const crid = ctl.getAttributeNS(R, 'id') || ctl.getAttribute('r:id'); const crel = crid && rels[crid];
+                    let xp = crel ? crel.target.replace(/^\//, '') : null; if (xp && !xp.startsWith('word/')) xp = 'word/' + xp;
+                    const xml = xp && zip.file(xp) ? await zip.file(xp).async('string') : '';
+                    let bin = null; const relsP = xp && xp.replace(/([^/]+)$/, '_rels/$1.rels');
+                    if (relsP && zip.file(relsP)) { const rx = await zip.file(relsP).async('string'); const tg = (rx.match(/Target="([^"]+)"/) || [])[1]; if (tg) { const bp = xp.replace(/[^/]+$/, '') + tg; if (zip.file(bp)) bin = await zip.file(bp).async('uint8array'); } }
+                    const AX = await import('./activex.js');
+                    const cobj = await AX.readControl(xml, bin, wAttr(ctl, 'name'));
+                    if (cobj.kind === 'unknown') { cobj.raw = { xml, bin: bin ? bytesToB64(bin) : null }; cobj.preview = src || null; }
+                    if (!cobj.props.width && w) { cobj.props.width = AX.pxToHim(w); cobj.props.height = AX.pxToHim(h || 24); }
+                    state.images.push(`<span data-activex="${esc(JSON.stringify(cobj))}"></span>`);
+                    break;
+                  } catch (e) { console.warn('activex import', e); }
+                }
                 if (oo || ctl) {
                   const orid = oo ? (oo.getAttributeNS(R, 'id') || oo.getAttribute('r:id')) : (ctl.getAttributeNS(R, 'id') || ctl.getAttribute('r:id'));
                   const rel = orid && rels[orid]; let b64 = null; let name = null;

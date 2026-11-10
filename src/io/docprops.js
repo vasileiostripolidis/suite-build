@@ -34,7 +34,7 @@ function sdtXml(cc, rPr, i, shown) {
 }
 
 /** Γράφει τις ιδιότητες στο .docx που έφτιαξε η βιβλιοθήκη docx. */
-export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [], paperSrc = null, setup = {}, docState = null, sources = null, ccs = null, ccText = null, revs = null, repeats = null, oles = null } = {}) {
+export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [], paperSrc = null, setup = {}, docState = null, sources = null, ccs = null, ccText = null, revs = null, repeats = null, oles = null, axs = null } = {}) {
   const zip = await JSZip.loadAsync(bytes);
   const ser = new XMLSerializer(); const parse = (x) => new DOMParser().parseFromString(x, 'application/xml');
   // core.xml
@@ -178,7 +178,46 @@ export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [
     });
     zip.file('word/document.xml', docX); zip.file(relP, rels); zip.file('[Content_Types].xml', ct);
   }
+  if (axs?.length) await writeActiveX(zip, axs);
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+/** Προεπισκόπηση (PNG) στοιχείου ActiveX: το Word τη δείχνει μέχρι να σχεδιάσει το ίδιο το στοιχείο. */
+async function axPreview(ctl, w, h) {
+  try {
+    const c = document.createElement('canvas'); const k = 2; c.width = w * k; c.height = h * k; const g = c.getContext('2d'); g.scale(k, k);
+    const p = ctl.props || {}; g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = '#000'; g.strokeStyle = '#7a7a7a'; g.font = '11px "Segoe UI", Tahoma, sans-serif'; g.textBaseline = 'middle';
+    const cap = p.caption || ''; const val = p.value || '';
+    if (ctl.kind === 'checkbox' || ctl.kind === 'option') { const s = 13; const y = (h - s) / 2; if (ctl.kind === 'checkbox') { g.strokeRect(2.5, y + 0.5, s, s); if (val === '1') { g.beginPath(); g.moveTo(5, y + 7); g.lineTo(8, y + 10); g.lineTo(13, y + 4); g.lineWidth = 1.8; g.stroke(); g.lineWidth = 1; } } else { g.beginPath(); g.arc(9, h / 2, 6.5, 0, 7); g.stroke(); if (val === '1') { g.beginPath(); g.arc(9, h / 2, 3, 0, 7); g.fill(); } } g.fillText(cap, 20, h / 2); }
+    else if (ctl.kind === 'button' || ctl.kind === 'toggle') { g.fillStyle = val === '1' ? '#d0d0d0' : '#ececec'; g.fillRect(0, 0, w, h); g.strokeRect(0.5, 0.5, w - 1, h - 1); g.fillStyle = '#000'; g.textAlign = 'center'; g.fillText(cap, w / 2, h / 2); }
+    else if (ctl.kind === 'label') g.fillText(cap, 2, h / 2);
+    else { g.strokeRect(0.5, 0.5, w - 1, h - 1); g.fillText(String(val).split('\n')[0], 4, Math.min(h / 2, 10)); if (ctl.kind === 'combobox') { g.fillStyle = '#e6e6e6'; g.fillRect(w - 16, 1, 15, h - 2); g.fillStyle = '#000'; g.beginPath(); g.moveTo(w - 12, h / 2 - 2); g.lineTo(w - 4, h / 2 - 2); g.lineTo(w - 8, h / 2 + 2); g.fill(); } }
+    const b = await new Promise((r) => c.toBlob(r, 'image/png')); return new Uint8Array(await b.arrayBuffer());
+  } catch { return null; }
+}
+async function writeActiveX(zip, axs) {
+  const AX = await import('./activex.js');
+  let docX = await zip.file('word/document.xml').async('string'); const relP = 'word/_rels/document.xml.rels'; let rels = await zip.file(relP).async('string'); let ct = await zip.file('[Content_Types].xml').async('string');
+  if (!/xmlns:v=/.test(docX)) docX = docX.replace('<w:document ', '<w:document xmlns:v="urn:schemas-microsoft-com:vml" ');
+  if (!/xmlns:o=/.test(docX)) docX = docX.replace('<w:document ', '<w:document xmlns:o="urn:schemas-microsoft-com:office:office" ');
+  if (!/Extension="png"/i.test(ct)) ct = ct.replace('</Types>', '<Default Extension="png" ContentType="image/png"/></Types>');
+  const b64ToBytes = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0)); const escA = (t) => String(t || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  for (let i = 0; i < axs.length; i++) {
+    const ctl = axs[i]; const n = i + 1; const p = ctl.props || {};
+    const w = p.width ? AX.himToPx(p.width) : 96; const h = p.height ? AX.himToPx(p.height) : 24;
+    let xml; let bin;
+    if (ctl.kind === 'unknown' && ctl.raw?.xml) { xml = ctl.raw.xml.replace(/r:id="[^"]+"/, 'r:id="rId1"'); bin = ctl.raw.bin ? b64ToBytes(ctl.raw.bin) : null; }
+    else { xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<ax:ocx ax:classid="{${AX.KIND_CLSID[ctl.kind] || ctl.clsid}}" ax:persistence="persistStorage" r:id="rId1" xmlns:ax="http://schemas.microsoft.com/office/2006/activeX" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/>`; bin = AX.buildBin(ctl, (ctl.keep || []).map((k) => ({ name: k.name, data: Uint8Array.from(k.data) }))); }
+    zip.file(`word/activeX/docAx${n}.xml`, xml);
+    if (bin) { zip.file(`word/activeX/docAx${n}.bin`, bin); zip.file(`word/activeX/_rels/docAx${n}.xml.rels`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.microsoft.com/office/2006/relationships/activeXControlBinary" Target="docAx${n}.bin"/></Relationships>`); }
+    ct = ct.replace('</Types>', `<Override PartName="/word/activeX/docAx${n}.xml" ContentType="application/vnd.ms-office.activeX+xml"/>${bin ? `<Override PartName="/word/activeX/docAx${n}.bin" ContentType="application/vnd.ms-office.activeX"/>` : ''}</Types>`);
+    let prev = ctl.preview?.startsWith('data:image/png;base64,') ? b64ToBytes(ctl.preview.split(',')[1]) : await axPreview(ctl, w, h);
+    if (prev) zip.file(`word/media/docAxPrev${n}.png`, prev);
+    rels = rels.replace('</Relationships>', `<Relationship Id="rIdDocAx${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/control" Target="activeX/docAx${n}.xml"/>${prev ? `<Relationship Id="rIdDocAxP${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/docAxPrev${n}.png"/>` : ''}</Relationships>`);
+    const run = `<w:r><w:object w:dxaOrig="${Math.round(w * 15)}" w:dyaOrig="${Math.round(h * 15)}"><v:shape id="_x0000_iDOCAX${n}" type="#_x0000_t75" style="width:${(w * 0.75).toFixed(2)}pt;height:${(h * 0.75).toFixed(2)}pt" o:ole="">${prev ? `<v:imagedata r:id="rIdDocAxP${n}" o:title=""/>` : ''}</v:shape><w:control r:id="rIdDocAx${n}" w:name="${escA(ctl.name)}" w:shapeid="_x0000_iDOCAX${n}"/></w:object></w:r>`;
+    docX = docX.replace(new RegExp(`<w:r>(?:(?!<w:r>).)*?\u2060AX${i}\u2060(?:(?!<w:r>).)*?</w:r>`, 's'), run);
+  }
+  zip.file('word/document.xml', docX); zip.file(relP, rels); zip.file('[Content_Types].xml', ct);
 }
 
 /** Διαβάζει τις ιδιότητες από ένα .docx. */

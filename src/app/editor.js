@@ -23,6 +23,7 @@ import { Columns, PageBreak, ColumnBreak } from '../editor/layout.js';
 import { TableOfContents } from '../editor/toc.js';
 import { TableExtra, ParagraphFormat, CharFormat, ParagraphExtra, PageLayoutAttr } from '../editor/formatting.js';
 import { Equation, TextBox, Bookmark, imageExtension } from '../editor/objects.js';
+import { ActiveX } from '../editor/activex.js';
 import { Footnote, Citation, Bibliography, TableOfFigures, IndexEntry, IndexList, AuthoritiesList } from '../editor/references.js';
 import { DocField, MergeField } from '../editor/fields.js';
 import { AutoCorrect, ProofingAttrs } from '../editor/autocorrect.js';
@@ -47,6 +48,7 @@ export const editor = new Editor({
     TextAlign.configure({ types: ['heading', 'paragraph'] }),
     Highlight.configure({ multicolor: true }),
     imageExtension(Image),
+    ActiveX,
     TableKit.configure({ table: { resizable: true } }),
     TaskList, TaskItem.configure({ nested: true }),
     Subscript, Superscript,

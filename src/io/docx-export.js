@@ -92,8 +92,9 @@ export let lastRevs = [];
 export let lastRepeats = [];
 /** Αντικείμενα OLE της τελευταίας εξαγωγής (γράφονται ως w:object από το patchDocx). */
 export let lastOles = [];
+export let lastAxs = [];
 export async function htmlDocToDocx(json, page) {
-  lastCcs = []; lastRevs = []; lastRepeats = []; lastOles = [];
+  lastCcs = []; lastRevs = []; lastRepeats = []; lastOles = []; lastAxs = [];
   const customDefs = customStyleDefs(page?.styles);
   const customLists = new Map();
   const customList = (spec) => { const k = JSON.stringify(spec); if (!customLists.has(k)) customLists.set(k, { ref: 'lst' + customLists.size, spec }); return customLists.get(k).ref; };
@@ -141,6 +142,7 @@ export async function htmlDocToDocx(json, page) {
         continue;
       }
       if (n.type === 'equation') { out.push(latexToOmml(n.attrs.latex)); continue; }
+      if (n.type === 'activex') { const i = lastAxs.length; lastAxs.push(n.attrs.ctl || {}); out.push(new TextRun({ text: `\u2060AX${i}\u2060` })); continue; }
       if (n.type === 'citation') {
         const txt = citationText(n.attrs, sources.findIndex((x) => x.author === n.attrs.author && x.title === n.attrs.title && x.year === n.attrs.year) + 1);
         const tag = n.attrs.srcId; const sw = [n.attrs.pages ? `\\p ${n.attrs.pages}` : '', n.attrs.noAuthor ? '\\n' : '', n.attrs.noYear ? '\\y' : '', n.attrs.noTitle ? '\\t' : '', ...(n.attrs.more || []).map((m) => `\\m ${typeof m === 'string' ? m : m.srcId}`)].filter(Boolean).join(' ');

@@ -15,7 +15,7 @@ const inTrustedLoc = (p) => !!p && store.get('trustedLocations', []).some((t) =>
 
 /* ---------- εκτέλεση ---------- */
 async function interp() {
-  const [{ Interp, VbaError }, { createWord }] = await Promise.all([import('./interp.js'), import('./wordom.js')]);
+  const [{ Interp, VbaError }, { createWord }, AXE] = await Promise.all([import('./interp.js'), import('./wordom.js'), import('../editor/activex.js')]);
   const W = createWord(editor, {
     dirty: () => setDirty(true), docName: () => state.name || 'Έγγραφο1', docPath: () => state.path || '', isDirty: () => !!state.dirty, setSaved: (v) => setDirty(!v),
     save: () => commands.save?.(), saveAs: () => commands.saveAs?.(), print: () => commands.printNow?.() || commands.print?.(), userName: () => store.get('user', '') || 'Χρήστης',
@@ -30,10 +30,54 @@ async function interp() {
     styleName: (id) => (id && state.page.styles?.[id]?.name) || null,
   });
   const host = {
-    global: (n, args) => W.global(n, args),
+    global: (n, args) => {
+      const ax = axObj(n); if (ax) return ax;
+      const g = W.global(n, args);
+      // ThisDocument.CheckBox1 / Me.CheckBox1
+      if (/^(thisdocument|me|activedocument)$/i.test(n) && g && typeof g.vbGet === 'function' && !g.__axWrap) { const base = g; return { __axWrap: true, vbGet: (m, a, st) => axObj(m) || base.vbGet(m, a, st), vbSet: (m, v, a) => base.vbSet(m, v, a), vbIndex: base.vbIndex?.bind(base) }; }
+      return g;
+    },
     create: (t) => { throw new VbaError(`Η δημιουργία αντικειμένου «${t || ''}» δεν υποστηρίζεται.`, 429); },
     msgBox, inputBox, debugPrint: (t) => { immediate.push(t); renderImmediate(); },
   };
+  function axObj(n) {
+    const api = AXE.axRegistry.get(String(n).toLowerCase()); if (!api) return null;
+    const P = () => api.ctl.props || {}; const items = () => api.ctl.items || [];
+    const bool = (v) => (v === '1' || v === 'True' ? true : v === '0' || v === 'False' ? false : v);
+    return {
+      vbGet(m, a = []) {
+        const k = String(m).toLowerCase(); const arg = (i) => a[i]?.v ?? a[i];
+        switch (k) {
+          case 'value': return ['checkbox', 'option', 'toggle'].includes(api.ctl.kind) ? bool(P().value ?? '0') : (P().value ?? '');
+          case 'text': return P().value ?? '';
+          case 'caption': return P().caption ?? '';
+          case 'name': return api.ctl.name;
+          case 'listcount': return items().length;
+          case 'listindex': return items().indexOf(P().value ?? '');
+          case 'list': return items()[+arg(0)] ?? '';
+          case 'enabled': case 'visible': return api.ctl[k] !== false;
+          case 'groupname': return P().groupName || '';
+          case 'width': return Math.round(((P().width || 0) / 2540) * 72);
+          case 'height': return Math.round(((P().height || 0) / 2540) * 72);
+          case 'additem': { const it = [...items()]; const idx = a.length > 1 ? +arg(1) : it.length; it.splice(idx, 0, String(arg(0))); api.update({ items: it }); return undefined; }
+          case 'removeitem': { const it = [...items()]; it.splice(+arg(0), 1); api.update({ items: it }); return undefined; }
+          case 'clear': api.update({ items: [], props: { value: '' } }); return undefined;
+          case 'setfocus': return undefined;
+          case 'object': return this;
+          default: throw new VbaError(`Η ιδιότητα ή μέθοδος «${m}» δεν υποστηρίζεται από το ${api.ctl.name}`, 438);
+        }
+      },
+      vbSet(m, v, a = []) {
+        const k = String(m).toLowerCase();
+        if (k === 'value' || k === 'text') { const val = typeof v === 'boolean' ? (v ? '1' : '0') : String(v ?? ''); return api.update({ props: { value: val } }); }
+        if (k === 'caption') return api.update({ props: { caption: String(v ?? '') } });
+        if (k === 'listindex') return api.update({ props: { value: items()[+v] ?? '' } });
+        if (k === 'enabled' || k === 'visible') return api.update({ [k]: !!v });
+        if (k === 'list') { const it = [...items()]; it[+(a[0]?.v ?? a[0])] = String(v); return api.update({ items: it }); }
+        throw new VbaError(`Η ιδιότητα «${m}» δεν μπορεί να οριστεί στο ${api.ctl.name}`, 438);
+      },
+    };
+  }
   const I = new Interp(host); I.load(vba.modules); await I.init(); return I;
 }
 let running = false;
@@ -174,7 +218,9 @@ export function init() {
   window.addEventListener('doc-opened', () => setTimeout(onOpened, 30));
   window.addEventListener('doc-new', () => { vba = null; $('#vbaBar')?.remove(); });
   Object.assign(commands, { vbaMacros: macrosDialog, vbaEditor: () => openEditor(), vbaEnable: () => enable(true) });
-  window.__grafidaVba = { runMacro, imm: () => immediate.slice(), get: () => vba, enable, openEditor, setModules: (mods) => { vba = { modules: mods, enabled: true, changed: true }; } };
+  // συμβάντα στοιχείων ActiveX (π.χ. CheckBox1_Click): εκτελούνται μόνο αν οι μακροεντολές είναι ενεργές
+  const fireEvent = async (name) => { if (!vba?.enabled || !hasCode() || running) return; const I = await interp().catch(() => null); if (I?.procs[name.toLowerCase()]) await runMacro(name); };
+  window.__grafidaVba = { fireEvent, hasProc: async (n) => !!(await interp().catch(() => null))?.procs[n.toLowerCase()], runMacro, imm: () => immediate.slice(), get: () => vba, enable, openEditor, setModules: (mods) => { vba = { modules: mods, enabled: true, changed: true }; } };
   document.addEventListener('keydown', (e) => {
     if (e.altKey && !e.ctrlKey && e.key === 'F8') { e.preventDefault(); macrosDialog(); }
     if (e.altKey && !e.ctrlKey && e.key === 'F11') { e.preventDefault(); const v = $('#vbe'); if (v && !v.hidden) v.hidden = true; else openEditor(); }
