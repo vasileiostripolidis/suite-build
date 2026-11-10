@@ -208,13 +208,26 @@ async function pane() {
 
 /* ---------- υπογραφές με πιστοποιητικό των Windows (OPC, συμβατές με το Word) ---------- */
 let opcSigned = false;
+let lastSigned = null;
 async function winSign(purpose = '') {
   if (!P.isDesktop) return toast('Χρειάζεται η εφαρμογή των Windows.');
   if (!state.path || !/\.(docx|docm)$/i.test(state.path)) { toast('Αποθήκευσε πρώτα το έγγραφο ως .docx.'); const ok = await commands.saveAs?.(); if (!ok && !state.path) return; }
   else await commands.save?.();
   if (!state.path || !/\.(docx|docm)$/i.test(state.path)) return toast('Η υπογραφή με πιστοποιητικό χρειάζεται αρχείο .docx.');
   try {
-    const { invoke } = await import('@tauri-apps/api/core'); const r = String(await invoke('opc_sign', { path: state.path, purpose }));
+    const { invoke } = await import('@tauri-apps/api/core');
+    // υπογραφή όπως στο Word (XML-DSig + XAdES + SignatureInfoV1)· το ιδιωτικό κλειδί χρησιμοποιείται μόνο από τα Windows
+    let r = String(await invoke('cert_pick'));
+    if (r.includes('|')) {
+      const [thumb, certB64, name] = r.split('|');
+      const { serialize } = await import('./file.js'); const X = await import('../io/xmldsig.js');
+      const bytes = await serialize(state.name || 'Έγγραφο.docx');
+      const certDer = Uint8Array.from(atob(certB64), (c) => c.charCodeAt(0));
+      const b64 = (u8) => { let x = ''; for (let i = 0; i < u8.length; i += 0x8000) x += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(x); };
+      const signed = await X.signOffice(bytes, certDer, async (data) => Uint8Array.from(atob(String(await invoke('cert_sign', { thumbprint: thumb, data: b64(data) }))), (c) => c.charCodeAt(0)), { purpose });
+      await invoke('write_file', signed, { headers: { 'x-path': encodeURIComponent(state.path) } });
+      lastSigned = signed; r = 'OK|' + name;
+    }
     if (r === 'NOCERT') return dialog('Ψηφιακή υπογραφή', '<p>Δεν βρέθηκε έγκυρο πιστοποιητικό με ιδιωτικό κλειδί στο χώρο αποθήκευσης πιστοποιητικών των Windows.</p><p class="muted small">Μπορείς να αποκτήσεις ψηφιακό πιστοποιητικό από αρχή πιστοποίησης (π.χ. για πολίτες/επιχειρήσεις) ή να χρησιμοποιήσεις την υπογραφή του DOC.</p>', [{ label: 'OK', value: 'ok', primary: true }]);
     if (r === 'CANCEL') return;
     if (r.startsWith('OK|')) { const [, name] = r.split('|'); opcSigned = true; setDirty(false); toast(`Το έγγραφο υπογράφηκε με το πιστοποιητικό «${escHtml(name)}». Οποιαδήποτε αλλαγή και αποθήκευση θα ακυρώσει την υπογραφή.`); await verifyOpc(); return; }
@@ -227,15 +240,18 @@ async function verifyOpc(data = null) {
   try { if (data) { const JSZip = (await import('jszip')).default; const z = await JSZip.loadAsync(data); has = Object.keys(z.files).some((f) => /^_xmlsignatures\//.test(f)); } else has = opcSigned; } catch { /* */ }
   if (!has) { opcSigned = false; return; }
   opcSigned = true; let rows = [];
-  if (P.isDesktop && state.path) { try { const { invoke } = await import('@tauri-apps/api/core'); rows = String(await invoke('opc_verify', { path: state.path })).split(/\r?\n/).filter(Boolean).map((l) => { const [v, n, d, t, ok] = l.split('|'); return { valid: /^Success$/i.test(v), signer: n, date: d, fp: t, chain: /true/i.test(ok) }; }); } catch { /* */ } }
+  const src = data || lastSigned;
+  if (src) { try { const X = await import('../io/xmldsig.js'); rows = (await X.verifyOffice(new Uint8Array(src))).map((x) => ({ valid: x.valid, signer: x.signer, date: x.date, fp: '', chain: true, problems: x.problems, partial: x.partial, purpose: x.purpose })); } catch (e) { console.warn('verify', e); } }
+  if (!rows.length && P.isDesktop && state.path) { try { const { invoke } = await import('@tauri-apps/api/core'); rows = String(await invoke('opc_verify', { path: state.path })).split(/\r?\n/).filter(Boolean).map((l) => { const [v, n, d, t, ok] = l.split('|'); return { valid: /^Success$/i.test(v), signer: n, date: d, fp: t, chain: /true/i.test(ok) }; }); } catch { /* */ } }
   $('#sigBar')?.remove();
   const okAll = rows.length && rows.every((r) => r.valid);
-  const txt = !rows.length ? 'Το έγγραφο περιέχει ψηφιακές υπογραφές με πιστοποιητικό (ο έλεγχός τους γίνεται στην εφαρμογή των Windows).' : okAll ? `Υπογραφή από ${rows.map((r) => escHtml(r.signer)).join(', ')}${rows.some((r) => !r.chain) ? ' (το πιστοποιητικό δεν είναι πλήρως αξιόπιστο)' : ''}.` : 'Κάποια υπογραφή δεν είναι έγκυρη: το έγγραφο άλλαξε μετά την υπογραφή.';
+  const txt = !rows.length ? 'Το έγγραφο περιέχει ψηφιακές υπογραφές με πιστοποιητικό (ο έλεγχός τους γίνεται στην εφαρμογή των Windows).' : okAll ? `Υπογραφή από ${rows.map((r) => escHtml(r.signer)).join(', ')}${rows.some((r) => !r.chain) ? ' (το πιστοποιητικό δεν είναι πλήρως αξιόπιστο)' : ''}.` : `Κάποια υπογραφή δεν είναι έγκυρη: ${escHtml(rows.find((r) => !r.valid)?.problems?.[0] || 'το έγγραφο άλλαξε μετά την υπογραφή')}.`;
   $('.workspace')?.insertAdjacentHTML('beforebegin', `<div id="sigBar" class="sec-bar ${okAll || !rows.length ? 'sig' : 'sigbad'}"><i data-lucide="signature"></i><b>${okAll ? 'ΥΠΟΓΕΓΡΑΜΜΕΝΟ' : rows.length ? 'ΜΗ ΕΓΚΥΡΗ ΥΠΟΓΡΑΦΗ' : 'ΥΠΟΓΕΓΡΑΜΜΕΝΟ'}</b><span>${txt} Η επεξεργασία θα αφαιρέσει τις υπογραφές.</span><button class="pill sm" id="sigEdit">Επεξεργασία ούτως ή άλλως</button><button class="btn sm sb-x" title="Κλείσιμο">×</button></div>`);
   $('#sigBar .sb-x').onclick = () => $('#sigBar').remove(); $('#sigEdit').onclick = async () => { const r = await dialog('Επεξεργασία υπογεγραμμένου εγγράφου', '<p>Η επεξεργασία και η αποθήκευση θα αφαιρέσουν τις ψηφιακές υπογραφές. Συνέχεια;</p>', [{ label: 'Όχι', value: 'cancel' }, { label: 'Ναι', value: 'ok', primary: true }]); if (r === 'ok') { opcSigned = false; $('#sigBar').remove(); setLocked(false); } };
   setLocked(true); icons();
 }
 export function init() {
+  if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafidaSig = () => import('../io/xmldsig.js');
   Object.assign(commands, {
     signature: () => siglineSetup(), signatureLine: () => siglineSetup(), signDoc: () => signDialog(), signaturesPane: pane,
     signLine: () => { const n = editor.state.selection.node; if (n?.attrs?.sigline) signDialog(editor.state.selection.from); else toast('Επίλεξε μια γραμμή υπογραφής.'); },

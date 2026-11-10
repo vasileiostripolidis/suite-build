@@ -343,6 +343,41 @@ async fn metafiles_to_png(files: Vec<(String, String)>, scale: f64) -> Result<()
     }
 }
 
+/// Επιλογή πιστοποιητικού υπογραφής από τα Windows: «αποτύπωμα|πιστοποιητικό base64|όνομα» (ή NOCERT/CANCEL).
+#[tauri::command]
+async fn cert_pick() -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(|| run_ps(r#"$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security
+$store = New-Object System.Security.Cryptography.X509Certificates.X509Store('My','CurrentUser'); $store.Open('ReadOnly')
+$col = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2Collection
+foreach($c in ($store.Certificates.Find('FindByTimeValid',[DateTime]::Now,$false) | Where-Object { $_.HasPrivateKey })){ [void]$col.Add($c) }
+if ($col.Count -eq 0) { 'NOCERT'; exit 0 }
+$sel = [System.Security.Cryptography.X509Certificates.X509Certificate2UI]::SelectFromCollection($col,'DOC','Επιλέξτε πιστοποιητικό για την ψηφιακή υπογραφή',0)
+if ($sel.Count -eq 0) { 'CANCEL'; exit 0 }
+$c = $sel[0]; $c.Thumbprint + '|' + [Convert]::ToBase64String($c.RawData) + '|' + $c.GetNameInfo('SimpleName',$false)"#, &[])).await.map_err(|e| e.to_string())?
+    }
+    #[cfg(not(windows))]
+    { Err("not supported".into()) }
+}
+/// Υπογραφή δεδομένων (SHA-256) με το ιδιωτικό κλειδί του πιστοποιητικού· RSA PKCS#1 ή ECDSA (IEEE P1363).
+#[tauri::command]
+async fn cert_sign(thumbprint: String, data: String) -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(move || run_ps(r#"$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security
+$store = New-Object System.Security.Cryptography.X509Certificates.X509Store('My','CurrentUser'); $store.Open('ReadOnly')
+$c = $store.Certificates | Where-Object { $_.Thumbprint -eq $env:DOC_THUMB } | Select-Object -First 1
+if (-not $c) { throw 'Δεν βρέθηκε το πιστοποιητικό.' }
+$bytes = [Convert]::FromBase64String($env:DOC_DATA)
+$rsa = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($c)
+if ($rsa) { $sig = $rsa.SignData($bytes, [System.Security.Cryptography.HashAlgorithmName]::SHA256, [System.Security.Cryptography.RSASignaturePadding]::Pkcs1) }
+else { $ecd = [System.Security.Cryptography.X509Certificates.ECDsaCertificateExtensions]::GetECDsaPrivateKey($c); $sig = $ecd.SignData($bytes, [System.Security.Cryptography.HashAlgorithmName]::SHA256) }
+[Convert]::ToBase64String($sig)"#, &[("DOC_THUMB", thumbprint.as_str()), ("DOC_DATA", data.as_str())])).await.map_err(|e| e.to_string())?
+    }
+    #[cfg(not(windows))]
+    { let _ = (thumbprint, data); Err("not supported".into()) }
+}
 mod collab;
 /// Συνεργασία στο τοπικό δίκτυο: έναρξη του αναμεταδότη· επιστρέφει θύρα, διακριτικό και διευθύνσεις IP.
 #[tauri::command]
@@ -668,7 +703,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies, xslt_transform, metafiles_to_png, opc_sign, opc_verify, outlook_contacts, outlook_draft, clipboard_file, collab_start, collab_stop])
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies, xslt_transform, metafiles_to_png, opc_sign, opc_verify, outlook_contacts, outlook_draft, clipboard_file, collab_start, collab_stop, cert_pick, cert_sign])
         .run(tauri::generate_context!())
         .expect("error while running DOC");
 }
