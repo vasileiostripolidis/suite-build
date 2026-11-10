@@ -9,6 +9,7 @@ import { editor } from '../app/editor.js';
 import { closeMenus, dialog, setDirty, toast } from '../app/ui.js';
 import { icons } from '../core/icons.js';
 import { MATH_AC, acCfg } from '../editor/autocorrect.js';
+import { check as grammarCheck } from '../editor/grammar.js';
 import { syllableBreaks } from '../editor/viewext.js';
 
 const RULES = [['caps', 'Κεφαλαίο το πρώτο γράμμα των προτάσεων'], ['twoCaps', 'Διόρθωση ΔΥο ΑΡχικών ΚΕφαλαίων'], ['days', 'Κεφαλαίο το πρώτο γράμμα των ημερών (Monday)'], ['capsLock', 'Διόρθωση τυχαίας χρήσης του cAPS LOCK'], ['quotes', 'Ευθέα εισαγωγικά σε «έξυπνα»'], ['symbols', 'Σύμβολα: (c) → ©, -- → –, ... → …'], ['ordinals', 'Τακτικά αριθμητικά σε εκθέτη (1ος, 1st)'], ['fractions', 'Κλάσματα (1/2) με χαρακτήρα κλάσματος (½)'], ['math', 'Μαθηματική αυτόματη διόρθωση (\\alpha → α) έξω από εξισώσεις'], ['lines', 'Γραμμές περιγράμματος από ---, ===, ___'], ['tables', 'Πίνακες από +---+---+'], ['headings', 'Αυτόματες επικεφαλίδες'], ['indentKeys', 'Εσοχές με Tab και Backspace'], ['listLikePrev', 'Μορφή αρχής στοιχείου λίστας όπως το προηγούμενο'], ['defineStyles', 'Ορισμός στυλ με βάση τη μορφοποίησή σας']];
@@ -226,7 +227,7 @@ const refreshDecos = () => editor.view.dispatch(editor.state.tr.setMeta(dkey, tr
 /* ---------- Επιμελητής (Editor) ---------- */
 const WORDY = { el: [['προκειμένου να', 'για να'], ['λόγω του γεγονότος ότι', 'επειδή'], ['κατά τη διάρκεια', 'κατά'], ['σε περίπτωση που', 'αν'], ['με σκοπό να', 'για να'], ['στην παρούσα χρονική στιγμή', 'τώρα'], ['έχει τη δυνατότητα να', 'μπορεί να'], ['είναι σε θέση να', 'μπορεί να'], ['στο πλαίσιο του', 'στο'], ['όσον αφορά', 'για'], ['πραγματοποιήθηκε', 'έγινε'], ['προβαίνει σε', 'κάνει']], en: [['in order to', 'to'], ['due to the fact that', 'because'], ['at this point in time', 'now'], ['in the event that', 'if'], ['is able to', 'can'], ['a large number of', 'many'], ['with regard to', 'about'], ['for the purpose of', 'for']] };
 const INCLUSIVE = [['chairman', 'chair / chairperson'], ['mankind', 'humankind'], ['manpower', 'workforce'], ['policeman', 'police officer'], ['fireman', 'firefighter']];
-const CHECKS = { spelling: 'Επαναλήψεις λέξεων', clarity: 'Σαφήνεια (μεγάλες προτάσεις, παθητική φωνή)', conciseness: 'Συντομία (περιττές φράσεις)', formality: 'Επισημότητα (ανεπίσημες εκφράσεις)', punctuation: 'Στίξη (διπλά κενά, κενό πριν από σημείο στίξης)', inclusive: 'Γλώσσα συμπερίληψης' };
+const CHECKS = { grammar: 'Γραμματική και σύνταξη', spelling: 'Επαναλήψεις λέξεων', clarity: 'Σαφήνεια (μεγάλες προτάσεις, παθητική φωνή, επαναλαμβανόμενες αρχές προτάσεων)', vocabulary: 'Λεξιλόγιο (λέξεις που επαναλαμβάνονται συχνά, κλισέ)', conciseness: 'Συντομία (περιττές φράσεις)', formality: 'Επισημότητα (ανεπίσημες εκφράσεις)', punctuation: 'Στίξη (διπλά κενά, κενό πριν από σημείο στίξης)', inclusive: 'Γλώσσα συμπερίληψης' };
 function editorIssues() {
   const on = store.get('editorChecks', Object.fromEntries(Object.keys(CHECKS).map((k) => [k, true]))); const out = [];
   editor.state.doc.descendants((n, pos) => {
@@ -238,9 +239,31 @@ function editorIssues() {
     if (on.conciseness) for (const [a, b] of [...WORDY.el, ...WORDY.en]) for (const m of t.matchAll(new RegExp(a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'))) add('conciseness', m.index, m[0].length, `Πιο σύντομα: «${b}».`, b);
     if (on.inclusive) for (const [a, b] of INCLUSIVE) for (const m of t.matchAll(new RegExp(`\\b${a}\\b`, 'gi'))) add('inclusive', m.index, m[0].length, `Εναλλακτικά: «${b}».`, b.split(' / ')[0]);
     if (on.formality) for (const m of t.matchAll(/\b(ok|οκ|ρε|μάγκα|τέλεια|gonna|wanna|kinda|stuff)\b/giu)) add('formality', m.index, m[0].length, 'Ανεπίσημη έκφραση.', null);
+    if (on.grammar !== false) for (const x of grammarCheck(t, n.attrs?.lang || null)) add('grammar', x.i, x.len, x.msg, x.rep[0] ?? null);
+    if (on.clarity !== false) {
+      // παθητική φωνή
+      for (const m of t.matchAll(/(?<![\p{L}])([\p{L}]+(?:θηκε|θηκαν|θήκαμε|θήκατε|θήκα|ήθηκε|ώθηκε|ίστηκε|άστηκε|ύθηκε|ται|νται|μένος|μένη|μένο|μένοι|μένες|μένα))\s+από(?![\p{L}])/giu)) if (!/^(είναι|γίνεται|έρχεται|φαίνεται|χρειάζεται|πρόκειται|σκέφτεται|αισθάνεται|κάθεται|ανήκει)$/i.test(m[1])) add('clarity', m.index, m[0].length, 'Παθητική φωνή: η ενεργητική είναι συνήθως πιο σαφής.', null);
+      for (const m of t.matchAll(/(?<![\p{L}])(?:is|are|was|were|been|being|be)\s+(?:\w+ly\s+)?(\w+(?:ed|en))\s+by(?![\p{L}])/giu)) add('clarity', m.index, m[0].length, 'Passive voice: consider the active voice.', null);
+    }
+    if (on.vocabulary !== false) {
+      const CLICHE = [['εν κατακλείδι', 'τέλος'], ['εκ των ων ουκ άνευ', 'απαραίτητο'], ['άνευ προηγουμένου', 'πρωτοφανές'], ['σε καθημερινή βάση', 'καθημερινά'], ['σε μόνιμη βάση', 'μόνιμα'], ['σε τακτική βάση', 'τακτικά'], ['at the end of the day', 'ultimately'], ['think outside the box', 'think creatively'], ['in today\'s world', 'today'], ['each and every', 'every'], ['first and foremost', 'first']];
+      for (const [a, b] of CLICHE) for (const m of t.matchAll(new RegExp(a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'))) add('vocabulary', m.index, m[0].length, `Κλισέ· πιο απλά: «${b}».`, b);
+      for (const m of t.matchAll(/(?<![\p{L}])(πολύ|πάρα πολύ|really|very|extremely) (σημαντικ\p{L}*|μεγάλ\p{L}*|μικρ\p{L}*|καλ\p{L}*|important|big|small|good|bad)(?![\p{L}])/giu)) add('vocabulary', m.index, m[0].length, 'Αδύναμος επιτατικός· προτίμησε πιο ακριβή λέξη (π.χ. «κρίσιμος», «τεράστιος», «crucial», «huge»).', null);
+    }
     if (on.clarity) { let i = 0; for (const s of t.split(/(?<=[.!;?])\s+/)) { const wc = (s.match(/[\p{L}\p{N}]+/gu) || []).length; if (wc > 35) add('clarity', t.indexOf(s, i), s.length, `Μεγάλη πρόταση (${wc} λέξεις)· σκέψου να τη χωρίσεις.`, null); i += s.length; } }
     return false;
   });
+  // σε επίπεδο εγγράφου: τρεις διαδοχικές προτάσεις με την ίδια αρχή, λέξεις που χρησιμοποιούνται υπερβολικά
+  if (on.clarity !== false || on.vocabulary !== false) {
+    const sents = []; editor.state.doc.descendants((n, pos) => { if (!n.isTextblock) return true; const t = n.textContent; let i = 0; for (const s of t.split(/(?<=[.!;?])\s+/)) { const k = t.indexOf(s, i); i = k + s.length; const w = (s.match(/^[\p{L}]+/u) || [''])[0].toLowerCase(); if (s.trim()) sents.push({ w, from: pos + 1 + k, to: pos + 1 + k + w.length, text: w }); } return false; });
+    const STOP = new Set(['ο', 'η', 'το', 'οι', 'τα', 'the', 'a', 'an', 'και', 'and', '']);
+    if (on.clarity !== false) for (let k = 2; k < sents.length; k++) if (!STOP.has(sents[k].w) && sents[k].w === sents[k - 1].w && sents[k].w === sents[k - 2].w) out.push({ k: 'clarity', from: sents[k].from, to: sents[k].to, text: sents[k].text, msg: `Τρεις διαδοχικές προτάσεις αρχίζουν με «${sents[k].w}»· διαφοροποίησε την αρχή.`, rep: null });
+    if (on.vocabulary !== false) {
+      const words = editor.getText().toLowerCase().match(/[\p{L}]{6,}/gu) || []; const cnt = new Map(); words.forEach((w) => cnt.set(w, (cnt.get(w) || 0) + 1));
+      const total = words.length; const over = [...cnt].filter(([, c]) => total > 150 && c >= 6 && c / total > 0.012).slice(0, 5);
+      for (const [w, c] of over) { let found = null; editor.state.doc.descendants((n, pos) => { if (found || !n.isText) return !found; const i = n.text.toLowerCase().indexOf(w); if (i >= 0) found = { from: pos + i, to: pos + i + w.length }; return false; }); if (found) out.push({ k: 'vocabulary', ...found, text: w, msg: `Η λέξη «${w}» εμφανίζεται ${c} φορές· σκέψου συνώνυμα (δεξί κλικ → Συνώνυμα).`, rep: null }); }
+    }
+  }
   return out;
 }
 function editorPane() {
@@ -255,7 +278,7 @@ function editorPane() {
   p.innerHTML = `<div class="side-h">Επιμελητής <button class="btn sm" data-ed="close"><i data-lucide="x"></i></button></div>
     <div class="ed-score"><div class="ed-ring" style="--p:${score}"><b>${score}%</b></div><div><b>Βαθμολογία επιμελητή</b><br><span class="muted small">${iss.length} προτάσεις βελτίωσης · ${mins(r.read)} ανάγνωση</span></div></div>
     <div class="ed-style"><label class="small">Ύφος γραφής</label><select id="edStyle" class="select"><option value="formal">Επίσημο</option><option value="pro">Επαγγελματικό</option><option value="casual">Ανεπίσημο</option></select></div>
-    ${Object.entries(CHECKS).map(([k, l]) => `<details class="ed-cat" ${by(k).length ? 'open' : ''}><summary><label onclick="event.stopPropagation()"><input type="checkbox" data-edk="${k}" ${on[k] !== false ? 'checked' : ''}></label> ${l} <span class="ed-n">${by(k).length}</span></summary>${by(k).slice(0, 40).map((x) => `<div class="ed-item" data-ed-i="${iss.indexOf(x)}"><div><b>«${escHtml(x.text.slice(0, 50))}${x.text.length > 50 ? '…' : ''}»</b></div><div class="muted small">${escHtml(x.msg)}</div>${x.rep != null ? `<button class="pill sm" data-ed="fix" data-ed-i="${iss.indexOf(x)}">Διόρθωση</button>` : ''}</div>`).join('')}</details>`).join('')}
+    ${Object.entries(CHECKS).map(([k, l]) => `<details class="ed-cat" ${by(k).length ? 'open' : ''}><summary><label onclick="event.stopPropagation()"><input type="checkbox" data-edk="${k}" ${on[k] !== false ? 'checked' : ''}></label> ${l} <span class="ed-n">${by(k).length}</span></summary>${by(k).filter((x) => x.rep != null).length > 1 ? `<div class="ed-all"><button class="pill sm" data-ed="fixall" data-k="${k}">Διόρθωση όλων (${by(k).filter((x) => x.rep != null).length})</button></div>` : ''}${by(k).slice(0, 40).map((x) => `<div class="ed-item" data-ed-i="${iss.indexOf(x)}"><div><b>«${escHtml(x.text.slice(0, 50))}${x.text.length > 50 ? '…' : ''}»</b></div><div class="muted small">${escHtml(x.msg)}</div>${x.rep != null ? `<button class="pill sm" data-ed="fix" data-ed-i="${iss.indexOf(x)}">Διόρθωση</button>` : ''}</div>`).join('')}</details>`).join('')}
     <div class="ms-row" style="padding:8px 14px"><button class="pill sm" data-ed="refresh">Επανέλεγχος</button><button class="pill sm" data-ed="stats">Στατιστικά</button>${commands.claudeCoach ? '<button class="pill sm" data-ed="ai">✨ Συμβουλές Claude</button>' : ''}</div>`;
   p._iss = iss; $('#edStyle').value = store.get('editorStyle', 'formal'); $('#edStyle').onchange = (e) => { store.set('editorStyle', e.target.value); const c = store.get('editorChecks', {}); c.formality = e.target.value !== 'casual'; store.set('editorChecks', c); p._refresh = true; editorPane(); };
   p.querySelectorAll('[data-edk]').forEach((c) => c.addEventListener('change', () => { const cur = store.get('editorChecks', {}); cur[c.dataset.edk] = c.checked; store.set('editorChecks', cur); p._refresh = true; editorPane(); }));
@@ -267,6 +290,7 @@ function onEdPane(e) {
   if (b?.dataset.ed === 'refresh') { p._refresh = true; editorPane(); return; }
   if (b?.dataset.ed === 'stats') return readabilityDialog();
   if (b?.dataset.ed === 'ai') return commands.claudeCoach?.();
+  if (b?.dataset.ed === 'fixall') { const list = p._iss.filter((x) => x.k === b.dataset.k && x.rep != null).sort((a, c) => c.from - a.from); let ch = editor.chain().focus(); let lim = Infinity; for (const x of list) { if (x.to > lim) continue; ch = ch.insertContentAt({ from: x.from, to: x.to }, x.rep); lim = x.from; } ch.run(); toast(`Έγιναν ${list.length} διορθώσεις.`); p._refresh = true; editorPane(); return; }
   if (b?.dataset.ed === 'fix') { const x = p._iss[+b.dataset.edI]; if (x) { editor.chain().focus().insertContentAt({ from: x.from, to: x.to }, x.rep).run(); p._refresh = true; editorPane(); } return; }
   if (it) { const x = p._iss[+it.dataset.edI]; if (x) editor.chain().focus().setTextSelection({ from: x.from, to: x.to }).scrollIntoView().run(); }
 }

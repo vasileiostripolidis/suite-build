@@ -61,7 +61,8 @@ async function open(e) {
     html += `<div class="cx-label">${escHtml(gEl.dataset.gmsg || 'Γραμματική')}</div>`;
     reps.slice(0, 4).forEach((r, i) => { actions['gr' + i] = () => editor.chain().focus().insertContentAt({ from: gFrom, to: gTo }, r).run(); html += item(`<b>${escHtml(r === ' ' ? '(ένα κενό)' : r)}</b>`, 'gr' + i); });
     actions.gIgnore = () => import('./grammarui.js').then((G) => G.ignore(frag, gEl.dataset.gmsg));
-    html += item('Παράβλεψη μία φορά', 'gIgnore', { icon: 'eye-off' }) + sep;
+    actions.gRule = () => import('./grammarui.js').then((G) => G.disableRule(gEl.dataset.gmsg));
+    html += item('Παράβλεψη μία φορά', 'gIgnore', { icon: 'eye-off' }) + item('Να μη γίνεται έλεγχος για αυτό το ζήτημα', 'gRule', { icon: 'ban' }) + sep;
   }
   const sugg = w && empty && !gEl ? await spelling(w.word) : null;
   if (sugg) {
