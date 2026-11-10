@@ -3,10 +3,9 @@
 // και το αρχείο του. Στο .docx του κύριου εμφανίζεται ως στοιχείο ελέγχου με ετικέτα «DOC-subdoc:διαδρομή».
 import { $, commands, escHtml, state } from '../app/context.js';
 import { editor } from '../app/editor.js';
-import { closeMenus, dialog, toast } from '../app/ui.js';
+import { closeMenus, toast } from '../app/ui.js';
 import * as P from '../core/platform.js';
 
-const baseName = (p) => String(p || '').split(/[\\/]/).pop();
 const dirName = (p) => String(p || '').replace(/[\\/][^\\/]*$/, '');
 const sep = (p) => (String(p).includes('\\') ? '\\' : '/');
 

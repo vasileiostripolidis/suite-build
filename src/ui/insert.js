@@ -78,7 +78,6 @@ async function smartArtDialog(existing) {
   if (existing) ch().updateAttributes('image', { src: svgToDataUrl(svg), smartart: JSON.stringify(data), width: w, height: null }).run();
   else ch().insertContent({ type: 'image', attrs: { src: svgToDataUrl(svg), width: w, smartart: JSON.stringify(data), alt: data.items.join(', ') } }).run();
 }
-const FIELD_NAMES = { date: 'Ημερομηνία', time: 'Ώρα', filename: 'Όνομα αρχείου', numpages: 'Αριθμός σελίδων', numwords: 'Αριθμός λέξεων', author: 'Συντάκτης', title: 'Τίτλος', subject: 'Θέμα', user: 'Όνομα χρήστη' };
 export function renderQuickParts() {
   const saved = store.get('quickParts', []).map((q) => ({ gallery: 'quick', ...q }));
   const item = (q) => `<button data-qp="${saved.indexOf(q)}"><b>${escHtml(q.name)}</b><small>${escHtml(q.preview || '')}</small></button>`;

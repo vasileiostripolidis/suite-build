@@ -9,7 +9,7 @@ import { LEGACY_KIND } from '../editor/fieldengine.js';
 import { computeGrid } from '../editor/sheet.js';
 import { latexToOmml } from './latex-omml.js';
 import { ChartRun } from 'docx/charts';
-import { citationText, bibEntry, collectSources, CAPTION_LABEL, citeCfg } from '../editor/references.js';
+import { citationText, bibEntry, CAPTION_LABEL, citeCfg } from '../editor/references.js';
 
 const HEADINGS = [null, HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6];
 const ALIGN = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED };
@@ -53,7 +53,6 @@ async function imageData(src) {
     cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
     URL.revokeObjectURL(url);
     return { data: new Uint8Array(await (await new Promise((r) => cv.toBlob(r, 'image/png'))).arrayBuffer()), type: 'png', w: cv.width / scale, h: cv.height / scale };
-    const pngBlob = await new Promise((r) => cv.toBlob(r, 'image/png'));
   }
   const bmp = await createImageBitmap(new Blob([buf], { type: mime })).catch(() => null);
   return { data: buf, type, w: bmp?.width || 400, h: bmp?.height || 300 };

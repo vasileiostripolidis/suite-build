@@ -1,6 +1,6 @@
 // Μέρος Β — Εισαγωγή: περισσότερα εξώφυλλα, διάλογοι Πίνακα / Μετατροπής σε πίνακα / Συνδέσμου / Σελιδοδείκτη / Αριθμού σελίδας /
 // Αρχιγράμματος / Ημερομηνίας / Συμβόλου, Alt+= για εξίσωση, σχήματα με σχεδίαση από το ποντίκι, ιδιότητες πλαισίου κειμένου.
-import { $, $$, ch, commands, escHtml, state, store } from '../app/context.js';
+import { $, ch, commands, escHtml, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, setDirty, toast } from '../app/ui.js';
 import { layoutPageBreaks } from '../editor/layout.js';

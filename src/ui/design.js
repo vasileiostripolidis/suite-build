@@ -4,7 +4,7 @@ import { editor } from '../app/editor.js';
 import { closeMenus, dialog, setDirty, toast } from '../app/ui.js';
 import { citeCfg } from '../editor/references.js';
 import { svgToDataUrl } from '../graphics/svg.js';
-import { applyPage, drawVRulerSoon, pageDims, changeLayout } from './page.js';
+import { drawVRulerSoon, pageDims, changeLayout } from './page.js';
 
 /* ---------- Σχεδίαση εγγράφου ---------- */
 export const THEMES = {

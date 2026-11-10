@@ -2,7 +2,7 @@
 // Εικόνες: όλες οι αλλαγές (περικοπή, διορθώσεις, χρώμα, καλλιτεχνικά εφέ, διαφάνεια, διαφανές χρώμα, αφαίρεση φόντου,
 // περίγραμμα, σκιά, λάμψη, απαλές άκρες, αντανάκλαση, ανάγλυφο) εφαρμόζονται σε αντίγραφο της αρχικής εικόνας (origSrc) με
 // canvas, ώστε να φαίνονται ίδιες στην εκτύπωση, στο PDF και στο .docx, και να γίνεται «Επαναφορά εικόνας».
-import { $, $$, ch, commands, escHtml, state, store } from '../app/context.js';
+import { $, ch, commands, escHtml, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, toast, toggleMenu } from '../app/ui.js';
 import { icons } from '../core/icons.js';

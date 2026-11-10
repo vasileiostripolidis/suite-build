@@ -5,7 +5,7 @@
 // νέο στυλ πίνακα, λαβή μετακίνησης πίνακα.
 import { CellSelection, TableMap, selectedRect } from '@tiptap/pm/tables';
 import { TextSelection } from '@tiptap/pm/state';
-import { $, $$, ch, commands, escHtml, state } from '../app/context.js';
+import { $, $$, commands, escHtml, state } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, selectTab, toast, toggleMenu } from '../app/ui.js';
 import { icons } from '../core/icons.js';

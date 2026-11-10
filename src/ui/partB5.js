@@ -2,10 +2,10 @@
 // με γραμμές/στήλες, περισσότερα στυλ εικόνας, ακριβές μέγεθος εικόνας, αλλαγή εικόνας από πρόχειρο/online, συλλογές εξίσωσης,
 // τρόποι επιλογής (Ctrl+κλικ, αριστερό περιθώριο, F8), επιλογές σημαδιών μορφοποίησης, επανεγγραφή με εκδοχές, Θησαυρός,
 // μορφοποιημένες αυτόματες διορθώσεις, παράθυρο Ορθογραφίας (F7), Υπαγόρευση με φωνητικές εντολές, ορόσημα για αναγνώστες οθόνης.
-import { CellSelection, TableMap } from '@tiptap/pm/tables';
+import { TableMap } from '@tiptap/pm/tables';
 import { TextSelection } from '@tiptap/pm/state';
 import { attachMouse, multiKey } from '../editor/multisel.js';
-import { $, $$, ch, commands, escHtml, state, store } from '../app/context.js';
+import { $, $$, ch, commands, escHtml, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, toast, wordAtCursor } from '../app/ui.js';
 import { acCfg } from '../editor/autocorrect.js';

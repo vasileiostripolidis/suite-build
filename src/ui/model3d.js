@@ -1,7 +1,7 @@
 // Μοντέλα 3D (όπως Εισαγωγή → Μοντέλα 3D στο Word): .glb/.gltf, .obj, .stl, .ply, .fbx, .3mf.
 // Το αρχείο αποθηκεύεται μέσα στο έγγραφο (attr model3d) μαζί με μια εικόνα της τρέχουσας όψης (για οθόνη, εκτύπωση, .docx).
 // Διπλό κλικ: προβολή 3D με περιστροφή (σύρσιμο), ζουμ (ροδέλα) και έτοιμες όψεις. Το three.js φορτώνεται μόνο όταν χρειαστεί.
-import { $, ch, commands, escHtml } from '../app/context.js';
+import { ch, commands, escHtml } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, toast } from '../app/ui.js';
 import * as P from '../core/platform.js';

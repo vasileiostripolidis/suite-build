@@ -1,7 +1,7 @@
 // Μέρος Β — Σχεδίαση, Διάταξη, Αλληλογραφία: υδατογράφημα (επιλογές, εικόνα), εφέ γεμίσματος σελίδας, Περιγράμματα σελίδας,
 // διάλογος Στηλών, επιλογές Αριθμών γραμμών, Συλλαβισμός (χειροκίνητος, ζώνη, όρια), Περιθώρια «Office 2003»/Κατοπτρικά,
 // Πληκτρολόγηση νέας λίστας ως φόρμα, Φάκελοι και Ετικέτες με μεγέθη/κατάλογο, συγχώνευση «Κατάλογος».
-import { $, $$, PAGE_SIZES, ch, commands, escHtml, state, store } from '../app/context.js';
+import { $, $$, PAGE_SIZES, commands, escHtml, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, setDirty, setDocName, toast } from '../app/ui.js';
 import { applyDesign } from './design.js';

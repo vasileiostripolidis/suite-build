@@ -2,7 +2,8 @@
 // docProps/core.xml (κατηγορία, κατάσταση, ημερομηνίες, αναθεώρηση, τελευταία αποθήκευση από),
 // docProps/app.xml (εταιρεία, διαχειριστής, χρόνος επεξεργασίας, βάση υπερσυνδέσεων),
 // docProps/custom.xml (προσαρμοσμένες ιδιότητες) και πηγή χαρτιού (w:paperSrc).
-import JSZip from 'jszip';
+// η βιβλιοθήκη zip φορτώνεται μόνο όταν χρειαστεί (όχι στην εκκίνηση)
+const zipLib = () => import('jszip').then((m) => m.default);
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
@@ -35,7 +36,7 @@ function sdtXml(cc, rPr, i, shown) {
 
 /** Γράφει τις ιδιότητες στο .docx που έφτιαξε η βιβλιοθήκη docx. */
 export async function patchDocx(bytes, { props = {}, stats = {}, customProps = [], paperSrc = null, setup = {}, docState = null, sources = null, ccs = null, ccText = null, revs = null, repeats = null, oles = null, axs = null } = {}) {
-  const zip = await JSZip.loadAsync(bytes);
+  const zip = await (await zipLib()).loadAsync(bytes);
   const ser = new XMLSerializer(); const parse = (x) => new DOMParser().parseFromString(x, 'application/xml');
   // core.xml
   const coreX = await zip.file('docProps/core.xml')?.async('string');

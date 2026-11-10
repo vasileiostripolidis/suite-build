@@ -2,7 +2,8 @@
 // διατήρηση του έργου VBA κατά την επαναποθήκευση .docm (οι μακροεντολές ΔΕΝ εκτελούνται ποτέ), προσαρμογή της γραμμής
 // γρήγορης πρόσβασης (εντολές, θέση κάτω από την κορδέλα, ετικέτες), συντομεύσεις του Word που έλειπαν, προεπιλογές
 // εγγράφου τύπου Normal.dotm, λίστα ανάκτησης μη αποθηκευμένων εγγράφων σε IndexedDB.
-import JSZip from 'jszip';
+// η βιβλιοθήκη zip φορτώνεται μόνο όταν χρειαστεί (όχι στην εκκίνηση)
+const zipLib = () => import('jszip').then((m) => m.default);
 import { $, $$, ch, commands, escHtml, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, fmtDate, toast, toggleMenu } from '../app/ui.js';
@@ -91,7 +92,7 @@ const VBA_REL = 'http://schemas.microsoft.com/office/2006/relationships/vbaProje
 async function captureVba(data, name) {
   vba = null; if (!/\.(docm|dotm)$/i.test(name || '') || !data) return;
   try {
-    const zip = await JSZip.loadAsync(data); const rels = await zip.file('word/_rels/document.xml.rels')?.async('string'); const m = rels?.match(new RegExp(`<Relationship[^>]*Type="${VBA_REL.replace(/\./g, '\\.')}"[^>]*>`)); if (!m) return;
+    const zip = await (await zipLib()).loadAsync(data); const rels = await zip.file('word/_rels/document.xml.rels')?.async('string'); const m = rels?.match(new RegExp(`<Relationship[^>]*Type="${VBA_REL.replace(/\./g, '\\.')}"[^>]*>`)); if (!m) return;
     const target = (m[0].match(/Target="([^"]+)"/) || [])[1] || 'vbaProject.bin'; const base = 'word/' + target.replace(/^\/?word\//, '');
     const parts = {}; for (const f of Object.keys(zip.files)) if (f === base || f.startsWith('word/vbaData') || f === base.replace(/([^/]+)$/, '_rels/$1.rels') || /^word\/(?:_rels\/)?vba/i.test(f)) parts[f] = await zip.file(f).async('uint8array');
     const ct = await zip.file('[Content_Types].xml').async('string');
@@ -101,7 +102,7 @@ async function captureVba(data, name) {
 }
 export async function injectVba(bytes) {
   if (!vba) return bytes;
-  const zip = await JSZip.loadAsync(bytes);
+  const zip = await (await zipLib()).loadAsync(bytes);
   for (const [k, v] of Object.entries(vba.parts)) zip.file(k, v);
   const rp = 'word/_rels/document.xml.rels'; let rels = await zip.file(rp).async('string');
   if (!rels.includes(VBA_REL)) rels = rels.replace('</Relationships>', `<Relationship Id="rIdVba1" Type="${VBA_REL}" Target="${vba.target}"/></Relationships>`);
@@ -186,7 +187,6 @@ function qatMenu() {
 /* =================== συντομεύσεις =================== */
 function blocksInSel() { const out = []; const { from, to } = editor.state.selection; editor.state.doc.nodesBetween(from, to, (n, pos) => { if (n.isTextblock) { out.push({ n, pos }); return false; } return true; }); return out; }
 function setParaAttrs(fn) { const tr = editor.state.tr; for (const { n, pos } of blocksInSel()) { const a = fn(n.attrs); if (a) tr.setNodeMarkup(pos, undefined, { ...n.attrs, ...a }); } editor.view.dispatch(tr); }
-let caseCycle = 0;
 function shortcuts() {
   window.addEventListener('keydown', (e) => {
     if ($('#dlg')?.open || !editor.view.hasFocus()) return; const mod = e.ctrlKey || e.metaKey; const c = e.code; let fn = null;

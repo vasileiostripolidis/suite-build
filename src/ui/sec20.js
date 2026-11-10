@@ -1,7 +1,8 @@
 // Ασφάλεια: σήμανση ως τελικού, «Συνιστάται μόνο για ανάγνωση», κωδικός τροποποίησης (w:writeProtection), κρυπτογράφηση με κωδικό
 // (AES-256, ECMA-376 Agile), κατάργηση προσωπικών πληροφοριών κατά την αποθήκευση, προειδοποίηση για αλλαγές/σχόλια πριν από
 // εκτύπωση/αποθήκευση/αποστολή, Αποκλεισμός αρχείων, Προστατευμένη προβολή, Αξιόπιστες θέσεις.
-import JSZip from 'jszip';
+// η βιβλιοθήκη zip φορτώνεται μόνο όταν χρειαστεί (όχι στην εκκίνηση)
+const zipLib = () => import('jszip').then((m) => m.default);
 import { $, $$, commands, escHtml, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, setDirty, toast } from '../app/ui.js';
@@ -42,7 +43,7 @@ export async function beforeOpen(f, ext) {
   // ρυθμίσεις προστασίας μέσα στο .docx
   if (['docx', 'docm', 'dotx', 'dotm'].includes(ext)) {
     try {
-      const zip = await JSZip.loadAsync(f.data); const st = await zip.file('word/settings.xml')?.async('string') || '';
+      const zip = await (await zipLib()).loadAsync(f.data); const st = await zip.file('word/settings.xml')?.async('string') || '';
       const wp = st.match(/<w:writeProtection\b[^>]*\/>/)?.[0];
       if (wp) { const a = (n) => (wp.match(new RegExp(`w:${n}="([^"]*)"`)) || [])[1]; opened.writeProt = { recommended: a('recommended') === '1' || a('recommended') === 'true', hash: a('hashValue'), salt: a('saltValue'), spin: a('spinCount'), alg: a('algorithmName') }; }
       opened.removePI = /<w:removePersonalInformation\b/.test(st);
@@ -116,7 +117,7 @@ async function encryptDialog() {
 export async function postDocx(bytes) {
   let out = bytes; const wp = state.page.writeProt;
   if (wp?.hash || wp?.recommended || state.page.removePI) {
-    const zip = await JSZip.loadAsync(out); let st = await zip.file('word/settings.xml')?.async('string');
+    const zip = await (await zipLib()).loadAsync(out); let st = await zip.file('word/settings.xml')?.async('string');
     if (st) {
       st = st.replace(/<w:writeProtection\b[^>]*\/>/g, '').replace(/<w:removePersonalInformation\/>/g, '');
       const tag = wp?.hash || wp?.recommended ? `<w:writeProtection${wp.recommended ? ' w:recommended="1"' : ''}${wp.hash ? ` w:algorithmName="SHA-512" w:hashValue="${wp.hash}" w:saltValue="${wp.salt}" w:spinCount="${wp.spin}"` : ''}/>` : '';

@@ -1,12 +1,11 @@
 // Μορφές αρχείων: προεπεξεργασία κατά το άνοιγμα (XML/2003 XML/MHT/RTF/ODT/Strict/κείμενο με κωδικοποίηση), επιβεβαίωση μετατροπής,
 // ανάκτηση κειμένου, επιλογές αποθήκευσης (κείμενο, web, μικρογραφία, ενσωμάτωση γραμματοσειρών).
-import { $, $$, commands, escHtml, state, store } from '../app/context.js';
+import { $, commands, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, toast } from '../app/ui.js';
 import * as P from '../core/platform.js';
 
 const KIND = { xml: 'Έγγραφο XML του Word', mht: 'Ιστοσελίδα μονού αρχείου', mhtml: 'Ιστοσελίδα μονού αρχείου', rtf: 'Μορφή εμπλουτισμένου κειμένου (RTF)', odt: 'Κείμενο OpenDocument', txt: 'Απλό κείμενο', html: 'Ιστοσελίδα', htm: 'Ιστοσελίδα', md: 'Markdown', doc: 'Έγγραφο Word 97-2003', docx: 'Έγγραφο Word', strict: 'Strict Open XML' };
-const esc = escHtml;
 
 async function confirmConversion(ext) {
   if (!store.get('confirmConversion', false)) return ext;

@@ -28,7 +28,6 @@ async function iterHash(salt, password, spin) {
 const keyFor = async (h, block, bits) => fit(await sha512(cat(h, new Uint8Array(block))), bits / 8);
 const pad16 = (b) => (b.length % 16 ? cat(b, new Uint8Array(16 - (b.length % 16))) : b);
 
-export function isEncrypted(buf) { const u = new Uint8Array(buf.slice ? buf.slice(0, 8) : buf); return u[0] === 0xd0 && u[1] === 0xcf && u[2] === 0x11 && u[3] === 0xe0; }
 function readStream(cfb, name) { const e = CFB.find(cfb, name); return e ? new Uint8Array(e.content) : null; }
 export function hasEncryptionInfo(buf) { try { const c = CFB.read(new Uint8Array(buf), { type: 'array' }); return !!readStream(c, 'EncryptionInfo') && !!readStream(c, 'EncryptedPackage'); } catch { return false; } }
 

@@ -22,7 +22,6 @@ const sprm = { bold: 0x0835, italic: 0x0836, strike: 0x0837, kul: 0x2a3e, hps: 0
   jc80: 0x2403, jc: 0x2461, dxaLeft: 0x840f, dxaRight: 0x840e, dxaLeft1: 0x8411, dyaBefore: 0xa413, dyaAfter: 0xa414, dyaLine: 0x6412, inTable: 0x2416, ttp: 0x2417, itap: 0x6649, outLvl: 0x2640, keepFollow: 0x2406, pageBreakBefore: 0x2407,
   tDefTable: 0xd608, tJc: 0x5400 };
 const tw = (px) => Math.round((+px || 0) * 15); // px (96 dpi) → twips
-const ptToTw = (pt) => Math.round(pt * 20);
 function parseLen(v, base = 16) { // CSS μήκος → px
   if (v == null || v === '') return null; const m = String(v).match(/^(-?[\d.]+)\s*(px|pt|cm|mm|in|em)?$/); if (!m) return null; const n = +m[1];
   return { px: n, pt: n * (96 / 72), cm: n * (96 / 2.54), mm: n * (96 / 25.4), in: n * 96, em: n * base }[m[2] || 'px'];

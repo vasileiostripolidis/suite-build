@@ -2,12 +2,12 @@
 import { $, $$, MARGINS, PAGE_SIZES, commands, defaultPage, escHtml, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { dialog, setDirty, setDocName, toast } from '../app/ui.js';
-import { icons } from '../core/icons.js';
+
 import { getUpdateSettings } from '../core/updates.js';
 import { fieldCtx } from '../editor/fields.js';
-import { esc } from '../editor/util.js';
+
 import { THEMES } from './design.js';
-import { pageCount, refreshStatus } from './home.js';
+import { refreshStatus } from './home.js';
 import { loadOptions } from './options.js';
 import { applyPage, pageDims } from './page.js';
 import { refreshSides } from './panes.js';

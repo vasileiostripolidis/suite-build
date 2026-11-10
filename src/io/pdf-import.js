@@ -61,6 +61,24 @@ function imageToDataUrl(img) {
     return c.toDataURL(img.data && img.data.length < W * H * 4 ? 'image/jpeg' : 'image/png', 0.9);
   } catch { return null; }
 }
+/** Τμήματα (κελιά), κείμενο και διαστάσεις μιας γραμμής από τα runs της. */
+function finishLine(L) {
+  L.runs.sort((a, b) => a.x - b.x); L.x1 = Math.max(...L.runs.map((r) => r.x + r.w)); L.size = median(L.runs.map((r) => r.size));
+  // κελιά: μεγάλα κενά ανάμεσα σε τμήματα
+  L.segs = []; let cur = null; let prevEnd = null;
+  for (const r of L.runs) {
+    if (!r.str.trim()) continue;
+    const gap = prevEnd == null ? Infinity : r.x - prevEnd;
+    if (!cur || gap > Math.max(r.size * 2.2, 18)) { cur = { x: r.x, runs: [] }; L.segs.push(cur); }
+    else { const last = cur.runs[cur.runs.length - 1]; if (gap > r.size * 0.18 && last && !/\s$/.test(last.str) && !/^\s/.test(r.str)) cur.runs.push({ ...last, str: ' ' }); }
+    cur.runs.push(r); prevEnd = r.x + r.w;
+  }
+  for (const s of L.segs) s.x1 = Math.max(...s.runs.map((r) => r.x + r.w));
+  L.flat = L.segs.flatMap((s, k) => (k ? [{ ...s.runs[0], str: ' ' }, ...s.runs] : s.runs)); if (L.segs.length) { L.x0 = L.segs[0].x; L.x1 = L.segs[L.segs.length - 1].x1; }
+  L.text = L.segs.map((s) => s.runs.map((r) => r.str).join('')).join('\t');
+  L.bold = L.runs.every((r) => r.bold || !r.str.trim()); L.top = L.base - L.size;
+  return L;
+}
 /** Γραμμές κειμένου μιας σελίδας. */
 function pageLines(items, page, viewH, fonts) {
   const runs = [];
@@ -78,20 +96,7 @@ function pageLines(items, page, viewH, fonts) {
     L.runs.push(r); L.x0 = Math.min(L.x0, r.x);
   }
   for (const L of lines) {
-    L.runs.sort((a, b) => a.x - b.x); L.x1 = Math.max(...L.runs.map((r) => r.x + r.w)); L.size = median(L.runs.map((r) => r.size));
-    // κελιά: μεγάλα κενά ανάμεσα σε τμήματα
-    L.segs = []; let cur = null; let prevEnd = null;
-    for (const r of L.runs) {
-      if (!r.str.trim()) continue;
-      const gap = prevEnd == null ? Infinity : r.x - prevEnd;
-      if (!cur || gap > Math.max(r.size * 2.2, 18)) { cur = { x: r.x, runs: [] }; L.segs.push(cur); }
-      else { const last = cur.runs[cur.runs.length - 1]; if (gap > r.size * 0.18 && last && !/\s$/.test(last.str) && !/^\s/.test(r.str)) cur.runs.push({ ...last, str: ' ' }); }
-      cur.runs.push(r); prevEnd = r.x + r.w;
-    }
-    for (const s of L.segs) s.x1 = Math.max(...s.runs.map((r) => r.x + r.w));
-    L.flat = L.segs.flatMap((s, k) => (k ? [{ ...s.runs[0], str: ' ' }, ...s.runs] : s.runs)); if (L.segs.length) { L.x0 = L.segs[0].x; L.x1 = L.segs[L.segs.length - 1].x1; }
-    L.text = L.segs.map((s) => s.runs.map((r) => r.str).join('')).join('\t');
-    L.bold = L.runs.every((r) => r.bold || !r.str.trim()); L.top = L.base - L.size;
+    finishLine(L);
   }
   return lines.filter((l) => l.text.trim()).sort((a, b) => a.base - b.base);
 }
@@ -186,7 +191,13 @@ function columnize(pg) {
   let best = null;
   for (let x = x0 + W * 0.3; x <= x0 + W * 0.7; x += 2) {
     const segs = L.flatMap((l) => l.runs.filter((r) => r.str.trim())).map((r) => ({ x: r.x, x1: r.x + r.w })); const cross = segs.filter((sg) => sg.x < x - 2 && sg.x1 > x + 2).length; const left = segs.filter((sg) => sg.x1 <= x + 2).length; const right = segs.filter((sg) => sg.x >= x - 2).length;
-    if (left >= 6 && right >= 6 && cross <= Math.max(1, L.length * 0.12)) { const score = Math.min(left, right) - cross * 3; if (!best || score > best.score) best = { x, score }; }
+    if (left >= 6 && right >= 6 && cross <= Math.max(1, L.length * 0.12)) {
+      // πραγματικές στήλες: πολλές γραμμές κειμένου και στις δύο πλευρές, που γεμίζουν το πλάτος της στήλης και τρέχουν παράλληλα
+      const lw = x - x0; const rw = x1 - x; const lLines = L.filter((l) => l.x0 < x && l.runs.some((r) => r.x + r.w <= x + 2 && r.str.trim())); const rLines = L.filter((l) => l.x1 > x && l.runs.some((r) => r.x >= x - 2 && r.str.trim()));
+      const fullL = lLines.filter((l) => Math.min(l.x1, x) - l.x0 > lw * 0.6).length; const fullR = rLines.filter((l) => l.x1 - Math.max(l.x0, x) > rw * 0.6).length;
+      const ov = Math.min(Math.max(...lLines.map((l) => l.base)), Math.max(...rLines.map((l) => l.base))) - Math.max(Math.min(...lLines.map((l) => l.top)), Math.min(...rLines.map((l) => l.top)));
+      if (fullL >= 5 && fullR >= 5 && ov > 100) { const score = Math.min(left, right) - cross * 3; if (!best || score > best.score) best = { x, score }; }
+    }
   }
   if (!best) return;
   const mid = best.x;
@@ -195,7 +206,7 @@ function columnize(pg) {
   for (const l of pg.lines) {
     const lr = l.runs.filter((r) => r.x + r.w / 2 < mid); const rr = l.runs.filter((r) => r.x + r.w / 2 >= mid);
     if (lr.some((r) => r.str.trim()) && rr.some((r) => r.str.trim())) {
-      for (const part of [lr, rr]) { const rs = part.filter((r, i) => r.str.trim() || (i > 0 && i < part.length - 1)); const seg = { x: rs[0].x, x1: Math.max(...rs.map((r) => r.x + r.w)), runs: rs }; split.push({ ...l, segs: [seg], runs: rs, flat: rs, x0: seg.x, x1: seg.x1, text: rs.map((r) => r.str).join('') }); }
+      for (const part of [lr, rr]) split.push(finishLine({ base: l.base, runs: part, x0: part[0].x }));
     } else split.push(l);
   }
   pg.lines = split; const sorted = [...pg.lines].sort((a, b) => a.top - b.top);

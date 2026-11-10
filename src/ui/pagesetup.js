@@ -4,28 +4,11 @@ import { $, $$, PAGE_SIZES, commands, escHtml, state } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, setDirty } from '../app/ui.js';
 import { applyDesign } from './design.js';
-import { pageCount } from './home.js';
 import { applyPage, changeLayout, pageDims } from './page.js';
 
 const cmv = (px) => +(px / (96 / 2.54)).toFixed(2);
 const pxv = (c) => Math.round(Math.max(0, +c || 0) * (96 / 2.54));
 export const setup = () => state.page.setup || (state.page.setup = {});
-
-/** Κεφαλίδες/υποσέλιδα ανά σελίδα: πρώτη σελίδα, μονές/ζυγές (με τις εντολές της σελιδοποίησης). */
-export function applyHeaderVariants(hfHtml) {
-  const st = editor.storage.PaginationPlus; if (!st) return;
-  const s = setup(); st.customHeader = {}; st.customFooter = {};
-  if (!s.firstDiff && !s.oddEven) return;
-  const total = pageCount() + 3;
-  const H = (o) => [hfHtml(o?.left || ''), hfHtml(o?.right || '')];
-  for (let p = 1; p <= total; p++) {
-    let h = null; let f = null;
-    if (p === 1 && s.firstDiff) { h = s.headerFirst || { left: '', right: '' }; f = s.footerFirst || { left: '', right: '' }; }
-    else if (s.oddEven && p % 2 === 0) { h = s.headerEven || { left: '', right: '' }; f = s.footerEven || { left: '', right: '' }; }
-    if (h) { const [l, r] = H(h); st.customHeader[p] = { headerLeft: l, headerRight: r }; }
-    if (f) { const [l, r] = H(f); st.customFooter[p] = { footerLeft: l, footerRight: r }; }
-  }
-}
 
 async function pageSetup(tab = 'margins') {
   closeMenus();

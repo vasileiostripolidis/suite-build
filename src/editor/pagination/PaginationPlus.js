@@ -6,7 +6,6 @@ import { ReplaceStep, ReplaceAroundStep, AddMarkStep, RemoveMarkStep, RemoveNode
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { deepEqualIterative, footerClickEvent, getCustomPages, getFooter, getFooterHeight, getHeader, getHeaderHeight, getHeight, headerClickEvent, updateCssVariables } from "./utils.js";
 const page_count_meta_key = "PAGE_COUNT_META_KEY";
-const footer_height_meta_key = "FOOTER_HEIGHT_META_KEY";
 const key = new PluginKey('brDecoration');
 function buildDecorations(doc) {
     const decorations = [];

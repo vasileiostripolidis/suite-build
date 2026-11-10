@@ -1,7 +1,7 @@
 // Σελίδα: διαστάσεις, περιθώρια, κεφαλίδες/υποσέλιδα, χάρακες, ζουμ, γραμμή κατάστασης.
-import { $, $$, MARGINS, PAGE_SIZES, commands, debounce, escHtml, state, store } from '../app/context.js';
+import { $, $$, MARGINS, PAGE_SIZES, commands, debounce, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
-import { dialog, setDirty } from '../app/ui.js';
+import { setDirty } from '../app/ui.js';
 import { icons } from '../core/icons.js';
 import { layoutPageBreaks } from '../editor/layout.js';
 import { applyDesign } from './design.js';
@@ -10,7 +10,7 @@ import { refreshAll as refreshStyles } from './styles.js';
 import { applyGrid } from './pagesetup.js';
 import { layoutCfg, layoutState, invalidateLayout, schedule as scheduleLayout } from '../editor/pagelayout.js';
 export { drawRuler, drawVRuler };
-import { pageCount, refreshPages, refreshStatus } from './home.js';
+import { refreshPages, refreshStatus } from './home.js';
 
 /* ================= Page setup ================= */
 export function pageDims() {
@@ -23,7 +23,6 @@ export function pageDims() {
   const g = Math.round((state.page.setup?.gutter || 0) * (96 / 2.54)); const gTop = state.page.setup?.gutterPos === 'top';
   return { w: land ? h : w, h: land ? w : h, wTw, hTw, land, m: M.l + (gTop ? 0 : g), ml: M.l + (gTop ? 0 : g), mr: M.r, mt: M.t + (gTop ? g : 0), mb: M.b, gutterL: gTop ? 0 : g, gutterT: gTop ? g : 0, gutter: g };
 }
-const hfHtml = (t) => escHtml(t).replace(/\{total\}/g, String(pageCount())).replace(/&#123;|\{page\}/g, '{page}');
 export function applyHeaderFooter() {
   // οι κεφαλίδες/υποσέλιδα κάθε σελίδας υπολογίζονται από τη μηχανή διάταξης (ενότητες, αρίθμηση, υποσημειώσεις)
   invalidateLayout(); scheduleLayout(editor, 30);

@@ -5,7 +5,7 @@ import { $, $$, ch, commands, escHtml, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, selectTab, setDirty, toast, toggleMenu } from '../app/ui.js';
 import { icons } from '../core/icons.js';
-import { CC_TYPES, ccCtx, ccDisplay, focusNextCc } from '../editor/contentcontrol.js';
+import { ccCtx, ccDisplay, focusNextCc } from '../editor/contentcontrol.js';
 import * as P from '../core/platform.js';
 
 const ccAt = () => { const s = editor.state.selection; if (s.node?.type.name === 'contentControl') return { n: s.node, pos: s.from }; const $p = s.$from; const after = $p.nodeAfter; if (after?.type.name === 'contentControl') return { n: after, pos: s.from }; const before = $p.nodeBefore; if (before?.type.name === 'contentControl') return { n: before, pos: s.from - before.nodeSize }; return null; };

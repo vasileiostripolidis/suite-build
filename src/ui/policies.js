@@ -1,7 +1,8 @@
 // Πολιτικές διαχειριστή (Group Policy / Intune / αρχείο): ρυθμίσεις που επιβάλλει ο οργανισμός.
 // Πηγές: μητρώο HKLM/HKCU\SOFTWARE\Policies\DOC (το HKLM υπερισχύει) και %ProgramData%\DOC\policies.json.
 // Οι κλειδωμένες ρυθμίσεις δεν αλλάζουν από τον χρήστη (store.get επιστρέφει πάντα την τιμή της πολιτικής).
-import JSZip from 'jszip';
+// η βιβλιοθήκη zip φορτώνεται μόνο όταν χρειαστεί (όχι στην εκκίνηση)
+const zipLib = () => import('jszip').then((m) => m.default);
 import { $$, commands, escHtml, policyLock, store } from '../app/context.js';
 import { closeMenus, dialog, toast } from '../app/ui.js';
 import * as P from '../core/platform.js';
@@ -80,7 +81,7 @@ async function policiesInfo() {
 
 /** Πρότυπα πολιτικής για διαχειριστές: ADMX/ADML (Group Policy, Intune), δείγμα .reg και policies.json. */
 export async function exportTemplates() {
-  const zip = new JSZip(); const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const zip = new (await zipLib())(); const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const pol = Object.entries(POLICIES);
   const admx = `<?xml version="1.0" encoding="utf-8"?>
 <policyDefinitions xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions" revision="1.0" schemaVersion="1.0">

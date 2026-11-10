@@ -3,7 +3,7 @@
 // επιπλέον Επιλογές (εμφάνιση, περιεχόμενο εγγράφου, επεξεργασία/εμφάνιση για προχωρημένους, θέσεις αρχείων, διεύθυνση, συμβατότητα).
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { $, $$, commands, escHtml, state, store } from '../app/context.js';
+import { $, $$, commands, escHtml, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, selectTab, toast } from '../app/ui.js';
 import { icons } from '../core/icons.js';

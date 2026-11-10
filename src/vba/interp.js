@@ -48,10 +48,6 @@ function logicalLines(code) {
 }
 
 /* ===================== συντακτική ανάλυση ===================== */
-class P {
-  constructor(lines) { this.L = lines; this.i = 0; }
-  peekLine() { return this.L[this.i]; }
-}
 function exprParser(toks, line) {
   let p = 0;
   const peek = (o = 0) => toks[p + o]; const isOp = (v, o = 0) => toks[p + o] && (toks[p + o].k === 'op' || toks[p + o].k === 'kw') && toks[p + o].v === v;

@@ -808,7 +808,7 @@ dependencies = [
 
 [[package]]
 name = "doc"
-version = "1.21.0"
+version = "1.21.1"
 dependencies = [
  "fontdb",
  "serde",

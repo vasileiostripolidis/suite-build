@@ -2,7 +2,7 @@
 // και διαβάθμιση, επιπλέον πεδία στους διαλόγους Παράγραφος/Γραμματοσειρά, κουμπί επιλογών επικόλλησης, ταξινόμηση με κλειδιά,
 // Περιγράμματα και σκίαση παραγράφου.
 import { undo } from '@tiptap/pm/history';
-import { $, $$, ch, commands, escHtml, state, store } from '../app/context.js';
+import { $, $$, ch, commands, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, toast } from '../app/ui.js';
 import { copyFormat, pasteFormat, togglePainter } from './commands.js';

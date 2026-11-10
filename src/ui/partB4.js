@@ -3,7 +3,7 @@
 // Ανάγνωση φωναχτά με έλεγχο, παράθυρο Μεταφραστή, Εμφάνιση σημάνσεων, Περιορισμός επεξεργασίας με κωδικό και εξαιρέσεις,
 // εργαλεία Λειτουργίας ανάγνωσης, Πρόχειρο με περιοχή στυλ, Συμπαγές πρόγραμμα ανάγνωσης (εστίαση 1/3/5 γραμμών, ανάγνωση),
 // Ζουμ «Πλάτος κειμένου» / «Πολλές σελίδες», γραμμή κατάστασης (ενότητα, γραμμή/στήλη, Caps Lock) με προσαρμογή.
-import { $, $$, ch, commands, escHtml, state, store } from '../app/context.js';
+import { $, ch, commands, escHtml, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, setDirty, toast } from '../app/ui.js';
 import { icons } from '../core/icons.js';

@@ -2,7 +2,7 @@
 // Κάθε χρήστης έχει ζεύγος κλειδιών ECDSA P-256 (WebCrypto): το ιδιωτικό κλειδί μένει στη συσκευή (IndexedDB, μη εξαγώγιμο).
 // Η υπογραφή καλύπτει το κείμενο και τη δομή του εγγράφου· οποιαδήποτε αλλαγή την ακυρώνει.
 // Οι υπογραφές αποθηκεύονται μέσα στο .docx (κατάσταση εγγράφου) και επαληθεύονται στο άνοιγμα.
-import { $, $$, commands, escHtml, state, store } from '../app/context.js';
+import { $, commands, escHtml, state, store } from '../app/context.js';
 import { editor } from '../app/editor.js';
 import { closeMenus, dialog, setDirty, toast } from '../app/ui.js';
 import { icons } from '../core/icons.js';
