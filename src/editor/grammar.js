@@ -65,6 +65,13 @@ export function check(text, lang) {
     // κοινά ορθογραφικά-συντακτικά
     const MORE = [['παρόλα αυτά', 'παρ\' όλα αυτά'], ['παρ\' όλο που', 'παρόλο που'], ['καθ\' όλη τη διάρκεια', 'καθ\' όλη τη διάρκεια'], ['σε σχέση με το', null], ['ούτως ή άλλως', null], ['εν τέλει', 'εντέλει'], ['εν συνεχεία', 'εν συνεχεία'], ['εκ των προτέρων', null], ['μέχρι και', null], ['κάθε μέρα', null], ['εκ νέου', null], ['απ\' ότι', 'απ\' ό,τι'], ['από ότι', 'από ό,τι'], ['ότι και να', 'ό,τι και να'], ['ότι θέλεις', 'ό,τι θέλεις'], ['ότι χρειαστείς', 'ό,τι χρειαστείς'], ['ότι θέλω', 'ό,τι θέλω'], ['ο,τι', 'ό,τι'], ['ο, τι', 'ό,τι']];
     for (const [a, b] of MORE) { if (!b || a === b) continue; for (const m of text.matchAll(new RegExp(`(?<![\\p{L}])${a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'giu'))) add(m.index, m[0].length, `Σωστή γραφή: «${b}».`, [m[0][0] === m[0][0].toUpperCase() && b[0] !== b[0].toUpperCase() ? b[0].toUpperCase() + b.slice(1) : b]); }
+    // υποτακτική/μέλλοντας σε -ει (όχι -η): «να έρθη» → «να έρθει»
+    for (const m of text.matchAll(/(?<![\p{L}])(να|θα|ας)\s+(?:(?:μην?|δεν|το|τα|τον|την|τη|τους|τις|του|της|μου|σου|μας|σας)\s+)*([\p{L}]{2,}(?:σ|ξ|ψ|θ|χτ|φτ|στ|ρθ|γ|λ|ν|β|π|τ|κ|ρ))(η|ής)(?![\p{L}])/giu)) {
+      const w = m[2] + m[3]; if (w.length < 4) continue; const at = m.index + m[0].length - w.length;
+      add(at, w.length, 'Το ρήμα (3ο πρόσωπο) γράφεται με -ει.', [m[2] + (m[3] === 'ής' ? 'είς' : 'ει')]);
+    }
+    // διπλό άρθρο/πρόθεση: «στο το», «από από»
+    for (const m of text.matchAll(/(?<![\p{L}])(στο|στη|στην|στον|στα|στις|στους)\s+(το|τη|την|τον|τα|τις|τους)(?![\p{L}])/giu)) add(m.index, m[0].length, 'Διπλό άρθρο: το «σ-» περιέχει ήδη το άρθρο.', [m[1]]);
     // θα να / να θα
     for (const m of text.matchAll(/(?<![\p{L}])(θα να|να θα)(?![\p{L}])/giu)) add(m.index, m[0].length, 'Λανθασμένη σύνταξη: «θα» και «να» δεν συνδυάζονται έτσι.', ['θα', 'να']);
     // συχνά λάθη
@@ -105,6 +112,17 @@ export function check(text, lang) {
       [/(?<![\p{L}])(affect)s? on(?![\p{L}])/giu, () => ['effect on'], 'The noun is “effect”.'],
       [/(?<![\p{L}])(an|the) affect(?![\p{L}])/giu, (m) => [m[1] + ' effect'], 'The noun is “effect”.'],
       [/(?<![\p{L}])(i\.e|e\.g)(?=\s)/giu, (m) => [m[1] + '.,'], 'Usually followed by a period and comma.'],
+      [/(?<![\p{L}])(suppose|use) to (be|have|do|go|get|make|know|say|see|think|work|live|play)(?![\p{L}])/giu, (m) => (/^(did|didn't|does|doesn't)$/i.test(text.slice(0, m.index).trim().split(/\s+/).pop() || '') ? [] : [m[1] + 'd to ' + m[2]]), 'Use “supposed to / used to”.'],
+      [/(?<![\p{L}])everyday(?=\s*[.,;!?]|$)/giu, () => ['every day'], '“Every day” (adverb) is two words.'],
+      [/(?<![\p{L}])(should|could|would|must) of(?![\p{L}])/giu, (m) => [m[1] + ' have'], 'Use “have” after modal verbs.'],
+      [/(?<![\p{L}])(more|less) (?:then)(?![\p{L}])/giu, (m) => [m[1] + ' than'], 'Use “than” for comparisons.'],
+      [/(?<![\p{L}])(we|they|you) was(?![\p{L}])/giu, (m) => [m[1] + ' were'], 'Subject–verb agreement.'],
+      [/(?<![\p{L}])(this|that) (\w+s) (is|are)(?![\p{L}])/giu, null, ''],
+      [/(?<![\p{L}])(these|those) (\w+[^s\W]) (are|were)(?![\p{L}])/giu, null, ''],
+      [/(?<![\p{L}])(a) (\w+) (of) (the) (\w+) (are)(?![\p{L}])/giu, null, ''],
+      [/(?<![\p{L}])(were) (\w+ing)(?![\p{L}])/gu, null, ''],
+      [/(?<![\p{L}])(its)'(?![\p{L}])/giu, () => ['its'], '“Its” has no apostrophe.'],
+      [/(?<![\p{L}])(alright)(?![\p{L}])/giu, () => ['all right'], '“All right” is standard in formal writing.'],
       [/(?<![\p{L}])(irregardless)(?![\p{L}])/giu, () => ['regardless'], 'Nonstandard word.'],
       [/(?<![\p{L}])(should|could|would|will|can|must) (went|gone|ate|did|was|saw)(?![\p{L}])/giu, (m) => [m[1] + ' ' + { went: 'go', gone: 'go', ate: 'eat', did: 'do', was: 'be', saw: 'see' }[m[2].toLowerCase()]], 'Use the base form after a modal verb.'],
     ];
