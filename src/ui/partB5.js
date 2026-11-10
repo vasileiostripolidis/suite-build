@@ -16,7 +16,9 @@ function tableAt() { const $p = editor.state.selection.$from; for (let d = $p.de
 function styleOptions() {
   const btn = $('[data-cmd="toggleHeaderRow"]'); if (!btn) return;
   btn.closest('.row')?.insertAdjacentHTML('beforeend', `<div class="col tso">${[['total', 'Γραμμή συνόλων'], ['bandRows', 'Εναλλασσόμενες γραμμές'], ['first', 'Πρώτη στήλη'], ['last', 'Τελευταία στήλη'], ['bandCols', 'Εναλλασσόμενες στήλες']].map(([k, l]) => `<label class="tg small"><input type="checkbox" data-tso="${k}"> ${l}</label>`).join('')}</div>`);
-  const sync = () => { const t = tableAt(); const o = t?.node.attrs.tso || {}; $$('[data-tso]').forEach((c) => { c.checked = !!o[c.dataset.tso]; }); };
+  // μία φορά ανά καρέ, και μόνο όταν αλλάζει ο πίνακας ή οι επιλογές του
+  let raf = 0; let last = null; const boxes = () => $$('[data-tso]');
+  const sync = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; const t = tableAt(); const o = t?.node.attrs.tso || {}; const sig = JSON.stringify(o); if (sig === last) return; last = sig; boxes().forEach((c) => { c.checked = !!o[c.dataset.tso]; }); }); };
   editor.on('selectionUpdate', sync);
   document.addEventListener('change', (e) => { const c = e.target.closest('[data-tso]'); if (!c) return; const t = tableAt(); if (!t) return; const o = { ...(t.node.attrs.tso || {}), [c.dataset.tso]: c.checked || undefined }; editor.view.dispatch(editor.state.tr.setNodeMarkup(t.pos, undefined, { ...t.node.attrs, tso: Object.keys(o).some((k) => o[k]) ? o : null })); });
 }

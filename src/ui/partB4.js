@@ -334,13 +334,16 @@ const ST_ITEMS = { stSection: 'Ενότητα', stPos: 'Γραμμή/Στήλη'
 function statusExtras() {
   const bar = $('.statusbar'); if (!bar) return;
   $('#stPages')?.insertAdjacentHTML('afterend', '<span class="st-item" id="stSection" hidden>Ενότητα: 1</span><span class="st-item" id="stPos" hidden>Γρ. 1 Στ. 1</span><span class="st-item" id="stCaps" hidden>Caps Lock</span>');
-  const upd = () => {
+  // ενημερώνεται μία φορά ανά καρέ· η γραμμή/στήλη (που απαιτεί μέτρηση) μόνο αν εμφανίζεται
+  let raf = 0;
+  const upd = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; updNow(); }); };
+  const updNow = () => {
     const vis = store.get('statusItems', { stSection: false, stPos: false, stCaps: true });
-    let sec = 1; const p = editor.state.selection.from; editor.state.doc.forEach((n, pos) => { if (pos < p && n.type.name === 'pageBreak' && n.attrs.section) sec++; });
-    $('#stSection').textContent = `Ενότητα: ${sec}`; $('#stSection').hidden = !vis.stSection;
-    try { const $p = editor.state.selection.$from; const col = $p.parentOffset + 1; const c = editor.view.coordsAtPos(p); let line = 1; const lh = c.bottom - c.top || 18; const pTop = editor.view.coordsAtPos($p.start()).top; line = Math.round((c.top - pTop) / lh) + 1; $('#stPos').textContent = `Γρ. ${line} Στ. ${col}`; } catch { /* */ }
+    if (vis.stSection) { let sec = 1; const p = editor.state.selection.from; editor.state.doc.forEach((n, pos) => { if (pos < p && n.type.name === 'pageBreak' && n.attrs.section) sec++; }); $('#stSection').textContent = `Ενότητα: ${sec}`; }
+    $('#stSection').hidden = !vis.stSection;
+    if (vis.stPos) try { const p = editor.state.selection.from; const $p = editor.state.selection.$from; const col = $p.parentOffset + 1; const c = editor.view.coordsAtPos(p); const lh = c.bottom - c.top || 18; const pTop = editor.view.coordsAtPos($p.start()).top; const line = Math.round((c.top - pTop) / lh) + 1; $('#stPos').textContent = `Γρ. ${line} Στ. ${col}`; } catch { /* */ }
     $('#stPos').hidden = !vis.stPos;
-    for (const id of ['stWords', 'stPages', 'stLang', 'stZoom']) { const el = $('#' + id) || (id === 'stZoom' ? $('.statusbar [data-cmd="zoomOut"]')?.parentElement : null); if (el && vis[id] === false) el.style.display = 'none'; else if (el) el.style.display = ''; }
+    for (const id of ['stWords', 'stPages', 'stLang', 'stZoom']) { const el = $('#' + id) || (id === 'stZoom' ? $('.statusbar [data-cmd="zoomOut"]')?.parentElement : null); const want = el && vis[id] === false ? 'none' : ''; if (el && el.style.display !== want) el.style.display = want; }
   };
   editor.on('selectionUpdate', upd); editor.on('update', upd);
   document.addEventListener('keydown', (e) => { if (e.getModifierState) { const on = e.getModifierState('CapsLock'); const vis = store.get('statusItems', { stCaps: true }); $('#stCaps').hidden = !(on && vis.stCaps !== false); } });
@@ -349,10 +352,10 @@ function statusExtras() {
     const vis = store.get('statusItems', { stSection: false, stPos: false, stCaps: true });
     document.body.insertAdjacentHTML('beforeend', `<div id="stMenu" class="cc-menu st-menu"><div class="menu-h">Προσαρμογή γραμμής κατάστασης</div>${Object.entries(ST_ITEMS).map(([k, l]) => `<button data-st="${k}"><span class="chk">${vis[k] !== false && (vis[k] || !['stSection', 'stPos'].includes(k)) ? '✓' : ''}</span> ${l}</button>`).join('')}</div>`);
     m = $('#stMenu'); Object.assign(m.style, { left: e.clientX + 'px', top: Math.max(10, e.clientY - 330) + 'px', display: 'flex' });
-    m.addEventListener('mousedown', (ev) => { const b = ev.target.closest('[data-st]'); if (!b) return; ev.preventDefault(); const v = store.get('statusItems', { stSection: false, stPos: false, stCaps: true }); const k = b.dataset.st; const cur = v[k] !== false && (v[k] || !['stSection', 'stPos'].includes(k)); v[k] = !cur; store.set('statusItems', v); b.querySelector('.chk').textContent = v[k] ? '✓' : ''; if (k === 'stA11y') store.set('a11yLive', v[k]); upd(); });
+    m.addEventListener('mousedown', (ev) => { const b = ev.target.closest('[data-st]'); if (!b) return; ev.preventDefault(); const v = store.get('statusItems', { stSection: false, stPos: false, stCaps: true }); const k = b.dataset.st; const cur = v[k] !== false && (v[k] || !['stSection', 'stPos'].includes(k)); v[k] = !cur; store.set('statusItems', v); b.querySelector('.chk').textContent = v[k] ? '✓' : ''; if (k === 'stA11y') store.set('a11yLive', v[k]); updNow(); });
     setTimeout(() => document.addEventListener('mousedown', function cl(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener('mousedown', cl); } }), 0);
   });
-  upd();
+  updNow();
 }
 
 /* =================== Νέο παράθυρο (δεύτερη προβολή) =================== */

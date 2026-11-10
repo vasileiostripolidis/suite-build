@@ -823,9 +823,10 @@ dialog { max-width: 620px; }
 /* κατακόρυφος χάρακας */
 .doc-row { position: relative; display: flex; justify-content: center; align-items: flex-start; padding: 0 34px; }
 .doc-row .zoomer { margin-left: 0; margin-right: 0; }
-/* ο κατακόρυφος χάρακας μένει στην αριστερή άκρη του παραθύρου, όχι κολλημένος στη σελίδα */
-.vruler-wrap { position: absolute; left: 6px; top: 6px; z-index: 3; }
-.vruler-wrap canvas { display: block; border-radius: 4px; }
+/* κατακόρυφος χάρακας: ακριβώς αριστερά της σελίδας (όπως στο Word), σταθερός στην κύλιση·
+   οι αρνητικές/θετικές περιθώριες αλληλοαναιρούνται, ώστε η σελίδα να μένει κεντραρισμένη */
+.vruler-wrap { position: sticky; top: 0; align-self: flex-start; flex: none; width: 22px; margin: 0 8px 0 -30px; z-index: 3; pointer-events: auto; }
+.vruler-wrap canvas { display: block; }
 .web-layout .vruler-wrap, .read-mode .vruler-wrap, .focus-mode .vruler-wrap, .outline-view .vruler-wrap, .draft-view .vruler-wrap { display: none; }
 /* βοηθός Claude */
 .claude-pane { width: 360px; margin: 10px 10px 10px 0; }

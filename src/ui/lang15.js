@@ -208,19 +208,37 @@ async function dictDialog() {
 const dkey = new PluginKey('proofDecos');
 const proofPlugin = new Plugin({
   key: dkey,
-  state: { init: (_, st) => build(st.doc), apply: (tr, v) => (tr.docChanged || tr.getMeta(dkey) ? build(tr.doc) : v.map(tr.mapping, tr.doc)) },
+  state: { init: (_, st) => build(st.doc), apply: (tr, v) => (tr.getMeta(dkey) ? build(tr.doc) : tr.docChanged ? update(tr, v) : v) },
   props: { decorations: (st) => dkey.getState(st) },
 });
+function proofOpts() { return { dup: store.get('flagRepeated', true), excl: new Set(store.get('exclusionDict', []).map((w) => w.toLowerCase())) }; }
+/** Διακοσμήσεις ενός κόμβου κειμένου στη θέση pos. */
+function scanText(text, pos, o, decos) {
+  if (o.dup) for (const m of text.matchAll(/(?<![\p{L}])([\p{L}]{2,})(\s+)\1(?![\p{L}])/giu)) { const s = pos + m.index + m[1].length + m[2].length; decos.push(Decoration.inline(s, s + m[1].length, { class: 'proof-dup', title: 'Επανάληψη λέξης' })); }
+  if (o.excl.size) for (const m of text.matchAll(/[\p{L}'’-]+/gu)) if (o.excl.has(m[0].toLowerCase())) decos.push(Decoration.inline(pos + m.index, pos + m.index + m[0].length, { class: 'proof-excl', title: 'Λέξη από το λεξικό εξαιρέσεων' }));
+}
 function build(doc) {
-  const decos = []; const dup = store.get('flagRepeated', true); const excl = new Set(store.get('exclusionDict', []).map((w) => w.toLowerCase()));
-  if (!dup && !excl.size) return DecorationSet.empty;
-  doc.descendants((n, pos) => {
-    if (!n.isText) return true;
-    if (dup) for (const m of n.text.matchAll(/(?<![\p{L}])([\p{L}]{2,})(\s+)\1(?![\p{L}])/giu)) { const s = pos + m.index + m[1].length + m[2].length; decos.push(Decoration.inline(s, s + m[1].length, { class: 'proof-dup', title: 'Επανάληψη λέξης' })); }
-    if (excl.size) for (const m of n.text.matchAll(/[\p{L}'’-]+/gu)) if (excl.has(m[0].toLowerCase())) decos.push(Decoration.inline(pos + m.index, pos + m.index + m[0].length, { class: 'proof-excl', title: 'Λέξη από το λεξικό εξαιρέσεων' }));
-    return false;
-  });
+  const o = proofOpts(); if (!o.dup && !o.excl.size) return DecorationSet.empty;
+  const decos = [];
+  doc.descendants((n, pos) => { if (!n.isText) return true; scanText(n.text, pos, o, decos); return false; });
   return DecorationSet.create(doc, decos);
+}
+/** Σε κάθε αλλαγή ξανασαρώνονται μόνο οι παράγραφοι που άλλαξαν (όχι όλο το έγγραφο). */
+function update(tr, v) {
+  const o = proofOpts(); if (!o.dup && !o.excl.size) return DecorationSet.empty;
+  let set = v.map(tr.mapping, tr.doc); const doc = tr.doc; const maps = tr.mapping.maps; const blocks = new Map();
+  maps.forEach((m, i) => m.forEach((_os, _oe, ns, ne) => {
+    let a = ns; let b = ne; for (let j = i + 1; j < maps.length; j++) { a = maps[j].map(a, -1); b = maps[j].map(b, 1); }
+    a = Math.max(0, a - 1); b = Math.min(doc.content.size, b + 1);
+    doc.nodesBetween(a, b, (n, pos) => { if (n.isTextblock) { blocks.set(pos, n); return false; } return true; });
+  }));
+  if (blocks.size > 300) return build(doc);
+  for (const [pos, n] of blocks) {
+    set = set.remove(set.find(pos, pos + n.nodeSize));
+    const decos = []; n.descendants((c, off) => { if (c.isText) scanText(c.text, pos + 1 + off, o, decos); return !c.isText; });
+    if (decos.length) set = set.add(doc, decos);
+  }
+  return set;
 }
 const refreshDecos = () => editor.view.dispatch(editor.state.tr.setMeta(dkey, true).setMeta('addToHistory', false));
 

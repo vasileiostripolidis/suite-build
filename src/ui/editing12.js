@@ -272,7 +272,9 @@ export function init() {
   // τρίγωνα επικεφαλίδων
   editor.view.dom.addEventListener('mousedown', (e) => {
     const t = e.target.closest('.hd-tri'); if (!t) return; e.preventDefault(); e.stopPropagation();
-    const pos = +t.dataset.hpos; if (outlineCtx.collapsed.has(pos)) outlineCtx.collapsed.delete(pos); else outlineCtx.collapsed.add(pos);
+    // η τρέχουσα θέση της επικεφαλίδας υπολογίζεται από το DOM (το τρίγωνο δεν κρατά παλιά θέση)
+    let pos; try { pos = editor.view.state.doc.resolve(editor.view.posAtDOM(t, 0)).before(1); } catch { return; }
+    if (outlineCtx.collapsed.has(pos)) outlineCtx.collapsed.delete(pos); else outlineCtx.collapsed.add(pos);
     editor.view.dispatch(editor.state.tr.setMeta(okey, Date.now()).setMeta('addToHistory', false));
   }, true);
   rightDrag(); smartWordSelect(); clickAndType();

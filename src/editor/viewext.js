@@ -19,7 +19,7 @@ export const OutlineFold = Extension.create({
         decorations(st) {
           const ol = document.body.classList.contains('outline-view');
           if (!ol && !outlineCtx.collapsed.size && !outlineCtx.triangles) return null;
-          const decos = []; let hideUnder = null;
+          const decos = []; let hideUnder = null; let hi = 0;
           st.doc.forEach((n, pos) => {
             const lvl = n.type.name === 'heading' ? n.attrs.level : 10;
             if (hideUnder != null && lvl <= hideUnder) hideUnder = null;
@@ -29,7 +29,8 @@ export const OutlineFold = Extension.create({
               const key = n.textContent + '|' + pos;
               const col = outlineCtx.collapsed.has(n.attrs.id || key) || outlineCtx.collapsed.has(pos);
               decos.push(Decoration.node(pos, pos + n.nodeSize, { class: col ? 'ol-collapsed' : 'ol-open' }));
-              if (!ol && outlineCtx.triangles !== false) decos.push(Decoration.widget(pos + 1, () => { const b = document.createElement('span'); b.className = 'hd-tri' + (col ? ' col' : ''); b.contentEditable = 'false'; b.dataset.hpos = String(pos); b.title = col ? 'Ανάπτυξη' : 'Σύμπτυξη'; b.textContent = col ? '▸' : '▾'; return b; }, { side: -1, key: 'tri' + pos + (col ? 'c' : 'o') }));
+              if (!ol && outlineCtx.triangles !== false) decos.push(Decoration.widget(pos + 1, () => { const b = document.createElement('span'); b.className = 'hd-tri' + (col ? ' col' : ''); b.contentEditable = 'false'; b.title = col ? 'Ανάπτυξη' : 'Σύμπτυξη'; b.textContent = col ? '▸' : '▾'; return b; }, { side: -1, key: 'tri' + (n.attrs.id || hi) + (col ? 'c' : 'o') }));
+              hi++; // σταθερό κλειδί (όχι η θέση): το τρίγωνο δεν ξαναφτιάχνεται όταν γράφεις πιο πάνω
               if (col && hideUnder == null) hideUnder = n.attrs.level;
             }
           });

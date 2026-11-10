@@ -283,14 +283,21 @@ function autoTextF3() {
 }
 let tip = null; let tipValue = null;
 function hideTip() { tip?.remove(); tip = null; tipValue = null; }
+// ονόματα μηνών/ημερών: υπολογίζονται μία φορά (η «σήμερα» μία φορά την ημέρα) — όχι σε κάθε πλήκτρο
+let dw = null;
+function dateWords() {
+  const now = new Date(); const key = now.toDateString();
+  if (dw?.key === key) return dw;
+  const months = dw?.months || Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString('el-GR', { month: 'long' }));
+  const days = dw?.days || Array.from({ length: 7 }, (_, i) => new Date(2000, 0, 2 + i).toLocaleDateString('el-GR', { weekday: 'long' }));
+  dw = { key, months, days, today: now.toLocaleDateString('el-GR', { day: 'numeric', month: 'long', year: 'numeric' }) };
+  return dw;
+}
 function autoComplete() {
   if (!store.get('autoComplete', true)) return hideTip();
   const w = wordBefore(); if (!w || w.word.length < 4) return hideTip();
   const lw = w.word.toLocaleLowerCase('el-GR');
-  const now = new Date();
-  const months = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString('el-GR', { month: 'long' }));
-  const days = Array.from({ length: 7 }, (_, i) => new Date(2000, 0, 2 + i).toLocaleDateString('el-GR', { weekday: 'long' }));
-  const today = now.toLocaleDateString('el-GR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const { months, days, today } = dateWords();
   const cands = [...blocks().filter((b) => b.gallery === 'autotext').map((b) => ({ label: b.name, html: b.html })), ...months.map((m) => ({ label: m })), ...days.map((d) => ({ label: d })), { label: 'σήμερα', insert: today, show: today }];
   const hit = cands.find((c) => c.label.toLocaleLowerCase('el-GR').startsWith(lw) && c.label.length > w.word.length);
   if (!hit) return hideTip();

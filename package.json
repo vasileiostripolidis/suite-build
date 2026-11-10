@@ -1,6 +1,6 @@
 {
   "name": "doc",
-  "version": "1.21.1",
+  "version": "1.21.2",
   "description": "Γραφίδα — ελαφρύς επεξεργαστής κειμένου",
   "scripts": {
     "dev": "vite",

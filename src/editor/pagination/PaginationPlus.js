@@ -289,8 +289,11 @@ export const PaginationPlus = Extension.create({
                         if (storage.enabled === storage.appliedConfig.enabled && storage.enabled === false && storage.appliedConfig.enabled === false) {
                             return oldDeco;
                         }
-                        const pageCount = getNewPageCount(editor.view, Object.assign(Object.assign({}, _currentOptions), pageConfig));
                         const currentPageCount = getExistingPageCount(editor.view);
+                        // μέτρηση μόνο όταν η προβολή ανέφερε αλλαγή πλήθους σελίδων (όχι σε κάθε πλήκτρο)
+                        const pageCount = tr.getMeta(page_count_meta_key) !== undefined || tr.getMeta('paginationRefresh')
+                            ? getNewPageCount(editor.view, Object.assign(Object.assign({}, _currentOptions), pageConfig))
+                            : currentPageCount;
                         const getNewDecoration = () => {
                             const { options: _currentOptions, config: pageConfig } = getPageConfig(storage, this.options);
                             updateCssVariables(editor.view.dom, _currentOptions);
@@ -340,8 +343,11 @@ export const PaginationPlus = Extension.create({
                     },
                 },
                 view: (editorView) => {
-                    return {
-                        update: (view) => {
+                    // Η μέτρηση σελίδων διαβάζει γεωμετρία (αναγκαστική διάταξη). Δεν γίνεται μέσα στο πάτημα πλήκτρου,
+                    // αλλά μία φορά στο επόμενο καρέ, όσες αλλαγές κι αν προηγήθηκαν.
+                    let raf = 0; let alive = true;
+                    const schedule = (view) => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; if (alive && !view.isDestroyed) measure(view); }); };
+                    const measure = (view) => {
                             const { options: _currentOptions, config: pageConfig } = getPageConfig(storage, this.options);
                             if (!pageConfig.enabled && !view.dom.hasAttribute("rm-pagination-disabled")) {
                                 refreshPage(view.dom, false);
@@ -414,7 +420,10 @@ export const PaginationPlus = Extension.create({
                             });
                             refreshPage(view.dom, _currentOptions.enabled);
                             return;
-                        },
+                    };
+                    return {
+                        update: (view) => schedule(view),
+                        destroy: () => { alive = false; if (raf) cancelAnimationFrame(raf); },
                     };
                 }
             }),

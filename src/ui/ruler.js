@@ -131,33 +131,45 @@ function pageGeom(total, d) {
   return { hs, tops };
 }
 let vDrag = null;
+/**
+ * Κατακόρυφος χάρακας όπως στο Word: στενή λωρίδα ακριβώς αριστερά της σελίδας, με ύψος όσο το ορατό τμήμα.
+ * Ζωγραφίζονται μόνο οι σελίδες που φαίνονται, οπότε το κόστος δεν εξαρτάται από το μήκος του εγγράφου.
+ */
 export function drawVRuler() {
-  const cv = $('#vruler'); if (!cv || $('#vrulerWrap').hidden) return;
+  const cv = $('#vruler'); const wrap = $('#vrulerWrap'); if (!cv || !wrap || wrap.hidden) return;
+  const pageEl = $('#page'); const canvasEl = $('#canvas'); if (!pageEl || !canvasEl) return;
   const d = pageDims(); const z = state.zoom / 100; const c = colors();
-  const total = pageCount(); const pg = pageGeom(total, d);
-  const Hh = Math.round((pg.tops[total - 1] + pg.hs[total - 1]) * z);
+  const rw = $('#rulerWrap'); const stick = rw && !rw.hidden ? rw.offsetHeight : 0;
+  if (wrap.style.top !== stick + 'px') wrap.style.top = stick + 'px';
+  const cr = canvasEl.getBoundingClientRect(); const top = wrap.getBoundingClientRect().top;
+  const H = Math.max(0, Math.round(cr.bottom - top));
   const dpr = window.devicePixelRatio || 1;
-  cv.width = 22 * dpr; cv.height = Math.min(Hh, 32000) * dpr; cv.style.width = '22px'; cv.style.height = Hh + 'px';
-  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (cv.width !== 22 * dpr || cv.height !== H * dpr) { cv.width = 22 * dpr; cv.height = H * dpr; cv.style.width = '22px'; cv.style.height = H + 'px'; }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, 22, H);
+  const pr = pageEl.getBoundingClientRect(); const off = pr.top - top; // θέση της 1ης σελίδας μέσα στον χάρακα
+  const total = pageCount(); const pg = pageGeom(total, d);
   const mt = vDrag?.mt ?? d.mt; const mb = vDrag?.mb ?? d.mb;
   g.font = '9px "Segoe UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   const step = unitPx() / 4;
   for (let p = 0; p < total; p++) {
-    const y0 = pg.tops[p] * z; const ph = pg.hs[p] * z;
+    const y0 = off + pg.tops[p] * z; const ph = pg.hs[p] * z;
+    if (y0 > H || y0 + ph < 0) continue; // εκτός οθόνης
     g.fillStyle = c.margin; g.fillRect(0, y0, 22, ph);
     g.fillStyle = c.text; g.fillRect(3, y0 + mt * z, 16, ph - (mt + mb) * z);
     g.fillStyle = c.tick; g.strokeStyle = c.tick;
     for (let i = -Math.floor(mt / step); mt + i * step <= pg.hs[p]; i++) {
-      const y = Math.round(y0 + (mt + i * step) * z) + 0.5;
+      const y = Math.round(y0 + (mt + i * step) * z) + 0.5; if (y < -8 || y > H + 8) continue;
       if (i % 4 === 0) { const n = Math.abs(i / 4); if (n) g.fillText(String(n), 11, y); }
       else { const w = i % 2 ? 2 : 5; g.beginPath(); g.moveTo(11 - w / 2, y); g.lineTo(11 + w / 2, y); g.stroke(); }
     }
   }
 }
+let vRaf = 0;
+/** Ξαναζωγράφισμα στο επόμενο καρέ (για κύλιση/αλλαγή μεγέθους) — το πολύ μία φορά ανά καρέ. */
+export function drawVRulerFrame() { if (!vRaf) vRaf = requestAnimationFrame(() => { vRaf = 0; drawVRuler(); }); }
 function hitV(e) {
-  const cv = $('#vruler'); const r = cv.getBoundingClientRect();
   const z = state.zoom / 100; const d = pageDims(); const pg = pageGeom(pageCount(), d);
-  const yPage = (e.clientY - r.top) / z; let p = 0; while (p < pg.tops.length - 1 && yPage > pg.tops[p + 1]) p++; const y = yPage - pg.tops[p];
+  const yPage = (e.clientY - $('#page').getBoundingClientRect().top) / z; let p = 0; while (p < pg.tops.length - 1 && yPage > pg.tops[p + 1]) p++; const y = yPage - pg.tops[p];
   if (Math.abs(y - d.mt) <= 4 / z) return { kind: 'mt', page: p, top: pg.tops[p], h: pg.hs[p] };
   if (Math.abs(y - (pg.hs[p] - d.mb)) <= 4 / z) return { kind: 'mb', page: p, top: pg.tops[p], h: pg.hs[p] };
   return null;
@@ -184,6 +196,9 @@ function setMargins(patch) {
 
 export function init() {
   const cv = $('#ruler'); const vcv = $('#vruler');
+  // ο κατακόρυφος χάρακας ακολουθεί την κύλιση και το μέγεθος του παραθύρου
+  $('#canvas')?.addEventListener('scroll', drawVRulerFrame, { passive: true });
+  window.addEventListener('resize', drawVRulerFrame);
   // αλλαγή θέματος (φωτεινό/σκούρο): ξαναζωγραφίζονται και οι δύο χάρακες
   new MutationObserver(() => { drawRuler(); requestAnimationFrame(() => drawVRuler()); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { drawRuler(); drawVRuler(); });
@@ -252,7 +267,7 @@ export function init() {
   vcv.addEventListener('mousedown', (e) => {
     const h = hitV(e); if (!h) return;
     e.preventDefault();
-    const d = { ...pageDims(), h: h.h }; const z = state.zoom / 100; const r = vcv.getBoundingClientRect(); const top = r.top + h.top * z;
+    const d = { ...pageDims(), h: h.h }; const z = state.zoom / 100; const top = $('#page').getBoundingClientRect().top + h.top * z;
     vDrag = { mt: d.mt, mb: d.mb };
     const move = (ev) => {
       const y = snap((ev.clientY - top) / z, ev);
