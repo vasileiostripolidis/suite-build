@@ -82,7 +82,7 @@ function pageLines(items, page, viewH, fonts) {
       if (!r.str.trim()) continue;
       const gap = prevEnd == null ? Infinity : r.x - prevEnd;
       if (!cur || gap > Math.max(r.size * 2.2, 18)) { cur = { x: r.x, runs: [] }; L.segs.push(cur); }
-      else { const last = cur.runs[cur.runs.length - 1]; if (gap > r.size * 0.18 && last && !/\s$/.test(last.str) && !/^\s/.test(r.str)) cur.runs.push({ ...r, str: ' ' }); }
+      else { const last = cur.runs[cur.runs.length - 1]; if (gap > r.size * 0.18 && last && !/\s$/.test(last.str) && !/^\s/.test(r.str)) cur.runs.push({ ...last, str: ' ' }); }
       cur.runs.push(r); prevEnd = r.x + r.w;
     }
     for (const s of L.segs) s.x1 = Math.max(...s.runs.map((r) => r.x + r.w));
