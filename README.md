@@ -1,3 +1,5 @@
+<p align="center"><img src="public/logo.png" width="128" alt="XLS"></p>
+
 # XLS
 
 Επαγγελματικό υπολογιστικό φύλλο, offline, στην ίδια τεχνολογία με το DOC (Tauri + Vite + JavaScript).
