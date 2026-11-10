@@ -144,6 +144,7 @@ function charProps(list, base = {}) {
     else if (op === 0x2a0c) c.hl = v[0] ? ['#000000', '#0000ff', '#00ffff', '#00ff00', '#ff00ff', '#ff0000', '#ffff00', '#ffffff', '#000080', '#008080', '#008000', '#800080', '#800000', '#808000', '#808080', '#c0c0c0'][v[0] - 1] : null;
     else if (op === 0x4a4f) c.f = u16(v); else if (op === 0x083b) c.caps = tog(v[0], c.caps);
     else if (op === 0x6a03) c.pic = (v[0] | (v[1] << 8) | (v[2] << 16) | (v[3] << 24)) >>> 0; else if (op === 0x0855) c.spec = v[0] !== 0; else if (op === 0x0806) c.fData = v[0] !== 0;
+    else if (op === 0x0801) c.rIns = v[0] !== 0; else if (op === 0x0800) c.rDel = v[0] !== 0; else if (op === 0x4804) c.rAuth = u16(v); else if (op === 0x4863) c.rAuthDel = u16(v); else if (op === 0x6864) c.rDttmDel = (v[0] | (v[1] << 8) | (v[2] << 16) | (v[3] << 24)) >>> 0; else if (op === 0x6805) c.rDttm = (v[0] | (v[1] << 8) | (v[2] << 16) | (v[3] << 24)) >>> 0;
   }
   return c;
 }
@@ -208,6 +209,28 @@ const css = (c, fmt) => {
   const st = []; if (c.sz) st.push(`font-size:${c.sz}pt`); if (c.col && c.col !== '#000000') st.push(`color:${c.col}`); if (c.f != null && fmt.fontName(c.f)) st.push(`font-family:'${fmt.fontName(c.f).replace(/'/g, '')}'`); if (c.caps) st.push('text-transform:uppercase');
   return st.join(';');
 };
+/** DTTM του Word → ISO. */
+function dttm(v) { if (!v) return ''; const mint = v & 63; const hr = (v >> 6) & 31; const dom = (v >> 11) & 31; const mon = (v >> 16) & 15; const yr = 1900 + ((v >> 20) & 511); if (!mon || !dom) return ''; return new Date(Date.UTC(yr, mon - 1, dom, hr, mint)).toISOString().replace(/\.\d+Z$/, 'Z'); }
+/** Πίνακας συμβολοσειρών (Sttb) σε UTF-16. */
+function sttb(t, fc, lcb) {
+  if (!lcb) return []; const out = []; let o = fc; let n = u16at(t, o); o += 2; let ext = false; if (n === 0xffff) { ext = true; n = u16at(t, o); o += 2; } const cbExtra = u16at(t, o); o += 2;
+  for (let i = 0; i < n && o < fc + lcb; i++) { const cch = ext ? u16at(t, o) : t[o]; o += ext ? 2 : 1; let str = ''; for (let k = 0; k < cch; k++) str += String.fromCharCode(ext ? u16at(t, o + k * 2) : t[o + k]); o += ext ? cch * 2 : cch; o += cbExtra; out.push(str); }
+  return out;
+}
+/** Σχόλια (annotations): θέση αναφοράς → { author, initials, text }. */
+function annotations(X, atnAt) {
+  const [fr, lr] = X.fcLcb(4); const [ft, lt] = X.fcLcb(5); if (!lr || !lt || !X.ccp.atn) return;
+  const t = X.table; const n = (lr - 4) / 34; const base = X.ccp.text + X.ccp.ftn + X.ccp.hdd;
+  const [fo, lo] = X.fcLcb(36); const owners = []; for (let o = fo; o < fo + lo;) { const cch = u16at(t, o); o += 2; let s = ''; for (let k = 0; k < cch; k++) s += String.fromCharCode(u16at(t, o + k * 2)); o += cch * 2; owners.push(s); }
+  for (let i = 0; i < n; i++) {
+    const cp = u32at(t, fr + i * 4); const atrd = fr + (n + 1) * 4 + i * 30;
+    const icch = u16at(t, atrd); let ini = ''; for (let k = 0; k < Math.min(9, icch); k++) ini += String.fromCharCode(u16at(t, atrd + 2 + k * 2));
+    const ibst = u16at(t, atrd + 20);
+    const a = u32at(t, ft + i * 4); const b = u32at(t, ft + (i + 1) * 4);
+    const txt = cleanStory(X.all.slice(base + a, base + b)).replace(/^[\s\x05]*/, '').replace(/[\r\x07]+/g, '\n').trim();
+    atnAt.set(cp, { author: owners[ibst] || ini || 'Συντάκτης', initials: ini, text: txt });
+  }
+}
 function wrapRun(t, c, fmt, heading) {
   let h = esc(t).replace(/\x0b/g, '<br>').replace(/\t/g, '\t');
   if (!h) return '';
@@ -215,6 +238,8 @@ function wrapRun(t, c, fmt, heading) {
   if (c.hl) h = `<mark data-color="${c.hl}" style="background-color:${c.hl}">${h}</mark>`;
   if (c.va === 'sup') h = `<sup>${h}</sup>`; else if (c.va === 'sub') h = `<sub>${h}</sub>`;
   if (c.s) h = `<s>${h}</s>`; if (c.u) h = `<u>${h}</u>`; if (c.i) h = `<em>${h}</em>`; if (c.b && !heading) h = `<strong>${h}</strong>`;
+  // αναθεωρήσεις (παρακολούθηση αλλαγών)
+  if (c.rIns || c.rDel) { const a = `data-track data-author="${esc(fmt?.rmAuthors?.[c.rDel ? (c.rAuthDel ?? c.rAuth) : c.rAuth] || '')}" data-date="${esc(dttm(c.rDel ? (c.rDttmDel ?? c.rDttm) : c.rDttm))}"`; h = c.rDel ? `<del ${a}>${h}</del>` : `<ins ${a}>${h}</ins>`; }
   return h;
 }
 export async function docToHtml(arrayBuffer) { return (await docToDoc(arrayBuffer)).html; }
@@ -223,10 +248,12 @@ export async function docToDoc(arrayBuffer) {
   try { fmt = readFormatting(X); } catch { fmt = null; }
   const jobs = []; const fnAt = new Map(); let page = null; const sectEnds = new Set();
   try { footnotes(X, fnAt); } catch (e) { console.warn('doc footnotes', e); }
+  const atnAt = new Map(); try { annotations(X, atnAt); } catch (e) { console.warn('doc annotations', e); }
+  try { const [fr, lr] = X.fcLcb(51); if (fmt && lr) fmt.rmAuthors = sttb(X.table, fr, lr); } catch { /* */ }
   try { page = sections(X, fmt, sectEnds); } catch (e) { console.warn('doc sections', e); }
   // κείμενο με μορφοποίηση ανά χαρακτήρα, και ιδιότητες ανά παράγραφο
   const raw = X.text; const keep = []; // δείκτες χαρακτήρων που μένουν μετά την αφαίρεση των πεδίων
-  { const stack = []; for (let i = 0; i < raw.length; i++) { const ch = raw[i]; if (ch === '\x13') { stack.push('code'); continue; } if (ch === '\x14') { if (stack.length) stack[stack.length - 1] = 'result'; continue; } if (ch === '\x15') { stack.pop(); continue; } if (stack.length && stack.some((x) => x === 'code')) continue; if (/[\x05\x1f]/.test(ch)) continue; keep.push(i); } }
+  { const stack = []; for (let i = 0; i < raw.length; i++) { const ch = raw[i]; if (ch === '\x13') { stack.push('code'); continue; } if (ch === '\x14') { if (stack.length) stack[stack.length - 1] = 'result'; continue; } if (ch === '\x15') { stack.pop(); continue; } if (stack.length && stack.some((x) => x === 'code')) continue; if (/[\x05\x1f]/.test(ch) && !(ch === '\x05' && atnAt.has(i))) continue; keep.push(i); } }
   const out = []; let row = []; let rows = []; let lastWasCell = false; let seg = [];
   const pAttrs = (endIdx) => {
     if (!fmt) return { tag: 'p', attr: '' };
@@ -242,6 +269,7 @@ export async function docToDoc(arrayBuffer) {
     let h = ''; let cur = null; let buf = '';
     for (const i of idxs) {
       const ch = raw[i];
+      if (ch === '\x05' && atnAt.has(i)) { if (cur) { h += wrapRun(buf, cur.c, fmt, pa.heading); buf = ''; cur = null; } const a = atnAt.get(i); h += `<span data-comment-id="d${i}" data-comment-author="${esc(a.author)}" data-comment-date="" data-comment-text="${esc(a.text)}">\u200b</span>`; continue; }
       if (ch === '\x01' || ch === '\x08' || ch === '\x02') {
         const c0 = fmt.charAt(X.fcs[i], pa.istd || 0);
         if (cur) { h += wrapRun(buf, cur.c, fmt, pa.heading); buf = ''; cur = null; }
