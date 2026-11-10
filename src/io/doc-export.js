@@ -2,7 +2,7 @@
 // Γράφει κείμενο Unicode, μορφοποίηση χαρακτήρων (έντονα, πλάγια, υπογράμμιση, διακριτή διαγραφή, εκθέτες,
 // μέγεθος, χρώμα, γραμματοσειρά, επισήμανση), παραγράφους (στοίχιση, εσοχές, διαστήματα), επικεφαλίδες ως στυλ,
 // λίστες (με κουκκίδες/αρίθμηση ως κείμενο), πίνακες, αλλαγές γραμμής/σελίδας και διαστάσεις σελίδας.
-// Εικόνες και αντικείμενα δεν αποθηκεύονται στη μορφή αυτή (μένει ένα σημάδι θέσης).
+// Οι εικόνες γράφονται ως ενσωματωμένες εικόνες (PICF + OfficeArt BLIP, PNG/JPEG) στη ροή Data.
 
 /* ---------------- βοηθητικά ---------------- */
 class Buf {
@@ -35,8 +35,48 @@ function color(c) {
 const ICO = [[0, 0, 0], [0, 0, 255], [0, 255, 255], [0, 255, 0], [255, 0, 255], [255, 0, 0], [255, 255, 0], [255, 255, 255], [0, 0, 128], [0, 128, 128], [0, 128, 0], [128, 0, 128], [128, 0, 0], [128, 128, 0], [128, 128, 128], [192, 192, 192]];
 const nearestIco = (rgb) => { let b = 7; let d = 1e9; ICO.forEach((c, i) => { const e = (c[0] - rgb[0]) ** 2 + (c[1] - rgb[1]) ** 2 + (c[2] - rgb[2]) ** 2; if (e < d) { d = e; b = i; } }); return b + 1; };
 
+/* ---------------- εικόνες (PICF + OfficeArt BLIP στη ροή Data) ---------------- */
+function picBlock(img, dataOffset) {
+  const isJpg = img.type === 'jpg'; const data = img.bytes;
+  const uid = new Uint8Array(16); crypto.getRandomValues(uid);
+  const blip = new Buf(); blip.u16(isJpg ? 0x46a0 : 0x6e00).u16(isJpg ? 0xf01d : 0xf01e).u32(17 + data.length).bytes(uid).u8(0xff).bytes(data);
+  const blipB = blip.out();
+  const fbse = new Buf(); fbse.u16(0x0002 | ((isJpg ? 5 : 6) << 4)).u16(0xf007).u32(36 + blipB.length).u8(isJpg ? 5 : 6).u8(isJpg ? 5 : 6).bytes(uid).u16(0xff).u32(blipB.length).u32(1).u32(0).u8(0).u8(0).u8(0).u8(0).bytes(blipB);
+  const fsp = new Buf(); fsp.u16(0x0002 | (75 << 4)).u16(0xf00a).u32(8).u32(1025 + dataOffset % 1000).u32(0x0a00);
+  const fopt = new Buf(); fopt.u16(0x0003 | (1 << 4)).u16(0xf00b).u32(6).u16(0x4104).u32(1);
+  const spBody = [...fsp.out(), ...fopt.out()];
+  const sp = new Buf(); sp.u16(0x000f).u16(0xf004).u32(spBody.length).bytes(spBody);
+  const art = [...sp.out(), ...fbse.out()];
+  const dxa = Math.round(img.w * 15); const dya = Math.round(img.h * 15);
+  const picf = new Buf(); const lcb = 68 + art.length;
+  picf.i32(lcb).u16(0x44).u16(0x64).u16(0).u16(0).u16(0); // lcb, cbHeader, mfpf (MM_SHAPE)
+  picf.pad(picf.length + 14); // innerHeader
+  picf.i16(dxa).i16(dya).u16(1000).u16(1000).i16(0).i16(0).i16(0).i16(0).u8(0).u8(0); // picmid
+  for (let k = 0; k < 4; k++) picf.u32(0); picf.i16(0).i16(0); picf.u16(0); // borders, reserved, cProps
+  return Uint8Array.from([...picf.out(), ...art]);
+}
+/** Μετατρέπει κάθε εικόνα του εγγράφου σε PNG/JPEG (ό,τι δέχεται το Word 97). */
+export async function prepareImages(json) {
+  const map = new Map(); const srcs = new Set();
+  const walk = (n) => { if (n.type === 'image' && n.attrs?.src) srcs.add(n.attrs.src); for (const c of n.content || []) walk(c); };
+  walk(json);
+  for (const src of srcs) {
+    try {
+      const im = new Image(); im.crossOrigin = 'anonymous'; im.src = src; await im.decode();
+      const w = im.naturalWidth || 300; const h = im.naturalHeight || 200;
+      let bytes; let type;
+      if (/^data:image\/jpe?g/i.test(src)) { bytes = Uint8Array.from(atob(src.split(',')[1]), (c) => c.charCodeAt(0)); type = 'jpg'; }
+      else if (/^data:image\/png/i.test(src)) { bytes = Uint8Array.from(atob(src.split(',')[1]), (c) => c.charCodeAt(0)); type = 'png'; }
+      else { const k = Math.min(2, 2000 / Math.max(w, h)); const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); const b = await new Promise((r) => c.toBlob(r, 'image/png')); bytes = new Uint8Array(await b.arrayBuffer()); type = 'png'; }
+      map.set(src, { bytes, type, w, h });
+    } catch { /* η εικόνα παραλείπεται */ }
+  }
+  return map;
+}
+
 /* ---------------- από το έγγραφο σε κείμενο + ιδιότητες ---------------- */
-function flatten(json, page) {
+function flatten(json, page, images = new Map()) {
+  const data = []; // ροή Data (εικόνες)
   const fonts = ['Times New Roman', 'Symbol', 'Arial'];
   const fontIdx = (f) => { if (!f) return null; const name = String(f).split(',')[0].replace(/["']/g, '').trim(); if (!name) return null; let i = fonts.indexOf(name); if (i < 0) { fonts.push(name); i = fonts.length - 1; } return i; };
   const defFont = fontIdx(page?.font || 'Calibri');
@@ -74,12 +114,13 @@ function flatten(json, page) {
     if (ctx.level) b.u16(sprm.outLvl).u8(ctx.level - 1);
     return b.out();
   };
+  const pic = (a, extra) => { const im = images.get(a?.src); if (!im) { push('[' + (a?.alt || 'εικόνα') + ']', charProps([], extra)); return; } const w = +a.width || im.w; const h = +a.height || Math.round((im.h / im.w) * w); const off = data.length; data.push(...picBlock({ ...im, w, h }, off)); const g = new Buf().u16(0x0855).u8(1).u16(0x6a03).i32(off).out(); push('\x01', g); };
   const endPara = (istd, g, mark = '\r') => { push(mark, runs.length ? runs[runs.length - 1].g : new Uint8Array()); paras.push({ end: cp, istd, g }); };
   const inline = (node, extra) => {
     for (const c of node.content || []) {
       if (c.type === 'text') { const t = c.text.replace(/\r?\n/g, '\v').replace(/[\x00-\x08\x0e-\x1f]/g, ''); push(t, charProps(c.marks, extra)); }
       else if (c.type === 'hardBreak') push('\v', charProps(c.marks, extra));
-      else if (c.type === 'image') push('[' + (c.attrs?.alt || 'εικόνα') + ']', charProps([], extra));
+      else if (c.type === 'image') pic(c.attrs, extra);
       else if (c.type === 'tab') push('\t', charProps(c.marks, extra));
       else if (c.content) inline(c, extra);
       else if (c.attrs?.latex) push(c.attrs.latex, charProps(c.marks, extra));
@@ -134,7 +175,7 @@ function flatten(json, page) {
       case 'codeBlock': { const lines = (n.content || []).map((t) => t.text || '').join('').split('\n'); for (const l of lines) { push(l, charProps([{ type: 'textStyle', attrs: { fontFamily: 'Courier New' } }])); endPara(0, paraProps({ attrs: {} }, ctx)); } return; }
       case 'horizontalRule': push('―'.repeat(30), charProps([])); endPara(0, paraProps({ attrs: { textAlign: 'center' } }, ctx)); return;
       case 'pageBreak': push('\f', new Uint8Array()); endPara(0, paraProps({ attrs: {} }, ctx)); return;
-      case 'image': push('[' + (n.attrs?.alt || 'εικόνα') + ']', charProps([])); endPara(0, paraProps({ attrs: { textAlign: n.attrs?.align === 'center' ? 'center' : n.attrs?.align === 'right' ? 'right' : null } }, ctx)); return;
+      case 'image': pic(n.attrs); endPara(0, paraProps({ attrs: { textAlign: n.attrs?.align === 'center' ? 'center' : n.attrs?.align === 'right' ? 'right' : null } }, ctx)); return;
       default:
         if (n.content?.length && n.content.some((c) => c.type !== 'text')) { for (const c of n.content) block(c, ctx); return; }
         if (n.content?.length) { inline(n, {}); endPara(0, paraProps({ attrs: {} }, ctx)); }
@@ -142,7 +183,7 @@ function flatten(json, page) {
   };
   for (const n of json.content || []) block(n);
   if (!paras.length || text.join('').slice(-1) !== '\r') { push('\r', charProps([])); paras.push({ end: cp, istd: 0, g: new Uint8Array() }); }
-  return { text: text.join(''), runs, paras, fonts, lists };
+  return { text: text.join(''), runs, paras, fonts, lists, data: Uint8Array.from(data) };
 }
 
 /* ---------------- FKP ---------------- */
@@ -247,8 +288,8 @@ function cfb(streams) { // streams: [{name, data}] — τομείς 512 B, χω�
 }
 
 /* ---------------- κύρια συνάρτηση ---------------- */
-export function jsonToDoc(json, page = {}) {
-  const { text, runs, paras, fonts, lists } = flatten(json, page);
+export function jsonToDoc(json, page = {}, images = new Map()) {
+  const { text, runs, paras, fonts, lists, data } = flatten(json, page, images);
   const FC0 = 1024; const fcOf = (cp) => FC0 + cp * 2;
   const wd = new Buf(); wd.pad(FC0); wd.utf16(text); const textEnd = wd.length;
   // Sepx (ιδιότητες ενότητας)
@@ -297,7 +338,7 @@ export function jsonToDoc(json, page = {}) {
   put('clx', new Buf().u8(2).u32(16).u32(0).u32(text.length).u16(0).u32(FC0).u16(0).out());
   // FIB
   const fib = new Buf();
-  fib.u16(0xa5ec).u16(0x00c1).u16(0).u16(0x0408).u16(0).u16(0x1200).u16(0x00bf).u32(0).u8(0).u8(0).u16(0).u16(0).u32(FC0).u32(textEnd);
+  fib.u16(0xa5ec).u16(0x00c1).u16(0).u16(0x0408).u16(0).u16(data.length ? 0x1208 : 0x1200).u16(0x00bf).u32(0).u8(0).u8(0).u16(0).u16(0).u32(FC0).u32(textEnd);
   fib.u16(14); for (let i = 0; i < 14; i++) fib.u16(i === 13 ? 0x0408 : 0);
   const lw = new Array(22).fill(0); lw[0] = 0; lw[3] = text.length;
   fib.u16(22); const lwAt = fib.length; for (const v of lw) fib.u32(v);
@@ -307,5 +348,5 @@ export function jsonToDoc(json, page = {}) {
   fib.u16(93); for (const v of fl) fib.u32(v); fib.u16(0);
   const wdBytes = wd.out(); wdBytes.set(fib.out(), 0);
   new DataView(wdBytes.buffer).setUint32(lwAt, wdBytes.length, true); // cbMac
-  return cfb([{ name: 'WordDocument', data: wdBytes }, { name: '1Table', data: tb.out() }]);
+  return cfb([{ name: 'WordDocument', data: wdBytes }, { name: '1Table', data: tb.out() }, ...(data.length ? [{ name: 'Data', data }] : [])]);
 }

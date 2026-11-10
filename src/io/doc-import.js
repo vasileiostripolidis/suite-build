@@ -87,7 +87,9 @@ function extractText(buf) {
   let o = 32;
   const csw = dv.getUint16(o, true); o += 2 + csw * 2;
   const cslw = dv.getUint16(o, true); const lwOff = o + 2; o += 2 + cslw * 4;
-  const ccpText = dv.getInt32(lwOff + 12, true);
+  const lw = (i) => dv.getInt32(lwOff + i * 4, true);
+  const ccpText = lw(3); const ccp = { text: ccpText, ftn: lw(4), hdd: lw(5), atn: lw(7), edn: lw(8), txbx: lw(9), hdrTxbx: lw(10) };
+  const ccpAll = ccpText + ccp.ftn + ccp.hdd + ccp.atn + ccp.edn + ccp.txbx + ccp.hdrTxbx + (ccp.ftn + ccp.hdd + ccp.atn + ccp.edn + ccp.txbx + ccp.hdrTxbx ? 1 : 0);
   o += 2; // cbRgFcLcb
   const fcClx = dv.getUint32(o + 33 * 8, true);
   const lcbClx = dv.getUint32(o + 33 * 8 + 4, true);
@@ -101,7 +103,7 @@ function extractText(buf) {
   const n = (lcb - 4) / 12;
   const cps = []; for (let i = 0; i <= n; i++) cps.push(tdv.getUint32(p + i * 4, true));
   let text = ''; const fcs = [];
-  for (let i = 0; i < n && text.length < ccpText; i++) {
+  for (let i = 0; i < n && text.length < ccpAll; i++) {
     const pcd = p + (n + 1) * 4 + i * 8;
     let fc = tdv.getUint32(pcd + 2, true);
     const compressed = (fc & 0x40000000) !== 0;
@@ -115,7 +117,7 @@ function extractText(buf) {
     }
   }
   const fcLcb = (i) => [dv.getUint32(o + i * 8, true), dv.getUint32(o + i * 8 + 4, true)];
-  return { text: text.slice(0, ccpText), fcs, wd, table, fcLcb };
+  return { text: text.slice(0, ccpText), all: text, fcs, wd, table, fcLcb, ccp, data: getStream('Data'), get: getStream };
 }
 
 /* ---------- μορφοποίηση (FKP, στυλ, γραμματοσειρές) ---------- */
@@ -141,6 +143,7 @@ function charProps(list, base = {}) {
     else if (op === 0x2a42) c.col = v[0] ? ['#000000', '#0000ff', '#00ffff', '#00ff00', '#ff00ff', '#ff0000', '#ffff00', '#ffffff', '#000080', '#008080', '#008000', '#800080', '#800000', '#808000', '#808080', '#c0c0c0'][v[0] - 1] : null;
     else if (op === 0x2a0c) c.hl = v[0] ? ['#000000', '#0000ff', '#00ffff', '#00ff00', '#ff00ff', '#ff0000', '#ffff00', '#ffffff', '#000080', '#008080', '#008000', '#800080', '#800000', '#808000', '#808080', '#c0c0c0'][v[0] - 1] : null;
     else if (op === 0x4a4f) c.f = u16(v); else if (op === 0x083b) c.caps = tog(v[0], c.caps);
+    else if (op === 0x6a03) c.pic = (v[0] | (v[1] << 8) | (v[2] << 16) | (v[3] << 24)) >>> 0; else if (op === 0x0855) c.spec = v[0] !== 0; else if (op === 0x0806) c.fData = v[0] !== 0;
   }
   return c;
 }
@@ -214,12 +217,16 @@ function wrapRun(t, c, fmt, heading) {
   if (c.s) h = `<s>${h}</s>`; if (c.u) h = `<u>${h}</u>`; if (c.i) h = `<em>${h}</em>`; if (c.b && !heading) h = `<strong>${h}</strong>`;
   return h;
 }
-export function docToHtml(arrayBuffer) {
+export async function docToHtml(arrayBuffer) { return (await docToDoc(arrayBuffer)).html; }
+export async function docToDoc(arrayBuffer) {
   const X = extractText(arrayBuffer); let fmt = null;
   try { fmt = readFormatting(X); } catch { fmt = null; }
+  const jobs = []; const fnAt = new Map(); let page = null; const sectEnds = new Set();
+  try { footnotes(X, fnAt); } catch (e) { console.warn('doc footnotes', e); }
+  try { page = sections(X, fmt, sectEnds); } catch (e) { console.warn('doc sections', e); }
   // κείμενο με μορφοποίηση ανά χαρακτήρα, και ιδιότητες ανά παράγραφο
   const raw = X.text; const keep = []; // δείκτες χαρακτήρων που μένουν μετά την αφαίρεση των πεδίων
-  { const stack = []; for (let i = 0; i < raw.length; i++) { const ch = raw[i]; if (ch === '\x13') { stack.push('code'); continue; } if (ch === '\x14') { if (stack.length) stack[stack.length - 1] = 'result'; continue; } if (ch === '\x15') { stack.pop(); continue; } if (stack.length && stack.some((x) => x === 'code')) continue; if (/[\x01\x02\x05\x08\x1f]/.test(ch)) continue; keep.push(i); } }
+  { const stack = []; for (let i = 0; i < raw.length; i++) { const ch = raw[i]; if (ch === '\x13') { stack.push('code'); continue; } if (ch === '\x14') { if (stack.length) stack[stack.length - 1] = 'result'; continue; } if (ch === '\x15') { stack.pop(); continue; } if (stack.length && stack.some((x) => x === 'code')) continue; if (/[\x05\x1f]/.test(ch)) continue; keep.push(i); } }
   const out = []; let row = []; let rows = []; let lastWasCell = false; let seg = [];
   const pAttrs = (endIdx) => {
     if (!fmt) return { tag: 'p', attr: '' };
@@ -231,9 +238,19 @@ export function docToHtml(arrayBuffer) {
     return { tag: lvl ? 'h' + Math.min(6, lvl) : 'p', attr: st.length ? ` style="${st.join(';')}"` : '', istd: pp.istd, heading: !!lvl, list, ilvl: pp.ilvl || 0 };
   };
   const runsHtml = (idxs, pa) => {
-    if (!fmt) return esc(idxs.map((i) => raw[i]).join('')).replace(/\x0b/g, '<br>').replace(/\x1e/g, '‑');
+    if (!fmt) return esc(idxs.map((i) => raw[i]).join('').replace(/[\x01\x02\x08]/g, '')).replace(/\x0b/g, '<br>').replace(/\x1e/g, '‑');
     let h = ''; let cur = null; let buf = '';
-    for (const i of idxs) { const c = fmt.charAt(X.fcs[i], pa.istd || 0); const k = JSON.stringify(c); if (cur !== null && k !== cur.k) { h += wrapRun(buf, cur.c, fmt, pa.heading); buf = ''; } cur = { k, c }; buf += raw[i] === '\x1e' ? '‑' : raw[i] === '\r' ? '\x0b' : raw[i]; }
+    for (const i of idxs) {
+      const ch = raw[i];
+      if (ch === '\x01' || ch === '\x08' || ch === '\x02') {
+        const c0 = fmt.charAt(X.fcs[i], pa.istd || 0);
+        if (cur) { h += wrapRun(buf, cur.c, fmt, pa.heading); buf = ''; cur = null; }
+        if (ch === '\x01' && c0.pic != null && !c0.fData) h += `\u0000P${jobs.push({ kind: 'pic', off: c0.pic }) - 1}\u0000`;
+        else if (ch === '\x08') h += `\u0000P${jobs.push({ kind: 'spa', cp: i }) - 1}\u0000`;
+        else if (ch === '\x02' && fnAt.has(i)) h += `<sup data-footnote="" data-text="${esc(fnAt.get(i))}"></sup>`;
+        continue;
+      }
+      const c = fmt.charAt(X.fcs[i], pa.istd || 0); const k = JSON.stringify(c); if (cur !== null && k !== cur.k) { h += wrapRun(buf, cur.c, fmt, pa.heading); buf = ''; } cur = { k, c }; buf += raw[i] === '\x1e' ? '‑' : raw[i] === '\r' ? '\x0b' : raw[i]; }
     if (cur) h += wrapRun(buf, cur.c, fmt, pa.heading);
     return h;
   };
@@ -253,7 +270,7 @@ export function docToHtml(arrayBuffer) {
       row.push(cellHtml(seg, i)); seg = []; lastWasCell = true;
     } else if (ch === '\r') {
       if (row.length) { seg.push(i); continue; }
-      lastWasCell = false; flushTable(); out.push(para(seg, i)); seg = [];
+      lastWasCell = false; flushTable(); out.push(para(seg, i)); seg = []; if (sectEnds.has(i)) out.push('<div class="page-break"></div>');
     } else seg.push(i);
   }
   if (row.length) rows.push(row);
@@ -271,5 +288,139 @@ export function docToHtml(arrayBuffer) {
     html.push(x.li);
   }
   close(0);
-  return html.join('');
+  let result = html.join('');
+  if (jobs.length) {
+    const art = (() => { try { return drawingInfo(X); } catch (e) { console.warn('doc drawings', e); return null; } })();
+    const done = await Promise.all(jobs.map((j) => (j.kind === 'pic' ? picture(X, j.off) : floating(X, art, j.cp)).catch(() => '')));
+    result = result.replace(/\u0000P(\d+)\u0000/g, (_, n) => done[+n] || '');
+  }
+  return { html: result, page };
+}
+
+/* ---------- εικόνες (PICF / OfficeArt), υποσημειώσεις, κεφαλίδες, ενότητες ---------- */
+function u32at(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
+function u16at(b, o) { return b[o] | (b[o + 1] << 8); }
+const b64of = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
+async function inflate(u8) { const ds = new DecompressionStream('deflate'); const out = await new Response(new Blob([u8]).stream().pipeThrough(ds)).arrayBuffer(); return new Uint8Array(out); }
+/** Διαβάζει μια εγγραφή BLIP και επιστρέφει data URL. */
+async function blipSrc(b, o) {
+  const ver = u16at(b, o); const inst = ver >> 4; const type = u16at(b, o + 2); const len = u32at(b, o + 4); const body = o + 8; const two = inst & 1 ? 32 : 16;
+  if (type === 0xf01a || type === 0xf01b || type === 0xf01c) {
+    const mh = body + two; const cbSave = u32at(b, mh + 28); const comp = b[mh + 32]; let data = b.subarray(mh + 34, mh + 34 + cbSave);
+    if (comp === 0) data = await inflate(data);
+    if (type === 0xf01c) return null;
+    const { metafileToSvg } = await import('./metafile.js'); const r = await metafileToSvg(data, type === 0xf01a ? 'emf' : 'wmf'); return r && r.src;
+  }
+  const data = b.subarray(body + two + 1, body + len);
+  if (type === 0xf01d || type === 0xf02a) return 'data:image/jpeg;base64,' + b64of(data);
+  if (type === 0xf01e) return 'data:image/png;base64,' + b64of(data);
+  if (type === 0xf01f) { const dib = data; const size = 14 + dib.length; const hdrSize = u32at(dib, 0); const bpp = u16at(dib, 14); const clr = u32at(dib, 32) || (bpp <= 8 ? 1 << bpp : 0); const off = 14 + hdrSize + clr * 4; const f = new Uint8Array(size); f.set([0x42, 0x4d, size & 255, (size >> 8) & 255, (size >> 16) & 255, size >>> 24, 0, 0, 0, 0, off & 255, (off >> 8) & 255, 0, 0]); f.set(dib, 14); return 'data:image/bmp;base64,' + b64of(f); }
+  return null;
+}
+/** Βρίσκει την πρώτη BLIP μέσα σε εγγραφές OfficeArt. */
+function findBlip(b, o, end, wd) {
+  while (o + 8 <= end) {
+    const ver = u16at(b, o); const type = u16at(b, o + 2); const len = u32at(b, o + 4);
+    if (type >= 0xf018 && type <= 0xf117) return { b, o };
+    if (type === 0xf007) { if (len > 36) return { b, o: o + 8 + 36 }; const fo = u32at(b, o + 8 + 28); if (wd && fo < wd.length) return { b: wd, o: fo }; }
+    if ((ver & 0xf) === 0xf) { const r = findBlip(b, o + 8, o + 8 + len, wd); if (r) return r; }
+    o += 8 + len;
+  }
+  return null;
+}
+async function picture(X, off) {
+  const d = X.data; if (!d || off + 68 > d.length) return '';
+  const lcb = u32at(d, off); const cbHeader = u16at(d, off + 4); const mm = u16at(d, off + 6);
+  const dxa = (u16at(d, off + 28) << 16) >> 16; const dya = (u16at(d, off + 30) << 16) >> 16; const mx = u16at(d, off + 32) || 1000; const my = u16at(d, off + 34) || 1000;
+  const w = Math.round((dxa * mx) / 1000 / 15); const h = Math.round((dya * my) / 1000 / 15);
+  let start = off + cbHeader; if (mm === 0x66) start += 1 + d[start];
+  let src = null;
+  if (mm === 0x64 || mm === 0x66) { const r = findBlip(d, start, off + lcb, X.wd); if (r) src = await blipSrc(r.b, r.o); }
+  else { const { metafileToSvg } = await import('./metafile.js'); const r = await metafileToSvg(d.subarray(start, off + lcb), 'wmf'); src = r && r.src; }
+  return src ? `<img src="${src}"${w > 0 ? ` width="${w}"` : ''}${h > 0 ? ` height="${h}"` : ''}>` : '';
+}
+/** Πλωτά σχήματα/εικόνες: PlcfSpaMom (θέση/μέγεθος) + OfficeArt (spid → pib → BLIP). */
+function drawingInfo(X) {
+  const { table, fcLcb } = X; const [fs, ls] = fcLcb(40); const [fd, ld] = fcLcb(50); if (!ls || !ld) return null;
+  const n = (ls - 4) / 30; const spa = []; for (let i = 0; i < n; i++) { const cp = u32at(table, fs + i * 4); const o = fs + (n + 1) * 4 + i * 26; spa.push({ cp, spid: u32at(table, o), l: u32at(table, o + 4) | 0, t: u32at(table, o + 8) | 0, r: u32at(table, o + 12) | 0, b: u32at(table, o + 16) | 0 }); }
+  // DggContainer: BStore (λίστα FBSE)
+  const blips = []; let p = fd; const dggLen = u32at(table, p + 4); const dggEnd = p + 8 + dggLen;
+  const scanB = (o, end) => { while (o + 8 <= end) { const ver = u16at(table, o); const type = u16at(table, o + 2); const len = u32at(table, o + 4); if (type === 0xf007) blips.push(o); else if ((ver & 0xf) === 0xf) scanB(o + 8, o + 8 + len); o += 8 + len; } };
+  scanB(p + 8, dggEnd);
+  // σχέδια: dgglbl + DgContainer
+  const pibOf = new Map(); p = dggEnd;
+  while (p < fd + ld) {
+    const lbl = table[p]; p += 1; const len = u32at(table, p + 4); const end = p + 8 + len;
+    const scan = (o, e) => { while (o + 8 <= e) { const ver = u16at(table, o); const type = u16at(table, o + 2); const l = u32at(table, o + 4); if (type === 0xf004) { let spid = null; let pib = null; let q = o + 8; while (q + 8 <= o + 8 + l) { const t2 = u16at(table, q + 2); const l2 = u32at(table, q + 4); if (t2 === 0xf00a) spid = u32at(table, q + 8); if (t2 === 0xf00b) { const cnt = u16at(table, q) >> 4; for (let k = 0; k < cnt; k++) { const op = u16at(table, q + 8 + k * 6); if ((op & 0x3fff) === 0x0104) pib = u32at(table, q + 8 + k * 6 + 2); } } q += 8 + l2; } if (spid != null && pib) pibOf.set(spid, pib); } if ((ver & 0xf) === 0xf) scan(o + 8, o + 8 + l); o += 8 + l; } };
+    if (lbl === 0) scan(p + 8, end); p = end;
+  }
+  return { spa, blips, pibOf };
+}
+async function floating(X, art, cp) {
+  if (!art) return ''; const s = art.spa.find((x) => x.cp === cp); if (!s) return '';
+  const pib = art.pibOf.get(s.spid); if (!pib) return ''; const fo = art.blips[pib - 1]; if (fo == null) return '';
+  const r = findBlip(X.table, fo, fo + 8 + u32at(X.table, fo + 4), X.wd); if (!r) return '';
+  const src = await blipSrc(r.b, r.o); if (!src) return '';
+  const w = Math.round((s.r - s.l) / 15); const h = Math.round((s.b - s.t) / 15);
+  return `<img src="${src}"${w > 0 ? ` width="${w}"` : ''}${h > 0 ? ` height="${h}"` : ''}>`;
+}
+function cleanStory(t) {
+  let out = ''; const st = []; let code = '';
+  for (const ch of t) {
+    if (ch === '\x13') { st.push({ code: '' }); continue; }
+    if (ch === '\x14') { if (st.length) { const f = st[st.length - 1]; f.result = true; const c = f.code.trim().toUpperCase(); if (/^PAGE\b/.test(c)) { out += '{page}'; f.skip = true; } else if (/^(NUMPAGES|SECTIONPAGES)\b/.test(c)) { out += '{total}'; f.skip = true; } } continue; }
+    if (ch === '\x15') { st.pop(); continue; }
+    if (st.length) { const f = st[st.length - 1]; if (!f.result) { f.code += ch; continue; } if (f.skip) continue; }
+    out += ch;
+  }
+  void code; return out.replace(/[\x01-\x08]/g, '');
+}
+function footnotes(X, fnAt) {
+  const [fr, lr] = X.fcLcb(2); const [ft, lt] = X.fcLcb(3); if (!lr || !lt || !X.ccp.ftn) return;
+  const n = (lr - 4) / 6; const t = X.table; const base = X.ccp.text;
+  for (let i = 0; i < n; i++) {
+    const cp = u32at(t, fr + i * 4); const a = u32at(t, ft + i * 4); const b = u32at(t, ft + (i + 1) * 4);
+    const txt = cleanStory(X.all.slice(base + a, base + b)).replace(/^\s*/, '').replace(/[\r\x07]+/g, ' ').trim();
+    fnAt.set(cp, txt);
+  }
+}
+function sections(X, fmt, sectEnds) {
+  const { table, wd, fcLcb, ccp } = X; const [fs, ls] = fcLcb(6); const page = {};
+  if (ls) {
+    const n = (ls - 4) / 16; const secs = [];
+    for (let i = 0; i < n; i++) {
+      const cpEnd = u32at(table, fs + (i + 1) * 4); const fcSepx = u32at(table, fs + (n + 1) * 4 + i * 12 + 2);
+      const props = { bkc: 2, cpEnd };
+      if (fcSepx !== 0xffffffff && fcSepx + 2 < wd.length) {
+        const cb = u16at(wd, fcSepx); for (const [op, v] of sprms(wd, fcSepx + 2, fcSepx + 2 + cb)) {
+          const val = v.length >= 2 ? u16at(v, 0) : v[0];
+          if (op === 0x3009) props.bkc = v[0]; else if (op === 0xb01f) props.w = val; else if (op === 0xb020) props.h = val; else if (op === 0xb021) props.l = val; else if (op === 0xb022) props.r = val; else if (op === 0x9023) props.t = (val << 16) >> 16; else if (op === 0x9024) props.b = (val << 16) >> 16; else if (op === 0x301d) props.landscape = v[0] === 2; else if (op === 0x300a) props.titlePg = v[0] !== 0;
+        }
+      }
+      secs.push(props);
+    }
+    const s0 = secs[0];
+    if (s0) { if (s0.w) page.w = s0.w; if (s0.h) page.h = s0.h; page.landscape = !!s0.landscape; if (s0.t != null || s0.l != null) page.margins = { t: Math.abs(s0.t ?? 1440), b: Math.abs(s0.b ?? 1440), l: s0.l ?? 1800, r: s0.r ?? 1800 }; page.first = { firstDiff: !!s0.titlePg }; }
+    // αλλαγή σελίδας στο τέλος κάθε ενότητας, αν η επόμενη δεν είναι «συνεχής»
+    for (let i = 0; i < secs.length - 1; i++) { if (secs[i + 1].bkc === 0) continue; let k = secs[i].cpEnd - 1; while (k > 0 && X.text[k] !== '\r') k--; sectEnds.add(k); }
+  }
+  // κεφαλίδες / υποσέλιδα (πρώτη ενότητα)
+  const [fh, lh] = fcLcb(11);
+  if (lh && ccp.hdd) {
+    const cnt = lh / 4; const cps = []; for (let i = 0; i < cnt; i++) cps.push(u32at(table, fh + i * 4)); const base = ccp.text + ccp.ftn;
+    const story = (k) => { if (k + 1 >= cps.length) return null; const a = base + cps[k]; const b = base + cps[k + 1]; if (b <= a) return null; return { a, b, t: X.all.slice(a, b) }; };
+    const toHF = (st) => {
+      if (!st) return null; const text = cleanStory(st.t).replace(/[\r\x07]+$/, ''); if (!text.trim()) return null;
+      const lines = text.split('\r'); const parts = lines.map((l) => l.split('\t'));
+      let jc = ''; try { const endIdx = st.a + st.t.lastIndexOf('\r'); jc = fmt?.paraAt(X.fcs[endIdx])?.jc || ''; } catch { /* */ }
+      const escT = (x) => x.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+      if (parts.some((p) => p.length >= 2)) { const L = []; const C = []; const R = []; for (const p0 of parts) { const p = p0.length > 3 ? p0.filter((x, i) => x.trim() || i === 0) : p0; if (p.length >= 3) { L.push(p[0]); C.push(p[1]); R.push(p.slice(2).join(' ')); } else if (p.length === 2) { L.push(p[0]); R.push(p[1]); } else L.push(p[0]); } return { left: L.filter(Boolean).map(escT).join('<br>'), center: C.filter(Boolean).map(escT).join('<br>'), right: R.filter(Boolean).map(escT).join('<br>') }; }
+      const body = lines.map(escT).join('<br>');
+      return jc === 'center' ? { left: '', center: body, right: '' } : jc === 'right' ? { left: '', right: body } : { left: body, right: '' };
+    };
+    const h = toHF(story(7)) || toHF(story(6)); const f = toHF(story(9)) || toHF(story(8));
+    if (h) page.header = h; if (f) page.footer = f;
+    if (page.first?.firstDiff) { const hf = { headerFirst: toHF(story(10)) || { left: '', right: '' }, footerFirst: toHF(story(11)) || { left: '', right: '' } }; page.first.hf = hf; }
+  }
+  return Object.keys(page).length ? page : null;
 }

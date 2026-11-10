@@ -148,11 +148,17 @@ export async function loadFile(f) {
           }
         }
       }
-      if (ext === 'docm' || ext === 'dotm') toast('Το αρχείο περιέχει μακροεντολές. Για την ασφάλειά σου, οι μακροεντολές δεν εκτελούνται ποτέ· διατηρούνται όμως όταν το αποθηκεύεις ξανά ως .docm.');
+      
     } else if (ext === 'doc' || ext === 'dot') {
-      const { docToHtml } = await import('../io/doc-import.js');
-      setDocContent(docToHtml(f.data));
-      toast('Το παλιό αρχείο .doc άνοιξε μόνο με το κείμενό του. Αποθήκευσέ το ως .docx για να κρατάει όλη τη μορφοποίηση από εδώ και πέρα.');
+      const { docToDoc } = await import('../io/doc-import.js');
+      const r = await docToDoc(f.data); setDocContent(r.html);
+      const pg = r.page;
+      if (pg) {
+        if (pg.w && pg.h) { state.page.orientation = pg.landscape || pg.w > pg.h ? 'landscape' : 'portrait'; const short = Math.min(pg.w, pg.h); const long = Math.max(pg.w, pg.h); state.page.size = Math.abs(short - 12240) < 100 ? (long > 18000 ? 'Legal' : 'Letter') : Math.abs(short - 11906) < 150 ? 'A4' : Math.abs(short - 8391) < 100 ? 'A5' : Math.abs(short - 16838) < 150 ? 'A3' : 'Custom'; if (state.page.size === 'Custom') { PAGE_SIZES.Custom = [Math.round(short / 15), Math.round(long / 15), short, long]; state.page.paperW = Math.round(short / 56.69); state.page.paperH = Math.round(long / 56.69); } }
+        if (pg.margins) { const mg = pg.margins; const px = (tw) => Math.round((tw / 15) * 100) / 100; const side = (v, k) => (typeof v === 'number' ? v : v[k]) * 15; const preset = Object.entries(MARGINS).find(([, v]) => ['t', 'b', 'l', 'r'].every((k) => Math.abs(mg[k] - side(v, k)) < 3)); if (preset) state.page.margins = preset[0]; else { state.page.margins = 'custom'; state.page.custom = { t: px(mg.t), b: px(mg.b), l: px(mg.l), r: px(mg.r) }; } }
+        if (pg.header) state.page.header = pg.header; if (pg.footer) state.page.footer = pg.footer;
+        if (pg.first?.firstDiff) { const su = (state.page.setup = { ...(state.page.setup || {}) }); su.firstDiff = true; su.headerFirst = pg.first.hf?.headerFirst || { left: '', right: '' }; su.footerFirst = pg.first.hf?.footerFirst || { left: '', right: '' }; }
+      }
     } else {
       const text = new TextDecoder('utf-8').decode(f.data);
       let html;
@@ -194,7 +200,7 @@ export const SAVE_FORMATS = [
   { id: 'docm', ext: 'docm', name: 'Έγγραφο Word με δυνατότητα μακροεντολών (*.docm)', desc: 'Όπως το .docx, για έγγραφα με μακροεντολές (το DOC δεν εκτελεί μακροεντολές).', read: true },
   { id: 'dotx', ext: 'dotx', name: 'Πρότυπο Word (*.dotx)', desc: 'Πρότυπο για νέα έγγραφα.', read: true },
   { id: 'dotm', ext: 'dotm', name: 'Πρότυπο Word με δυνατότητα μακροεντολών (*.dotm)', desc: 'Πρότυπο με μακροεντολές.', read: true },
-  { id: 'doc', ext: 'doc', name: 'Έγγραφο Word 97-2003 (*.doc)', desc: 'Για πολύ παλιές εκδόσεις του Word. Κρατά κείμενο, βασική μορφοποίηση, επικεφαλίδες και πίνακες· όχι εικόνες.', read: true },
+  { id: 'doc', ext: 'doc', name: 'Έγγραφο Word 97-2003 (*.doc)', desc: 'Για πολύ παλιές εκδόσεις του Word. Κρατά κείμενο, μορφοποίηση, επικεφαλίδες, λίστες, πίνακες και εικόνες.', read: true },
   { id: 'xps', ext: 'xps', name: 'Έγγραφο XPS (*.xps)', desc: 'Σταθερή διάταξη σελίδων για το Πρόγραμμα προβολής XPS των Windows· φαίνεται όπως στην εκτύπωση.' },
   { id: 'pdf', ext: 'pdf', name: 'PDF (*.pdf)', desc: 'Για αποστολή και εκτύπωση· φαίνεται ίδιο σε κάθε υπολογιστή.' },
   { id: 'mht', ext: 'mht', name: 'Ιστοσελίδα μονού αρχείου (*.mht; *.mhtml)', desc: 'Η σελίδα και οι εικόνες της σε ένα αρχείο.', read: true },
@@ -220,7 +226,7 @@ export async function serialize(name, formatId) {
   const F = () => import('../io/formats.js');
   if (id === 'txt') { const { encodeText } = await import('../io/formats2.js'); return encodeText(editor.getText({ blockSeparator: '\n' }), store.get('txtEnc', 'utf-8'), { bom: store.get('txtBom', false), eol: store.get('txtEol', 'crlf') }); }
   if (id === 'xml2003') { const { jsonToWord2003 } = await import('../io/formats2.js'); return new TextEncoder().encode(jsonToWord2003(editor.getJSON(), state.page.props || {})); }
-  if (id === 'doc') { let imgs = 0; editor.state.doc.descendants((n) => { if (n.type.name === 'image') imgs++; }); if (imgs) toast(`Προσοχή: η μορφή .doc δεν κρατά εικόνες και αντικείμενα (${imgs}). Για πλήρη αποθήκευση χρησιμοποίησε .docx.`); const { jsonToDoc } = await import('../io/doc-export.js'); return jsonToDoc(editor.getJSON(), pageForExport()); }
+  if (id === 'doc') { const { jsonToDoc, prepareImages } = await import('../io/doc-export.js'); const json = editor.getJSON(); return jsonToDoc(json, pageForExport(), await prepareImages(json)); }
   if (id === 'md') return new TextEncoder().encode(jsonToMd(editor.getJSON()));
   if (id === 'html' || id === 'htmlf') { const enc = store.get('webEnc', 'utf-8'); let page = (await F()).htmlPage(editor.getHTML(), title, id === 'htmlf'); if (enc !== 'utf-8') page = page.replace(/charset=["']?utf-8["']?/i, `charset=${enc}`); if (store.get('webScreen', '')) page = page.replace('</head>', `<style>body{max-width:${store.get('webScreen')}px;margin:0 auto}</style></head>`); const { encodeText } = await import('../io/formats2.js'); return enc === 'utf-8' ? new TextEncoder().encode(page) : encodeText(page, enc, { eol: 'lf' }); }
   if (id === 'mht') { const f = await F(); return f.htmlToMht(f.htmlPage(editor.getHTML(), title)); }

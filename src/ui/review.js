@@ -69,7 +69,7 @@ export function init() {
       let html;
       const ext = f.name.split('.').pop().toLowerCase();
       if (['docx', 'docm', 'dotx'].includes(ext)) html = (await (await import('./../io/docx-import.js')).docxToHtml(f.data)).html;
-      else if (ext === 'doc') html = (await import('../io/doc-import.js')).docToHtml(f.data);
+      else if (ext === 'doc') html = await (await import('../io/doc-import.js')).docToHtml(f.data);
       else html = new TextDecoder().decode(f.data).split(/\r?\n/).map((l) => `<p>${escHtml(l)}</p>`).join('');
       const tmp = document.createElement('div'); tmp.innerHTML = html;
       const paras = (root) => [...root.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li')].filter((e) => !e.querySelector('p')).map((e) => e.textContent);

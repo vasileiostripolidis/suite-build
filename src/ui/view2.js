@@ -189,7 +189,7 @@ async function sideBySide() {
   const ext = f.name.split('.').pop().toLowerCase(); let html;
   try {
     if (['docx', 'docm', 'dotx'].includes(ext)) html = (await (await import('../io/docx-import.js')).docxToHtml(f.data)).html;
-    else if (ext === 'doc') html = (await import('../io/doc-import.js')).docToHtml(f.data);
+    else if (ext === 'doc') html = await (await import('../io/doc-import.js')).docToHtml(f.data);
     else { const t = new TextDecoder().decode(f.data); html = /html?$/.test(ext) ? t : t.split(/\r?\n/).map((l) => `<p>${escHtml(l)}</p>`).join(''); }
   } catch (e) { return toast('Δεν άνοιξε: ' + escHtml(e.message || ''), null, true); }
   const d = new DOMParser().parseFromString(html, 'text/html'); d.querySelectorAll('script,iframe,object,embed').forEach((x) => x.remove()); d.querySelectorAll('*').forEach((n) => [...n.attributes].forEach((a) => { if (/^on/i.test(a.name)) n.removeAttribute(a.name); }));
