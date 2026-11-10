@@ -149,6 +149,22 @@ export async function loadFile(f) {
         }
       }
       
+    } else if (ext === 'pdf') {
+      const ok = await dialog('Άνοιγμα PDF', '<p>Το DOC θα μετατρέψει το PDF σε επεξεργάσιμο έγγραφο. Το αποτέλεσμα μπορεί να μην είναι πανομοιότυπο με το αρχικό, ειδικά αν το PDF περιέχει πολλά γραφικά.</p><p class="muted small">Το αρχικό PDF δεν αλλάζει.</p>', [{ label: 'Άκυρο', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }]);
+      if (ok !== 'ok') return;
+      toast('Μετατροπή PDF…');
+      const { pdfToDoc } = await import('../io/pdf-import.js');
+      const r = await pdfToDoc(f.data, (i, n) => { if (n > 3) toast(`Μετατροπή PDF: σελίδα ${i} από ${n}…`); });
+      setDocContent(r.html); const pg = r.page;
+      if (pg) {
+        const short = Math.min(pg.w, pg.h); const long = Math.max(pg.w, pg.h); state.page.orientation = pg.landscape ? 'landscape' : 'portrait';
+        state.page.size = Math.abs(short - 12240) < 100 ? (long > 18000 ? 'Legal' : 'Letter') : Math.abs(short - 11906) < 150 ? 'A4' : Math.abs(short - 8391) < 100 ? 'A5' : Math.abs(short - 16838) < 150 ? 'A3' : 'Custom';
+        if (state.page.size === 'Custom') { PAGE_SIZES.Custom = [Math.round(short / 15), Math.round(long / 15), short, long]; state.page.paperW = Math.round(short / 56.69); state.page.paperH = Math.round(long / 56.69); }
+        const mg = pg.margins; const px = (tw) => Math.round((tw / 15) * 100) / 100; state.page.margins = 'custom'; state.page.custom = { t: px(mg.t), b: px(mg.b), l: px(mg.l), r: px(mg.r) };
+        if (pg.header) state.page.header = pg.header; if (pg.footer) state.page.footer = pg.footer;
+        if (pg.bodySize) state.page.design.bodySize = pg.bodySize; if (pg.bodyFont && !/^(Calibri|Carlito)$/i.test(pg.bodyFont)) state.page.design.bodyFont = pg.bodyFont;
+      }
+      f = { ...f, name: f.name.replace(/\.pdf$/i, '.docx'), path: null };
     } else if (ext === 'doc' || ext === 'dot') {
       const { docToDoc } = await import('../io/doc-import.js');
       const r = await docToDoc(f.data); setDocContent(r.html);

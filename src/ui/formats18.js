@@ -34,6 +34,7 @@ export async function preOpen(f, ext) {
   const F = await import('../io/formats2.js');
   const S = await import('./sec20.js'); const sb = await S.beforeOpen(f, ext); if (sb === false) return false; if (sb?.data) return { docx: sb.data };
   if (f.recover) return { html: textToHtml(F.recoverText(f.data)) };
+  if (ext === 'pdf') return null;
   const known = ['docx', 'docm', 'dotx', 'dotm', 'doc', 'dot', 'txt', 'html', 'htm', 'md', 'rtf', 'odt', 'xml', 'mht', 'mhtml'];
   let kind = known.includes(ext) ? ext : 'recover';
   if (!['docx', 'docm', 'dotx', 'dotm'].includes(ext) || store.get('confirmConversion', false)) { const k = await confirmConversion(kind); if (k === false) return false; kind = k; }

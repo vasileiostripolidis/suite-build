@@ -16,7 +16,8 @@ async function T() {
 }
 
 const FILTERS = [
-  { name: 'Όλα τα υποστηριζόμενα', extensions: ['docx', 'docm', 'dotx', 'dotm', 'doc', 'dot', 'txt', 'html', 'htm', 'md', 'rtf', 'odt', 'xml', 'mht', 'mhtml'] },
+  { name: 'Όλα τα υποστηριζόμενα', extensions: ['docx', 'docm', 'dotx', 'dotm', 'doc', 'dot', 'txt', 'html', 'htm', 'md', 'rtf', 'odt', 'xml', 'mht', 'mhtml', 'pdf'] },
+  { name: 'PDF (.pdf)', extensions: ['pdf'] },
   { name: 'Έγγραφο Word (.docx)', extensions: ['docx', 'docm', 'dotx', 'dotm'] },
   { name: 'Έγγραφο Word 97-2003 (.doc)', extensions: ['doc'] },
   { name: 'Κείμενο (.txt)', extensions: ['txt'] },
