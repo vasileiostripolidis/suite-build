@@ -46,6 +46,7 @@ import { init as initDictation } from './ui/dictation.js';
 import { init as initDocWin } from './ui/docwin.js';
 import { init as initDocTranslate } from './ui/doctranslate.js';
 import { init as initResearcher } from './ui/researcher.js';
+import { init as initOffice } from './ui/office.js';
 import { init as initFormats18 } from './ui/formats18.js';
 import { init as initCustomize19 } from './ui/customize19.js';
 import { init as initSec20 } from './ui/sec20.js';
@@ -149,6 +150,7 @@ initTranscribe();
 initDictation();
 initDocTranslate();
 initResearcher();
+initOffice();
 initDocWin();
 initPolicies(); applyPolicyUI(OPTS);
 

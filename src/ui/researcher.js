@@ -94,7 +94,7 @@ function insertSummary() {
     if (l.startsWith('## ')) { content.push({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: l.slice(3) }] }); continue; }
     const inl = []; let last = 0;
     for (const m of l.matchAll(/\s*((?:\[\d+\])+)/g)) {
-      if (m.index > last) inl.push({ type: 'text', text: l.slice(last, m.index) });
+      if (m.index > last) inl.push({ type: 'text', text: l.slice(last, m.index) + ' ' });
       for (const n of m[1].match(/\d+/g)) { const src = addSource(+n); if (src) inl.push(citeNode(src)); }
       last = m.index + m[0].length;
     }

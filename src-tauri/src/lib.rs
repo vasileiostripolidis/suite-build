@@ -343,6 +343,60 @@ async fn metafiles_to_png(files: Vec<(String, String)>, scale: f64) -> Result<()
     }
 }
 
+/// Εκτέλεση σταθερού σεναρίου PowerShell (κρυφό παράθυρο) με παραμέτρους ως μεταβλητές περιβάλλοντος.
+#[cfg(windows)]
+fn run_ps(script: &str, env: &[(&str, &str)]) -> Result<String, String> {
+    use std::os::windows::process::CommandExt;
+    let mut cmd = std::process::Command::new("powershell");
+    cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8;{script}")]).creation_flags(0x0800_0000);
+    for (k, v) in env { cmd.env(k, v); }
+    let out = cmd.output().map_err(|e| e.to_string())?;
+    if !out.status.success() { return Err(String::from_utf8_lossy(&out.stderr).trim().to_string()); }
+    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+/// Επαφές του Outlook (κλασικό Outlook, μέσω COM) ως JSON: [{name, email, company, title, phone, city, address}].
+#[tauri::command]
+async fn outlook_contacts() -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(|| run_ps(r#"$ErrorActionPreference='Stop'
+$o = New-Object -ComObject Outlook.Application; $ns = $o.GetNamespace('MAPI'); $f = $ns.GetDefaultFolder(10)
+$list = @(); foreach ($c in $f.Items) { if ($c.Class -eq 40) { $list += [pscustomobject]@{ name = $c.FullName; first = $c.FirstName; last = $c.LastName; email = $c.Email1Address; company = $c.CompanyName; title = $c.JobTitle; phone = $c.BusinessTelephoneNumber; mobile = $c.MobileTelephoneNumber; address = $c.BusinessAddressStreet; city = $c.BusinessAddressCity; zip = $c.BusinessAddressPostalCode; country = $c.BusinessAddressCountry } } }
+ConvertTo-Json -InputObject $list -Compress"#, &[])).await.map_err(|e| e.to_string())?
+    }
+    #[cfg(not(windows))]
+    { Err("not supported".into()) }
+}
+
+/// Πρόχειρο μήνυμα στο Outlook (COM) με σώμα HTML από αρχείο και προαιρετικά συνημμένα· εμφανίζεται για έλεγχο.
+#[tauri::command]
+async fn outlook_draft(to: String, subject: String, html_path: String, attachments: Vec<String>) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let att = attachments.join("|");
+        tauri::async_runtime::spawn_blocking(move || run_ps(r#"$ErrorActionPreference='Stop'
+$o = New-Object -ComObject Outlook.Application; $m = $o.CreateItem(0)
+$m.To = $env:DOC_TO; $m.Subject = $env:DOC_SUBJECT
+$m.HTMLBody = [IO.File]::ReadAllText($env:DOC_HTML, [Text.Encoding]::UTF8)
+if ($env:DOC_ATT) { foreach ($a in $env:DOC_ATT.Split('|')) { if ($a) { [void]$m.Attachments.Add($a) } } }
+$m.Display()"#, &[("DOC_TO", to.as_str()), ("DOC_SUBJECT", subject.as_str()), ("DOC_HTML", html_path.as_str()), ("DOC_ATT", att.as_str())]).map(|_| ())).await.map_err(|e| e.to_string())?
+    }
+    #[cfg(not(windows))]
+    { let _ = (to, subject, html_path, attachments); Err("not supported".into()) }
+}
+
+/// Αντιγραφή αρχείου στο πρόχειρο των Windows (για επικόλληση σε Teams/Outlook/Εξερεύνηση).
+#[tauri::command]
+async fn clipboard_file(path: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(move || run_ps("$ErrorActionPreference='Stop';Add-Type -AssemblyName System.Windows.Forms;$c=New-Object System.Collections.Specialized.StringCollection;[void]$c.Add($env:DOC_FILE);[System.Windows.Forms.Clipboard]::SetFileDropList($c)", &[("DOC_FILE", path.as_str())]).map(|_| ())).await.map_err(|e| e.to_string())?
+    }
+    #[cfg(not(windows))]
+    { let _ = path; Err("not supported".into()) }
+}
+
 /// Ψηφιακή υπογραφή .docx με πιστοποιητικό των Windows (πρότυπο OPC, System.IO.Packaging του .NET):
 /// εμφανίζει τον επιλογέα πιστοποιητικών των Windows και υπογράφει όλα τα μέρη του πακέτου.
 #[tauri::command]
@@ -604,7 +658,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies, xslt_transform, metafiles_to_png, opc_sign, opc_verify])
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies, xslt_transform, metafiles_to_png, opc_sign, opc_verify, outlook_contacts, outlook_draft, clipboard_file])
         .run(tauri::generate_context!())
         .expect("error while running DOC");
 }
