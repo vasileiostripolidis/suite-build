@@ -51,7 +51,7 @@ export const editor = new Editor({
     TaskList, TaskItem.configure({ nested: true }),
     Subscript, Superscript,
     CharacterCount,
-    Placeholder.configure({ placeholder: 'Ξεκίνα να γράφεις…' }),
+    Placeholder.configure({ placeholder: '' }),
     PaginationPlus.configure({
       pageWidth: 794, pageHeight: 1123, pageGap: 28, pageGapBorderSize: 0, pageGapBorderColor: 'transparent',
       pageBreakBackground: 'var(--bg)', marginTop: 48, marginBottom: 48, marginLeft: 96, marginRight: 96,

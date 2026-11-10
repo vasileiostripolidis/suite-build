@@ -92,7 +92,7 @@ button, input, select { font: inherit; color: inherit; }
   background: none; }
 :root.dark .titlebar { background: linear-gradient(100deg, var(--chrome-1), var(--chrome-2) 55%, var(--chrome-3)); }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: .4px; font-size: 13.5px; }
-.brand-logo { width: 22px; height: 22px; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+.brand-logo { width: 24px; height: 24px; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
 .quick { display: flex; gap: 1px; margin-left: 6px; padding-left: 10px; border-left: 1px solid rgba(255,255,255,.2); }
 .qbtn { background: transparent; border: 0; width: 32px; height: 30px; border-radius: 8px; display: grid; place-items: center; cursor: pointer; color: #fff; }
 .qbtn:hover { background: rgba(255,255,255,.16); }
@@ -1896,3 +1896,13 @@ table.kv td { padding: 2px 8px 2px 0; vertical-align: top; font-size: 12px; } ta
 .ra-cfg { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
 .ra-cfg label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ra-cfg select { max-width: 210px; }
+/* έρευνα */
+.res-pane { width: 360px; }
+.res-body { padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+.res-q { display: flex; gap: 6px; } .res-q input { flex: 1; }
+.res-sum p { margin: 0 0 8px; line-height: 1.45; } .res-sum h4 { margin: 10px 0 4px; }
+.res-ref { color: var(--accent, #1f4e8c); cursor: pointer; font-weight: 600; margin-left: 1px; }
+.res-src { border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin-bottom: 6px; }
+.res-src.flash { outline: 2px solid var(--accent, #1f4e8c); }
+.res-quote { margin: 4px 0; font-style: italic; }
+.dt-bar progress { width: 120px; }

@@ -43,6 +43,13 @@ export async function callClaude(system, messages, maxTokens = 8000) {
   const data = await res.json().catch(() => ({}));
   return (data.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
 }
+/** Πλήρης κλήση (με εργαλεία, π.χ. αναζήτηση στο web): επιστρέφει όλη την απάντηση. */
+export async function callClaudeRaw(body, signal) {
+  const key = needKey();
+  const res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: headers(key), signal, body: JSON.stringify({ model: model(), max_tokens: 8000, ...body }) });
+  if (!res.ok) throw await apiError(res);
+  return res.json();
+}
 /** Κλήση με ροή (SSE): καλεί onText(όλο_το_κείμενο_μέχρι_τώρα) καθώς φτάνει η απάντηση. */
 export async function streamClaude(system, messages, onText, maxTokens = 8000, signal) {
   const key = needKey();

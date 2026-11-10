@@ -184,6 +184,9 @@ function setMargins(patch) {
 
 export function init() {
   const cv = $('#ruler'); const vcv = $('#vruler');
+  // αλλαγή θέματος (φωτεινό/σκούρο): ξαναζωγραφίζονται και οι δύο χάρακες
+  new MutationObserver(() => { drawRuler(); requestAnimationFrame(() => drawVRuler()); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { drawRuler(); drawVRuler(); });
   const snap = (v, e) => (e.altKey ? v : Math.round(v / (unitPx() / 8)) * (unitPx() / 8));
 
   cv.addEventListener('mousemove', (e) => {
