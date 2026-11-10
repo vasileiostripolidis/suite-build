@@ -251,12 +251,12 @@ async function verifyOpc(data = null) {
   setLocked(true); icons();
 }
 export function init() {
-  if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafidaSig = () => import('../io/xmldsig.js');
+  if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__docSig = () => import('../io/xmldsig.js');
   Object.assign(commands, {
     signature: () => siglineSetup(), signatureLine: () => siglineSetup(), signDoc: () => signDialog(), signaturesPane: pane,
     signLine: () => { const n = editor.state.selection.node; if (n?.attrs?.sigline) signDialog(editor.state.selection.from); else toast('Επίλεξε μια γραμμή υπογραφής.'); },
   });
-  window.__grafidaSign = { canonical, verifyAll, signDocument, myKey, siglineSetup, signDialog, removeSignatures };
+  window.__docSign = { canonical, verifyAll, signDocument, myKey, siglineSetup, signDialog, removeSignatures };
   editor.view.dom.addEventListener('dblclick', (e) => {
     const img = e.target.closest('img'); if (!img) return; const pos = editor.view.posAtDOM(img.closest('[data-resize-container]') || img, 0); const n = editor.state.doc.nodeAt(pos);
     if (n?.attrs.sigline) { e.preventDefault(); e.stopPropagation(); signDialog(pos); }

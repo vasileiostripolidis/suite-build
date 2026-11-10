@@ -1,11 +1,11 @@
 [package]
-name = "grafida"
-version = "1.20.1"
-description = "Γραφίδα — ελαφρύς επεξεργαστής κειμένου"
+name = "doc"
+version = "1.21.0"
+description = "DOC — ελαφρύς επεξεργαστής κειμένου"
 edition = "2021"
 
 [lib]
-name = "grafida_lib"
+name = "doc_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

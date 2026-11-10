@@ -93,7 +93,7 @@ export function init() {
   document.addEventListener('keydown', (e) => { if (on && e.key === 'Escape') { e.preventDefault(); setMode(false); } }, true);
   new ResizeObserver(() => { place(); }).observe(editor.view.dom);
   document.addEventListener('click', (e) => { if (on && e.target.closest?.('.tabs .tab:not([data-tab="draw"])')) setMode(false); }, true);
-  window.__grafidaPageInk = { commit, setMode, isOn };
+  window.__docPageInk = { commit, setMode, isOn };
   const grp = $('[data-panel="draw"] .group');
   grp?.querySelector('.row')?.insertAdjacentHTML('afterbegin', '<button class="btn big" data-cmd="inkPage" title="Σχεδίαση απευθείας πάνω στη σελίδα"><i data-lucide="pen-tool"></i><span>Σχεδίαση στη σελίδα</span></button><button class="btn big" data-cmd="inkPageEraser" title="Γόμα για το μελάνι της σελίδας"><i data-lucide="eraser"></i><span>Γόμα</span></button>');
   icons();

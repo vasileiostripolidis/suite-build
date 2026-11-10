@@ -223,8 +223,10 @@ function normalDefaults() {
 }
 
 /* =================== ανάκτηση (IndexedDB) =================== */
-const DB = 'grafida-recovery';
-const idb = () => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('drafts', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const DB = 'doc-recovery';
+const idb0 = () => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('drafts', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+let migrated = null;
+const idb = () => (migrated ||= import('../core/migrate.js').then((m) => m.migrateDb(idb0))).then(idb0);
 async function tx(mode, fn) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('drafts', mode); const st = t.objectStore('drafts'); const out = fn(st); t.oncomplete = () => res(out?.result ?? out); t.onerror = () => rej(t.error); }); }
 const session = Date.now().toString(36);
 let lastSaved = 0; let changedSince = false;

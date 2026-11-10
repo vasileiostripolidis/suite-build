@@ -220,7 +220,7 @@ export function init() {
   Object.assign(commands, { vbaMacros: macrosDialog, vbaEditor: () => openEditor(), vbaEnable: () => enable(true) });
   // συμβάντα στοιχείων ActiveX (π.χ. CheckBox1_Click): εκτελούνται μόνο αν οι μακροεντολές είναι ενεργές
   const fireEvent = async (name) => { if (!vba?.enabled || !hasCode() || running) return; const I = await interp().catch(() => null); if (I?.procs[name.toLowerCase()]) await runMacro(name); };
-  window.__grafidaVba = { fireEvent, hasProc: async (n) => !!(await interp().catch(() => null))?.procs[n.toLowerCase()], runMacro, imm: () => immediate.slice(), get: () => vba, enable, openEditor, setModules: (mods) => { vba = { modules: mods, enabled: true, changed: true }; } };
+  window.__docVba = { fireEvent, hasProc: async (n) => !!(await interp().catch(() => null))?.procs[n.toLowerCase()], runMacro, imm: () => immediate.slice(), get: () => vba, enable, openEditor, setModules: (mods) => { vba = { modules: mods, enabled: true, changed: true }; } };
   document.addEventListener('keydown', (e) => {
     if (e.altKey && !e.ctrlKey && e.key === 'F8') { e.preventDefault(); macrosDialog(); }
     if (e.altKey && !e.ctrlKey && e.key === 'F11') { e.preventDefault(); const v = $('#vbe'); if (v && !v.hidden) v.hidden = true; else openEditor(); }

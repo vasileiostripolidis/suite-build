@@ -214,7 +214,7 @@ async function printInfo(what) {
     html = `<h1>Λίστα σημάνσεων — ${escHtml(state.name)}</h1>${items.length ? `<table><tr><th>Τύπος</th><th>Συντάκτης</th><th>Ημερομηνία</th><th>Κείμενο</th></tr>${items.map((i) => `<tr><td>${i.label}</td><td>${escHtml(i.author || '')}</td><td>${escHtml(i.date ? new Date(i.date).toLocaleString('el-GR') : '')}</td><td>${escHtml(i.text)}${i.quote ? `<br><small>«${escHtml(i.quote)}»</small>` : ''}</td></tr>`).join('')}</table>` : '<p>Δεν υπάρχουν σημάνσεις.</p>'}`;
   } else if (what === 'styles') {
     const styles = $$('#stylesGallery .style-card').map((c) => c.textContent.trim());
-    html = `<h1>Στυλ — ${escHtml(state.name)}</h1><table><tr><th>Στυλ</th><th>Περιγραφή</th></tr>${styles.map((n) => `<tr><td>${escHtml(n)}</td><td>Γραμματοσειρά σώματος: ${escHtml(state.page.design?.bodyFont || 'Calibri')}, ${state.page.design?.bodySize || 11} pt · Θέμα: ${escHtml(state.page.design?.theme || 'grafida')}</td></tr>`).join('')}</table>`;
+    html = `<h1>Στυλ — ${escHtml(state.name)}</h1><table><tr><th>Στυλ</th><th>Περιγραφή</th></tr>${styles.map((n) => `<tr><td>${escHtml(n)}</td><td>Γραμματοσειρά σώματος: ${escHtml(state.page.design?.bodyFont || 'Calibri')}, ${state.page.design?.bodySize || 11} pt · Θέμα: ${escHtml(state.page.design?.theme || 'doc')}</td></tr>`).join('')}</table>`;
   } else if (what === 'autotext') {
     const parts = store.get('quickParts', []);
     html = `<h1>Καταχωρήσεις Αυτόματου κειμένου / Γρήγορα τμήματα</h1>${parts.length ? parts.map((q) => `<h3>${escHtml(q.name)}</h3><div class="pa-box">${q.html}</div>`).join('') : '<p>Δεν υπάρχουν αποθηκευμένα τμήματα.</p>'}`;

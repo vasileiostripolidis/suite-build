@@ -35,7 +35,7 @@ export async function loadPolicies() {
   let raw = {};
   try {
     if (P.isDesktop) { const { invoke } = await import('@tauri-apps/api/core'); raw = JSON.parse(await invoke('read_policies')) || {}; }
-    else raw = JSON.parse(localStorage.getItem('grafida.devPolicies') || '{}');
+    else raw = JSON.parse(localStorage.getItem('doc.devPolicies') || '{}');
   } catch (e) { console.warn('policies', e); }
   active = {};
   for (const [k, def] of Object.entries(POLICIES)) {

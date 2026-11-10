@@ -9,9 +9,9 @@ if (!user || !/^[A-Za-z0-9-]+$/.test(user)) {
 }
 for (const f of ['src-tauri/tauri.conf.json', 'release-repo/index.html', 'release-repo/README.md']) {
   const s = fs.readFileSync(f, 'utf8');
-  const out = s.replace(/YOUR_GITHUB_USER|github\.com\/[A-Za-z0-9-]+\/grafida-releases|api\.github\.com\/repos\/[A-Za-z0-9-]+\/grafida-releases/g, (m) =>
+  const out = s.replace(/YOUR_GITHUB_USER|github\.com\/[A-Za-z0-9-]+\/doc-releases|api\.github\.com\/repos\/[A-Za-z0-9-]+\/doc-releases/g, (m) =>
     m === 'YOUR_GITHUB_USER' ? user : m.replace(/(github\.com\/(?:repos\/)?)[A-Za-z0-9-]+/, `$1${user}`));
   fs.writeFileSync(f, out);
   console.log('✓', f);
 }
-console.log(`\nΈτοιμο. Οι ενημερώσεις θα διαβάζονται από: https://github.com/${user}/grafida-releases`);
+console.log(`\nΈτοιμο. Οι ενημερώσεις θα διαβάζονται από: https://github.com/${user}/doc-releases`);

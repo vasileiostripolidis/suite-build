@@ -122,7 +122,7 @@ async function join() {
   await start(false, `ws://${code}`, code);
 }
 export function init() {
-  if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafidaCollab = { start, stop, get: () => S };
+  if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__docCollab = { start, stop, get: () => S };
   Object.assign(commands, { collabShare: share, collabJoin: join, collabStop: () => stop() });
   window.addEventListener('beforeunload', () => { if (S) stop(true); });
   const anchor = document.querySelector('[data-cmd="mailPdf"]')?.parentElement;

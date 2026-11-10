@@ -807,6 +807,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "doc"
+version = "1.21.0"
+dependencies = [
+ "fontdb",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-opener",
+ "tauri-plugin-process",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-updater",
+ "webview2-com",
+ "windows",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "dom_query"
 version = "0.28.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1386,25 +1405,6 @@ dependencies = [
  "glib-sys",
  "libc",
  "system-deps",
-]
-
-[[package]]
-name = "grafida"
-version = "1.20.1"
-dependencies = [
- "fontdb",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-opener",
- "tauri-plugin-process",
- "tauri-plugin-single-instance",
- "tauri-plugin-updater",
- "webview2-com",
- "windows",
- "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -44,7 +44,7 @@ function colorMenuExtras() {
   const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); const ch2 = (v) => Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f)); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => ch2(v).toString(16).padStart(2, '0')).join(''); };
   const render = () => {
     m.querySelector('.theme-colors')?.remove(); m.querySelector('.grad-colors')?.remove();
-    const t = THEMES[state.page.design?.theme] || THEMES.grafida; const base = ['#000000', '#ffffff', t.h1 || '#1f3864', t.h2 || '#2e74b5', t.accent || '#1b5cb8', t.h3 || '#5b9bd5', '#c00000', '#00b050'].map((c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#808080'));
+    const t = THEMES[state.page.design?.theme] || THEMES.doc; const base = ['#000000', '#ffffff', t.h1 || '#1f3864', t.h2 || '#2e74b5', t.accent || '#1b5cb8', t.h3 || '#5b9bd5', '#c00000', '#00b050'].map((c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#808080'));
     m.insertAdjacentHTML('afterbegin', `<div class="theme-colors"><div class="menu-h">Χρώματα θέματος</div>${[0, 0.8, 0.6, 0.4, -0.25, -0.5].map((f) => `<div class="pal-row">${base.map((c) => { const v = f ? shade(c, f) : c; return `<button class="sw" data-pal="${v}" style="background:${v}" title="${v}"></button>`; }).join('')}</div>`).join('')}<div class="menu-h">Βασικά χρώματα</div></div>`);
     m.insertAdjacentHTML('beforeend', `<div class="grad-colors"><div class="menu-h">Διαβάθμιση</div><div class="pal-row">${['#1b5cb8,#7b2ff7', '#ff512f,#f09819', '#11998e,#38ef7d', '#c00000,#ffc000', '#000000,#808080', '#7030a0,#ff6fd8'].map((g) => `<button class="sw" data-grad="${g}" style="background:linear-gradient(90deg,${g})"></button>`).join('')}<button class="sw" data-grad="" title="Χωρίς διαβάθμιση">×</button></div></div>`);
   };

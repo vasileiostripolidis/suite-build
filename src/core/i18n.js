@@ -1,7 +1,7 @@
 // Γλώσσα εμφάνισης της εφαρμογής (Ελληνικά / English).
 // Η διεπαφή είναι γραμμένη στα ελληνικά· στα αγγλικά μεταφράζονται τα κείμενα της διεπαφής (κείμενο, τίτλοι, placeholders)
 // τη στιγμή που εμφανίζονται, χωρίς να αγγίζεται ποτέ το περιεχόμενο του εγγράφου.
-const KEY = 'grafida.uiLang';
+const KEY = 'doc.uiLang';
 const GREEK = /[\u0370-\u03ff\u1f00-\u1fff]/;
 const ATTRS = ['title', 'placeholder', 'aria-label', 'data-tip', 'data-title'];
 // περιοχές με περιεχόμενο του χρήστη/εγγράφου που δεν μεταφράζονται ποτέ
@@ -60,6 +60,6 @@ export async function initI18n() {
   new MutationObserver(() => { const t = tr(document.title); if (t !== document.title) document.title = t; }).observe(document.querySelector('title'), { childList: true, characterData: true, subtree: true });
   // εγγενή παράθυρα του προγράμματος περιήγησης
   for (const f of ['alert', 'confirm', 'prompt']) { const o = window[f].bind(window); window[f] = (msg, ...a) => o(tr(String(msg ?? '')), ...a); }
-  window.__grafidaTr = tr;
+  window.__docTr = tr;
   return true;
 }

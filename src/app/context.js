@@ -8,9 +8,9 @@ export const ptToCm = (pt) => pt / 28.3465;
 /** Ρυθμίσεις που επιβάλλει ο διαχειριστής (πολιτικές): κλειδί → τιμή. Δεν αλλάζουν από τον χρήστη. */
 export const policyLock = {};
 export const store = {
-  get(k, d) { if (Object.prototype.hasOwnProperty.call(policyLock, k)) return policyLock[k]; try { const v = localStorage.getItem('grafida.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { if (Object.prototype.hasOwnProperty.call(policyLock, k)) return; try { localStorage.setItem('grafida.' + k, JSON.stringify(v)); } catch { /* γεμάτη μνήμη */ } },
-  raw(k, d) { try { const v = localStorage.getItem('grafida.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  get(k, d) { if (Object.prototype.hasOwnProperty.call(policyLock, k)) return policyLock[k]; try { const v = localStorage.getItem('doc.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { if (Object.prototype.hasOwnProperty.call(policyLock, k)) return; try { localStorage.setItem('doc.' + k, JSON.stringify(v)); } catch { /* γεμάτη μνήμη */ } },
+  raw(k, d) { try { const v = localStorage.getItem('doc.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
 };
 
 // Μεγέθη σελίδας: [πλάτος px, ύψος px (96dpi), πλάτος twips, ύψος twips]
@@ -29,7 +29,7 @@ export function defaultPage() {
     size: 'A4', orientation: 'portrait', margins: 'normal', custom: null,
     header: { left: '', right: '' }, footer: { left: '', right: '' },
     design: {
-      theme: 'grafida', wm: '', pageColor: '', pageBorder: '', bodyFont: font === 'Calibri' ? '' : font, headFont: '',
+      theme: 'doc', wm: '', pageColor: '', pageBorder: '', bodyFont: font === 'Calibri' ? '' : font, headFont: '',
       lineNumbers: false, hyphen: false, styleSet: '', citeStyle: 'apa', bodySize: +store.get('defaultSize', 11) || 11,
     },
     props: { title: '', subject: '', author: '', keywords: '', description: '' },

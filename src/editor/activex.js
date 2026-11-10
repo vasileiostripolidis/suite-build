@@ -29,7 +29,7 @@ export const ActiveX = Node.create({
         editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ctl: next }));
         if (evt) fire(evt);
       };
-      const fire = (evt) => window.__grafidaVba?.fireEvent?.(`${ctl.name}_${evt}`);
+      const fire = (evt) => window.__docVba?.fireEvent?.(`${ctl.name}_${evt}`);
       const api = { get ctl() { return ctl; }, update: (p) => update(p), fire };
       const render = () => {
         const p = ctl.props || {}; const w = p.width ? himToPx(p.width) : null; const h = p.height ? himToPx(p.height) : null;

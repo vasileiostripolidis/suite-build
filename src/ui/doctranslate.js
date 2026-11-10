@@ -49,7 +49,7 @@ function textblocks(json, out = []) {
 }
 
 /* ---------- μνήμη μεταφράσεων ---------- */
-const TM_KEY = 'grafida.tm';
+const TM_KEY = 'doc.tm';
 function tmLoad() { try { return JSON.parse(localStorage.getItem(TM_KEY) || '{}'); } catch { return {}; } }
 function tmSave(tm) { try { const keys = Object.keys(tm); if (keys.length > 4000) for (const k of keys.slice(0, keys.length - 4000)) delete tm[k]; localStorage.setItem(TM_KEY, JSON.stringify(tm)); } catch { /* γεμάτη μνήμη */ } }
 const tmKey = (lang, tone, s) => lang + '|' + tone + '|' + s;

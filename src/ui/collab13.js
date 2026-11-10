@@ -53,7 +53,7 @@ async function versionsPane() {
 async function onPaneClick(e) {
   const b = e.target.closest('[data-vp]'); if (!b) return; const act = b.dataset.vp;
   if (act === 'close') { $('#versionsPane').hidden = true; $('#versionsPane').dataset.open = '0'; return; }
-  if (act === 'snap') { const bytes = await window.__grafidaSerialize?.(); if (bytes) { await addVersion(bytes, 'χειροκίνητα'); $('#versionsPane').dataset.open = '0'; versionsPane(); } return; }
+  if (act === 'snap') { const bytes = await window.__docSerialize?.(); if (bytes) { await addVersion(bytes, 'χειροκίνητα'); $('#versionsPane').dataset.open = '0'; versionsPane(); } return; }
   const id = +b.closest('[data-vid]').dataset.vid; const v = await getVersion(id); if (!v) return;
   if (act === 'view') {
     const { html } = await versionText(v);
@@ -71,7 +71,7 @@ async function onPaneClick(e) {
 async function restore(v) {
   const r = await dialog('Επαναφορά έκδοσης', `<p>Να αντικατασταθεί το τρέχον περιεχόμενο με την έκδοση της ${escHtml(fmtDate(v.t))};</p><p class="muted small">Η τρέχουσα κατάσταση κρατιέται πρώτα ως νέα έκδοση, ώστε να μπορείς να γυρίσεις πίσω.</p>`, [{ label: 'Άκυρο', value: 'cancel' }, { label: 'Επαναφορά', value: 'ok', primary: true }]);
   if (r !== 'ok') return;
-  const cur = await window.__grafidaSerialize?.(); if (cur) await addVersion(cur, 'πριν από επαναφορά');
+  const cur = await window.__docSerialize?.(); if (cur) await addVersion(cur, 'πριν από επαναφορά');
   const { loadFile } = await import('./file.js'); const keepPath = state.path; const keepName = state.name;
   await loadFile({ name: keepName.replace(/\.[^.]+$/, '') + '.docx', path: keepPath, data: await v.data.arrayBuffer() });
   setDirty(true); toast('Έγινε επαναφορά της έκδοσης. Αποθήκευσε για να την κρατήσεις.');

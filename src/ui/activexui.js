@@ -30,7 +30,7 @@ async function props() {
   editor.view.dispatch(editor.state.tr.setNodeMarkup(hit.pos, undefined, { ctl: { ...c, name, props: np, items, dirty: true } })); setDirty(true);
 }
 async function code() {
-  closeMenus(); const hit = selected(); const V = window.__grafidaVba; if (!V) return;
+  closeMenus(); const hit = selected(); const V = window.__docVba; if (!V) return;
   const name = hit?.n.attrs.ctl.name; const ev = hit && ['textbox', 'combobox'].includes(hit.n.attrs.ctl.kind) ? 'Change' : 'Click';
   const cur = V.get(); const mods = cur?.modules ? cur.modules.map((m) => ({ ...m })) : [];
   let td = mods.find((m) => m.name === 'ThisDocument'); if (!td) { td = { name: 'ThisDocument', type: 'document', code: '' }; mods.unshift(td); }

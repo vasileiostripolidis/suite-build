@@ -65,7 +65,7 @@ function sections(doc) {
 async function exportPptx() {
   const PptxGenJS = (await import('pptxgenjs')).default;
   const pptx = new PptxGenJS(); pptx.layout = 'LAYOUT_WIDE';
-  const th = THEMES[state.page.design?.theme] || THEMES.grafida; const accent = th.h1.replace('#', ''); const font = state.page.design?.bodyFont || 'Calibri';
+  const th = THEMES[state.page.design?.theme] || THEMES.doc; const accent = th.h1.replace('#', ''); const font = state.page.design?.bodyFont || 'Calibri';
   const { title, out } = sections(editor.getJSON());
   const s0 = pptx.addSlide(); s0.background = { color: accent };
   s0.addText(title, { x: 0.8, y: 2.4, w: 11.7, h: 1.4, fontSize: 40, bold: true, color: 'FFFFFF', fontFace: font });

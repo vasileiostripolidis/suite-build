@@ -249,7 +249,7 @@ export function init() {
     groupObjects: group, ungroupObjects: ungroup, editPoints, rotate3d,
     mergeUnion: () => merge('union'), mergeCombine: () => merge('combine'), mergeFragment: () => merge('fragment'), mergeIntersect: () => merge('intersect'), mergeSubtract: () => merge('subtract'),
   });
-  window.__grafidaShapes = { group, ungroup, merge, editPoints, rotate3d };
+  window.__docShapes = { group, ungroup, merge, editPoints, rotate3d };
   const panel = $('[data-panel="picture"]');
   panel?.insertAdjacentHTML('beforeend', `<div class="group"><div class="row">
     <button class="btn big" data-cmd="editPoints" title="Επεξεργασία των σημείων του σχήματος"><i data-lucide="spline"></i><span>Επεξεργασία σημείων</span></button>

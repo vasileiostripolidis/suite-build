@@ -132,7 +132,7 @@ export async function loadFile(f) {
           if (mt.docState && typeof mt.docState === 'object') {
             const ds = mt.docState;
             for (const k of ['setup', 'notes', 'sources', 'captionLabels', 'captionFmt', 'indexCfg', 'themeDefs', 'listDefs', 'docVars', 'sens', 'autoLinks', 'noSpell', 'pageNum', 'lineNumCfg', 'colsCfg', 'hyphenCfg', 'restrict', 'paperW', 'paperH', 'toaCats', 'signatures']) if (ds[k] != null) state.page[k] = ds[k];
-            if (ds.design) state.page.design = { ...state.page.design, ...ds.design };
+            if (ds.design) { state.page.design = { ...state.page.design, ...ds.design }; const { normalizeTheme } = await import('../core/migrate.js'); state.page.design.theme = normalizeTheme(state.page.design.theme); }
             if (ds.styles) state.page.styles = { ...(state.page.styles || {}), ...ds.styles };
             if (Array.isArray(ds.objs) && ds.objs.length) {
               const imgs = []; editor.state.doc.descendants((n, pos) => { if (n.type.name === 'image') imgs.push(pos); return true; });
@@ -209,7 +209,7 @@ export async function loadFile(f) {
 }
 export function pageForExport() {
   const d = pageDims();
-  return { wTw: d.wTw, hTw: d.hTw, landscape: d.land, marginTw: d.ml * 15, margins: { t: d.mt * 15, b: d.mb * 15, l: d.ml * 15, r: d.mr * 15 }, contentWidthPx: d.w - d.ml - d.mr, header: state.page.header, footer: state.page.footer, design: state.page.design, theme: THEMES[state.page.design?.theme] || THEMES.grafida, props: state.page.props, fieldValues: fieldCtx.values(), styles: state.page.styles, setup: state.page.setup || {}, notes: state.page.notes || null, pageNum: state.page.pageNum || null, gutterL: d.gutterL * 15, gutterT: d.gutterT * 15, gutter: d.gutter * 15, sizes: PAGE_SIZES, toaCats: state.page.toaCats || null, indexCfg: state.page.indexCfg || null };
+  return { wTw: d.wTw, hTw: d.hTw, landscape: d.land, marginTw: d.ml * 15, margins: { t: d.mt * 15, b: d.mb * 15, l: d.ml * 15, r: d.mr * 15 }, contentWidthPx: d.w - d.ml - d.mr, header: state.page.header, footer: state.page.footer, design: state.page.design, theme: THEMES[state.page.design?.theme] || THEMES.doc, props: state.page.props, fieldValues: fieldCtx.values(), styles: state.page.styles, setup: state.page.setup || {}, notes: state.page.notes || null, pageNum: state.page.pageNum || null, gutterL: d.gutterL * 15, gutterT: d.gutterT * 15, gutter: d.gutter * 15, sizes: PAGE_SIZES, toaCats: state.page.toaCats || null, indexCfg: state.page.indexCfg || null };
 }
 /** Οι τύποι του «Αποθήκευση ως», με τη σειρά του Word. `read`: η εφαρμογή μπορεί να τον ξανανοίξει. */
 export const SAVE_FORMATS = [
@@ -233,9 +233,9 @@ export const SAVE_FORMATS = [
 ];
 const fmtByExt = (ext) => SAVE_FORMATS.find((f) => f.ext === ext || (ext === 'html' && f.id === 'html') || (ext === 'mhtml' && f.id === 'mht'));
 
-if (typeof window !== 'undefined') window.__grafidaSerialize = () => serialize((state.name || 'Έγγραφο').replace(/\.[^.]+$/, '') + '.docx');
+if (typeof window !== 'undefined') window.__docSerialize = () => serialize((state.name || 'Έγγραφο').replace(/\.[^.]+$/, '') + '.docx');
 export async function serialize(name, formatId) {
-  window.__grafidaPageInk?.commit();
+  window.__docPageInk?.commit();
   const ext = name.split('.').pop().toLowerCase();
   const id = formatId || fmtByExt(ext)?.id || 'docx';
   const title = name.replace(/\.[^.]+$/, '');

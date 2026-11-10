@@ -15,7 +15,7 @@ export function registerThemes() {
 }
 async function customColors(editId = null) {
   closeMenus();
-  const base = THEMES[editId || state.page.design.theme] || THEMES.grafida;
+  const base = THEMES[editId || state.page.design.theme] || THEMES.doc;
   const fields = [['h1', 'Κείμενο/φόντο – Σκούρο 2 (Επικεφαλίδα 1)'], ['h2', 'Έμφαση 1 (Επικεφαλίδα 2)'], ['h3', 'Επικεφαλίδα 3'], ['accent', 'Έμφαση (περιγράμματα, γραμμές)'], ['sw2', 'Έμφαση 3'], ['sw3', 'Έμφαση 4'], ['link', 'Υπερ-σύνδεση']];
   const val = { h1: base.h1, h2: base.h2, h3: base.h3, accent: base.accent, sw2: base.sw?.[2] || '#93c5fd', sw3: base.sw?.[3] || '#f59e0b', link: base.link || '#1a5fd0' };
   const r = await dialog('Δημιουργία νέων χρωμάτων θέματος', `<div class="tc-grid">${fields.map(([k, l]) => `<label>${l}</label><input type="color" data-tc="${k}" value="${val[k]}">`).join('')}</div>
@@ -84,7 +84,7 @@ function themeXml(t, name, head, body) {
 }
 async function saveTheme() {
   closeMenus();
-  const d = state.page.design; const t = THEMES[d.theme] || THEMES.grafida; const name = (t.name || 'Θέμα') + ' DOC';
+  const d = state.page.design; const t = THEMES[d.theme] || THEMES.doc; const name = (t.name || 'Θέμα') + ' DOC';
   const { default: JSZip } = await import('jszip');
   const z = new JSZip();
   z.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/theme/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/></Types>');
@@ -121,7 +121,7 @@ async function browseTheme() {
 function resetTheme() {
   closeMenus();
   const def = store.get('defaultDesign', null);
-  Object.assign(state.page.design, { theme: 'grafida', bodyFont: '', headFont: '', styleSet: '', pspace: '8|1.08', effects: '' }, def ? { theme: def.theme, bodyFont: def.bodyFont, headFont: def.headFont, styleSet: def.styleSet, pspace: def.pspace } : {});
+  Object.assign(state.page.design, { theme: 'doc', bodyFont: '', headFont: '', styleSet: '', pspace: '8|1.08', effects: '' }, def ? { theme: def.theme, bodyFont: def.bodyFont, headFont: def.headFont, styleSet: def.styleSet, pspace: def.pspace } : {});
   applyDesign(); setDirty(true); toast('Έγινε επαναφορά στο θέμα του προτύπου.');
 }
 
@@ -201,7 +201,7 @@ function designer() {
   }
   const render = () => {
     const list = suggestions(); pane._list = list;
-    const themes = [['grafida', 'Calibri', 'Calibri Light'], ['office', 'Cambria', 'Cambria'], ['ocean', 'Segoe UI', 'Segoe UI Semibold'], ['sunset', 'Georgia', 'Georgia']].map(([t, b, h]) => ({ theme: t, bodyFont: b, headFont: h }));
+    const themes = [['doc', 'Calibri', 'Calibri Light'], ['office', 'Cambria', 'Cambria'], ['ocean', 'Segoe UI', 'Segoe UI Semibold'], ['sunset', 'Georgia', 'Georgia']].map(([t, b, h]) => ({ theme: t, bodyFont: b, headFont: h }));
     $('#dzBody').innerHTML = `${list.length ? list.map((s) => `<div class="dz-card"><b>${escHtml(s.title)}</b><p>${escHtml(s.text)}</p>${s.apply ? `<button class="pill sm primary" data-dz="${s.id}">Εφαρμογή</button>` : ''}</div>`).join('') : '<p class="muted small" style="padding:0 14px">Δεν υπάρχουν προτάσεις· το έγγραφο φαίνεται καλά οργανωμένο.</p>'}
       <div class="menu-h" style="padding:8px 14px 4px">Ιδέες εμφάνισης</div><div class="dz-themes">${themes.map((t) => { const c = THEMES[t.theme]; return `<button class="dz-theme" data-dz='theme:${JSON.stringify(t)}'><b style="color:${c.h1};font-family:'${t.headFont}'">Επικεφαλίδα</b><span style="font-family:'${t.bodyFont}'">Κείμενο κείμενο</span><i style="background:${c.accent}"></i></button>`; }).join('')}</div>`;
   };

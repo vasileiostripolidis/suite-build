@@ -1,7 +1,7 @@
 // Αυτόματες ενημερώσεις: ελέγχει σύμφωνα με τη συχνότητα που διάλεξε ο χρήστης.
 import { isDesktop } from './platform.js';
 
-const KEY = 'grafida.updates';
+const KEY = 'doc.updates';
 const DAY = 86400000;
 
 export function getUpdateSettings() {
@@ -50,7 +50,7 @@ export async function checkForUpdates(ui, manual = false) {
   let update;
   try {
     // κανάλι Insider: ξεχωριστή εγγραφή «windows-x86_64-insider» στο latest.json
-    let channel = 'stable'; try { channel = JSON.parse(localStorage.getItem('grafida.updChannel') || '"stable"'); } catch { /* */ }
+    let channel = 'stable'; try { channel = JSON.parse(localStorage.getItem('doc.updChannel') || '"stable"'); } catch { /* */ }
     update = await check(channel === 'insider' ? { target: 'windows-x86_64-insider' } : undefined);
     setUpdateSettings({ last: Date.now() });
   } catch (e) {

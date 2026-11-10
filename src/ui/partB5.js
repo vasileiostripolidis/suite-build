@@ -118,7 +118,7 @@ function selectionModes() {
   editor.view.dom.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
     // κλικ στο αριστερό περιθώριο: επιλογή γραμμής / παραγράφου (διπλό) / εγγράφου (τριπλό)
-    const rr = editor.view.dom.getBoundingClientRect(); const ml = (window.__grafida?.state?.page && (+getComputedStyle(editor.view.dom).paddingLeft.replace('px', '') || 96)) || 96;
+    const rr = editor.view.dom.getBoundingClientRect(); const ml = (window.__doc?.state?.page && (+getComputedStyle(editor.view.dom).paddingLeft.replace('px', '') || 96)) || 96;
     if (e.clientX > rr.left + 6 && e.clientX < rr.left + ml - 10 && !e.target.closest('img, table, .hd-tri, [data-resize-container]')) {
       const p = editor.view.posAtCoords({ left: rr.left + ml + 4, top: e.clientY })?.pos; if (p == null) return; e.preventDefault();
       if (e.detail >= 3) { editor.commands.selectAll(); return; }
@@ -262,7 +262,7 @@ async function spellingPane() {
 }
 
 /* =================== υπαγόρευση =================== */
-const VOICE_CMDS = [[/^(νέα γραμμή|new line)$/i, () => editor.commands.setHardBreak()], [/^(νέα παράγραφος|new paragraph)$/i, () => editor.commands.splitBlock()], [/^(τελεία|period)$/i, () => editor.commands.insertContent('.')], [/^(κόμμα|comma)$/i, () => editor.commands.insertContent(',')], [/^(ερωτηματικό|question mark)$/i, () => editor.commands.insertContent(';')], [/^(άνω τελεία)$/i, () => editor.commands.insertContent('·')], [/^(θαυμαστικό|exclamation mark)$/i, () => editor.commands.insertContent('!')], [/^(έντονα|bold)$/i, () => editor.commands.toggleBold()], [/^(πλάγια|italic)$/i, () => editor.commands.toggleItalic()], [/^(υπογράμμιση|underline)$/i, () => editor.commands.toggleUnderline()], [/^(αναίρεση|undo)$/i, () => editor.commands.undo()], [/^(διαγραφή|delete that)$/i, () => editor.commands.deleteSelection()], [/^(σχόλιο|add comment) (.+)$/i, (m) => { const { addComment } = window.__grafidaComments || {}; void addComment; commands.addComment?.(); setTimeout(() => { const t = $('#cText'); if (t) t.value = m[2]; }, 200); }], [/^(διακοπή υπαγόρευσης|stop dictation)$/i, () => stopDictation()]];
+const VOICE_CMDS = [[/^(νέα γραμμή|new line)$/i, () => editor.commands.setHardBreak()], [/^(νέα παράγραφος|new paragraph)$/i, () => editor.commands.splitBlock()], [/^(τελεία|period)$/i, () => editor.commands.insertContent('.')], [/^(κόμμα|comma)$/i, () => editor.commands.insertContent(',')], [/^(ερωτηματικό|question mark)$/i, () => editor.commands.insertContent(';')], [/^(άνω τελεία)$/i, () => editor.commands.insertContent('·')], [/^(θαυμαστικό|exclamation mark)$/i, () => editor.commands.insertContent('!')], [/^(έντονα|bold)$/i, () => editor.commands.toggleBold()], [/^(πλάγια|italic)$/i, () => editor.commands.toggleItalic()], [/^(υπογράμμιση|underline)$/i, () => editor.commands.toggleUnderline()], [/^(αναίρεση|undo)$/i, () => editor.commands.undo()], [/^(διαγραφή|delete that)$/i, () => editor.commands.deleteSelection()], [/^(σχόλιο|add comment) (.+)$/i, (m) => { const { addComment } = window.__docComments || {}; void addComment; commands.addComment?.(); setTimeout(() => { const t = $('#cText'); if (t) t.value = m[2]; }, 200); }], [/^(διακοπή υπαγόρευσης|stop dictation)$/i, () => stopDictation()]];
 let rec = null;
 function stopDictation() { rec?.stop(); rec = null; $$('[data-cmd="dictateApp"]').forEach((b) => b.classList.remove('on')); $('#dictBar')?.remove(); }
 async function dictateApp() {

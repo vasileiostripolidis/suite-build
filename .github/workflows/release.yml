@@ -1,5 +1,5 @@
 # Χτίζει το πρόγραμμα εγκατάστασης για Windows και το δημοσιεύει στο ΔΗΜΟΣΙΟ
-# αποθετήριο «grafida-releases». Ο κώδικας μένει σε αυτό το ΙΔΙΩΤΙΚΟ αποθετήριο.
+# αποθετήριο «doc-releases». Ο κώδικας μένει σε αυτό το ΙΔΙΩΤΙΚΟ αποθετήριο.
 name: Έκδοση Windows
 
 on:
@@ -42,15 +42,15 @@ jobs:
           echo "TAURI_SIGNING_PRIVATE_KEY=$KEY" >> "$GITHUB_ENV"
           echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=" >> "$GITHUB_ENV"
 
-      # Με token: χτίσιμο και αυτόματη δημοσίευση στο grafida-releases
+      # Με token: χτίσιμο και αυτόματη δημοσίευση στο doc-releases
       - uses: tauri-apps/tauri-action@v0
         if: env.HAS_RELEASES_TOKEN == 'true'
         env:
-          # Personal Access Token με δικαίωμα "Contents: Read and write" στο grafida-releases
+          # Personal Access Token με δικαίωμα "Contents: Read and write" στο doc-releases
           GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         with:
           owner: ${{ github.repository_owner }}
-          repo: grafida-releases
+          repo: doc-releases
           tagName: v__VERSION__
           releaseName: DOC v__VERSION__
           releaseBody: Κατέβασε το αρχείο που τελειώνει σε «-setup.exe» και άνοιξέ το για εγκατάσταση. Αν έχεις ήδη το DOC, θα ενημερωθεί μόνη της.

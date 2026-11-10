@@ -42,7 +42,7 @@ fn write_file(request: Request<'_>) -> Result<(), String> {
         return Err("Μη έγκυρα δεδομένα".into());
     };
     // ασφαλής εγγραφή: πρώτα σε προσωρινό αρχείο και μετά μετονομασία
-    let tmp = format!("{path}.grafida-tmp");
+    let tmp = format!("{path}.doc-tmp");
     std::fs::write(&tmp, data).map_err(|e| format!("Δεν ήταν δυνατή η αποθήκευση: {e}"))?;
     std::fs::rename(&tmp, &path).or_else(|_| {
         let r = std::fs::write(&path, data);
@@ -687,7 +687,30 @@ fn startup_file() -> Option<String> {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// Μετάβαση από το παλιό αναγνωριστικό της εφαρμογής: οι φάκελοι δεδομένων (ρυθμίσεις, προσωρινή μνήμη
+/// του WebView2 με τις ρυθμίσεις του χρήστη) μεταφέρονται στο νέο αναγνωριστικό πριν ανοίξει το παράθυρο.
+fn migrate_app_data() {
+    const OLD_ID: &str = "net.grafida.editor";
+    const NEW_ID: &str = "net.doc.editor";
+    for var in ["LOCALAPPDATA", "APPDATA"] {
+        let Ok(base) = std::env::var(var) else { continue };
+        let old = std::path::Path::new(&base).join(OLD_ID);
+        let new = std::path::Path::new(&base).join(NEW_ID);
+        if !old.exists() || new.exists() { continue; }
+        if std::fs::rename(&old, &new).is_err() { let _ = copy_dir(&old, &new); }
+    }
+}
+fn copy_dir(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?; let p = e.path(); let t = to.join(e.file_name());
+        if p.is_dir() { copy_dir(&p, &t)?; } else { let _ = std::fs::copy(&p, &t); }
+    }
+    Ok(())
+}
+
 pub fn run() {
+    migrate_app_data();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             // Αν ο χρήστης άνοιξε άλλο αρχείο ενώ η εφαρμογή τρέχει, το στέλνουμε στο ίδιο παράθυρο

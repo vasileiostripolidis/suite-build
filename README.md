@@ -19,27 +19,27 @@
 Χρειάζεσαι δωρεάν λογαριασμό στο [github.com](https://github.com) και το [GitHub Desktop](https://desktop.github.com).
 
 ### 1. Δύο αποθετήρια
-1. **`grafida`**: **Private** (ιδιωτικό). Εδώ ανεβαίνει όλος ο φάκελος της εφαρμογής (αυτός εδώ).
-2. **`grafida-releases`**: **Public** (δημόσιο). Εδώ ανεβαίνουν **μόνο** τα 3 αρχεία του φακέλου `release-repo/`.
+1. **`doc`**: **Private** (ιδιωτικό). Εδώ ανεβαίνει όλος ο φάκελος της εφαρμογής (αυτός εδώ).
+2. **`doc-releases`**: **Public** (δημόσιο). Εδώ ανεβαίνουν **μόνο** τα 3 αρχεία του φακέλου `release-repo/`.
    Μετά πήγαινε *Settings → Pages → Branch: main → Save*. Η σελίδα λήψης θα είναι στο
-   `https://<όνομα-χρήστη>.github.io/grafida-releases`.
+   `https://<όνομα-χρήστη>.github.io/doc-releases`.
 
 ### 2. Όνομα χρήστη
 Έχει ήδη ρυθμιστεί για τον λογαριασμό `vasileiostripolidis`. Για άλλον λογαριασμό: `npm run setup -- <όνομα-χρήστη>`.
 
-### 3. Μυστικά (Secrets) στο ιδιωτικό αποθετήριο `grafida`
+### 3. Μυστικά (Secrets) στο ιδιωτικό αποθετήριο `doc`
 *Settings → Secrets and variables → Actions → New repository secret*:
 
 | Όνομα | Τιμή |
 |---|---|
-| `TAURI_SIGNING_PRIVATE_KEY` | Όλο το περιεχόμενο του αρχείου `grafida.key` (σου δόθηκε **χωριστά**, ΜΗΝ το ανεβάσεις πουθενά αλλού) |
-| `RELEASES_TOKEN` | Ένα *Fine-grained personal access token* ([δημιουργία εδώ](https://github.com/settings/personal-access-tokens/new)) με πρόσβαση **μόνο** στο `grafida-releases` και δικαίωμα **Contents: Read and write** |
+| `TAURI_SIGNING_PRIVATE_KEY` | Όλο το περιεχόμενο του αρχείου `doc.key` (σου δόθηκε **χωριστά**, ΜΗΝ το ανεβάσεις πουθενά αλλού) |
+| `RELEASES_TOKEN` | Ένα *Fine-grained personal access token* ([δημιουργία εδώ](https://github.com/settings/personal-access-tokens/new)) με πρόσβαση **μόνο** στο `doc-releases` και δικαίωμα **Contents: Read and write** |
 
-> ⚠️ Το `grafida.key` υπογράφει τις ενημερώσεις. Κράτα αντίγραφο ασφαλείας. Αν χαθεί, οι ήδη εγκατεστημένες εφαρμογές δεν θα δέχονται νέες ενημερώσεις.
+> ⚠️ Το `doc.key` υπογράφει τις ενημερώσεις. Κράτα αντίγραφο ασφαλείας. Αν χαθεί, οι ήδη εγκατεστημένες εφαρμογές δεν θα δέχονται νέες ενημερώσεις.
 
 ### 4. Βγάλε έκδοση
 Στο GitHub: *Actions → «Έκδοση Windows» → Run workflow*.
-Σε ~10 λεπτά εμφανίζεται το `Grafida_1.0.0_x64-setup.exe` στο `grafida-releases`.
+Σε ~10 λεπτά εμφανίζεται το `DOC_1.0.0_x64-setup.exe` στο `doc-releases`.
 
 ### Κάθε νέα έκδοση
 1. Άλλαξε το `"version"` στο `package.json` (π.χ. `1.0.0` → `1.0.1`).

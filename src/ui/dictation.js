@@ -230,7 +230,7 @@ function help() {
     <p class="muted">Οι ίδιες εντολές λειτουργούν και στα αγγλικά (π.χ. <code>comma</code>, <code>new paragraph</code>, <code>delete that</code>). Με το «Λεξιλόγιο…» ορίζεις δικές σου λέξεις.</p></div>`, [{ label: 'OK', value: 'ok', primary: true }]);
 }
 export function init() {
-  if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__grafidaDict = { processText, handle, insertSpoken };
+  if (import.meta.env.DEV || import.meta.env.VITE_SELFTEST) window.__docDict = { processText, handle, insertSpoken };
   commands.dictateApp = start; commands.dictate = start; commands.dictationVocab = editVocab;
   document.addEventListener('keydown', (e) => { if (e.altKey && !e.ctrlKey && !e.shiftKey && e.code === 'Backquote') { e.preventDefault(); start(); } });
 }

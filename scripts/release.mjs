@@ -19,4 +19,4 @@ run(`git commit -m "Έκδοση ${v}"`);
 run(`git tag v${v}`);
 run('git push');
 run(`git push origin v${v}`);
-console.log(`\n✓ Η έκδοση ${v} στάλθηκε. Σε ~10 λεπτά θα εμφανιστεί στο grafida-releases και οι χρήστες θα την πάρουν αυτόματα.`);
+console.log(`\n✓ Η έκδοση ${v} στάλθηκε. Σε ~10 λεπτά θα εμφανιστεί στο doc-releases και οι χρήστες θα την πάρουν αυτόματα.`);

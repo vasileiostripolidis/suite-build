@@ -121,7 +121,7 @@ function showSources(A, B) {
 }
 
 export function init() {
-  window.__grafidaCompare = async (ha, hb, o = {}) => { const C = await import('../editor/compare2.js'); const r = C.compareDocs(editor.schema, C.parseHtml(editor.schema, ha), C.parseHtml(editor.schema, hb), o); return { html: C.toHtml(editor.schema, r.doc), stats: r.stats }; };
+  window.__docCompare = async (ha, hb, o = {}) => { const C = await import('../editor/compare2.js'); const r = C.compareDocs(editor.schema, C.parseHtml(editor.schema, ha), C.parseHtml(editor.schema, hb), o); return { html: C.toHtml(editor.schema, r.doc), stats: r.stats }; };
   applyTrackCss();
   // Ctrl+Enter δημοσιεύει σχόλιο στον διάλογο «Νέο σχόλιο»
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'cText') { e.preventDefault(); document.querySelector('#dlg .pill.primary')?.click(); } }, true);
