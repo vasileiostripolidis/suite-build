@@ -48,6 +48,7 @@ import { init as initDocTranslate } from './ui/doctranslate.js';
 import { init as initResearcher } from './ui/researcher.js';
 import { init as initOffice } from './ui/office.js';
 import { init as initActiveX } from './ui/activexui.js';
+import { init as initCollab } from './ui/collab.js';
 import { init as initFormats18 } from './ui/formats18.js';
 import { init as initCustomize19 } from './ui/customize19.js';
 import { init as initSec20 } from './ui/sec20.js';
@@ -153,6 +154,7 @@ initDocTranslate();
 initResearcher();
 initOffice();
 initActiveX();
+initCollab();
 initDocWin();
 initPolicies(); applyPolicyUI(OPTS);
 

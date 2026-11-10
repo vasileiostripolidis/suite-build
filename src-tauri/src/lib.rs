@@ -343,6 +343,16 @@ async fn metafiles_to_png(files: Vec<(String, String)>, scale: f64) -> Result<()
     }
 }
 
+mod collab;
+/// Συνεργασία στο τοπικό δίκτυο: έναρξη του αναμεταδότη· επιστρέφει θύρα, διακριτικό και διευθύνσεις IP.
+#[tauri::command]
+async fn collab_start() -> Result<serde_json::Value, String> {
+    let (port, token, ips) = tauri::async_runtime::spawn_blocking(collab::start).await.map_err(|e| e.to_string())??;
+    Ok(serde_json::json!({ "port": port, "token": token, "ips": ips }))
+}
+#[tauri::command]
+fn collab_stop() { collab::stop(); }
+
 /// Εκτέλεση σταθερού σεναρίου PowerShell (κρυφό παράθυρο) με παραμέτρους ως μεταβλητές περιβάλλοντος.
 #[cfg(windows)]
 fn run_ps(script: &str, env: &[(&str, &str)]) -> Result<String, String> {
@@ -658,7 +668,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies, xslt_transform, metafiles_to_png, opc_sign, opc_verify, outlook_contacts, outlook_draft, clipboard_file])
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies, xslt_transform, metafiles_to_png, opc_sign, opc_verify, outlook_contacts, outlook_draft, clipboard_file, collab_start, collab_stop])
         .run(tauri::generate_context!())
         .expect("error while running DOC");
 }

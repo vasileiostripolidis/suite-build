@@ -1914,3 +1914,10 @@ table.kv td { padding: 2px 8px 2px 0; vertical-align: top; font-size: 12px; } ta
 .ax-btn { width: 100%; height: 100%; border: 1px solid #adadad; background: #e1e1e1; color: #000; font: inherit; border-radius: 0; cursor: pointer; }
 .ax-btn:hover { background: #e5f1fb; border-color: #0078d7; } .ax-btn.on { background: #cce4f7; border-color: #005499; }
 .ax-label { white-space: pre-wrap; }
+/* συνεργασία */
+.collab-bar { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 3000; display: flex; align-items: center; gap: 8px; background: var(--panel, #fff); border: 1px solid var(--border); border-radius: 20px; padding: 5px 8px 5px 12px; box-shadow: 0 6px 20px rgba(0,0,0,.18); font-size: 12px; }
+.cb-dot { width: 8px; height: 8px; border-radius: 50%; background: #107c10; }
+.cb-peers { display: flex; gap: 3px; } .cb-peer { width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.collab-caret { position: relative; margin: 0 -1px; border-left: 2px solid; pointer-events: none; word-break: normal; }
+.collab-label { position: absolute; top: -1.35em; left: -2px; font: 600 10px/1.4 "Segoe UI", sans-serif; color: #fff; padding: 0 4px; border-radius: 3px 3px 3px 0; white-space: nowrap; user-select: none; }
+.collab-code { font: 600 18px Consolas, monospace; padding: 10px; margin: 8px 0; background: var(--hover, #eef2f8); border-radius: 6px; user-select: all; text-align: center; }
