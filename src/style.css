@@ -1881,3 +1881,12 @@ table.kv td { padding: 2px 8px 2px 0; vertical-align: top; font-size: 12px; } ta
 .tr-list { display: flex; flex-direction: column; gap: 6px; }
 .tr-seg { display: grid; grid-template-columns: 52px 1fr 26px; gap: 6px; align-items: start; font-size: 12.5px; }
 .tr-seg .tr-t { color: var(--accent); font-variant-numeric: tabular-nums; } .tr-seg [contenteditable] { outline: none; border-radius: 3px; padding: 1px 3px; user-select: text; } .tr-seg [contenteditable]:focus { background: var(--accent-soft); }
+/* υπαγόρευση */
+.dict-bar { flex-wrap: wrap; max-width: 520px; }
+.dict-bar.paused .dict-mic { opacity: .45; }
+.dict-level { width: 46px; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; display: inline-block; }
+.dict-level i { display: block; height: 100%; width: 0; background: var(--accent, #1f4e8c); transition: width .08s; }
+.dict-menu { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.dict-menu label { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+.dict-interim { flex-basis: 100%; min-height: 1em; }
+.dict-help code { background: var(--hover, #eef2f8); padding: 1px 5px; border-radius: 4px; margin: 1px; display: inline-block; }

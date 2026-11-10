@@ -305,7 +305,7 @@ export function init() {
   styleOptions(); pictureExtras(); equationGalleries(); selectionModes(); marksOptions(); richAutoCorrect(); landmarks();
   Object.assign(commands, { splitCell: splitCells, rewriteVersions, thesaurus: () => thesaurusPane(), thesaurusPane: () => thesaurusPane(), spell: spellingPane, spellingPane, dictateApp });
   $('.claude-chips')?.insertAdjacentHTML('afterbegin', '<button data-cmd="rewriteVersions">Επανεγγραφή (εκδοχές)</button>');
-  $('[data-cmd="dictate"]')?.insertAdjacentHTML('afterend', '<button class="btn lbl" data-cmd="dictateApp"><i data-lucide="mic"></i><span>Υπαγόρευση (DOC)</span></button>');
+
   document.addEventListener('keydown', (e) => { if (e.key === 'F7' && e.shiftKey && !e.ctrlKey) { e.preventDefault(); thesaurusPane(); } }, true);
   window.addEventListener('keydown', (e) => { if (e.key === 'F7' && !e.shiftKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); spellingPane(); } }, true);
   $('[data-opt-page="proofing"]')?.insertAdjacentHTML('beforeend', `<div class="setting"><div><b>Παράβλεψη λέξεων με ΚΕΦΑΛΑΙΑ</b></div><label class="switch"><input type="checkbox" id="spIgnCaps" ${store.get('spellIgnoreCaps', true) ? 'checked' : ''}><span></span></label></div><div class="setting"><div><b>Αυτόματη διόρθωση με μορφοποίηση</b><small>Επίλεξε μορφοποιημένο κείμενο και πρόσθεσέ το ως καταχώριση.</small></div><button class="pill sm" data-cmd="addRichAutoCorrect">Προσθήκη από την επιλογή…</button></div>`);

@@ -9,7 +9,7 @@ import * as P from '../core/platform.js';
 
 const MODELS = { fast: 'onnx-community/whisper-base', accurate: 'onnx-community/whisper-small' };
 let pipe = null; let pipeKey = '';
-async function getPipe(quality, onProgress) {
+export async function getPipe(quality, onProgress) {
   const key = quality; if (pipe && pipeKey === key) return pipe;
   const T = await import('@huggingface/transformers');
   T.env.allowLocalModels = false; T.env.useBrowserCache = true;
