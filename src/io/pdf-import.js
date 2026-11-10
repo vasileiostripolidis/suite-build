@@ -21,12 +21,15 @@ function fontInfo(page, name, cache) {
 }
 /** Θέσεις εικόνων της σελίδας (μέσω του πίνακα μετασχηματισμών του operator list). */
 async function pageImages(page, viewH) {
-  const ops = await page.getOperatorList(); const OPS = pdfjs.OPS; const out = []; const rules = []; out.rules = rules;
+  const ops = await page.getOperatorList(); const OPS = pdfjs.OPS; const out = []; const rules = []; out.rules = rules; const texts = []; out.texts = texts; let fill = '#000000'; const fstack = [];
   let ctm = [1, 0, 0, 1, 0, 0]; const stack = [];
   const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
   for (let i = 0; i < ops.fnArray.length; i++) {
     const fn = ops.fnArray[i]; const a = ops.argsArray[i];
-    if (fn === OPS.save) stack.push(ctm); else if (fn === OPS.restore) ctm = stack.pop() || ctm;
+    if (fn === OPS.save) { stack.push(ctm); fstack.push(fill); } else if (fn === OPS.restore) { ctm = stack.pop() || ctm; fill = fstack.pop() || fill; }
+    else if (fn === OPS.setFillRGBColor) fill = typeof a?.[0] === 'string' ? a[0] : fill;
+    else if (fn === OPS.setFillGray || fn === OPS.setFillCMYKColor) fill = typeof a?.[0] === 'string' ? a[0] : fill;
+    else if (fn === OPS.showText || fn === OPS.showSpacedText) { const g = a?.[0]; if (Array.isArray(g)) texts.push({ color: fill, text: g.map((x) => (x && typeof x === 'object' ? x.unicode || '' : '')).join('') }); }
     else if (fn === OPS.transform) ctm = mul(ctm, a);
     else if (fn === OPS.constructPath) {
       const mm = a[2]; if (!mm || mm.length < 4) continue;
@@ -65,7 +68,7 @@ function pageLines(items, page, viewH, fonts) {
     if (!it.str || !it.transform) continue;
     const t = it.transform; const size = Math.hypot(t[2], t[3]) || Math.abs(t[3]) || 10; if (Math.abs(t[1]) > 0.01 * size && Math.abs(t[2]) > 0.01 * size) continue; // περιστραμμένο κείμενο
     const fi = fontInfo(page, it.fontName, fonts);
-    runs.push({ x: t[4], base: viewH - t[5], w: it.width, size, str: it.str, ...fi, eol: it.hasEOL });
+    runs.push({ x: t[4], base: viewH - t[5], w: it.width, size, str: it.str, ...fi, eol: it.hasEOL, color: it.color, link: null });
   }
   runs.sort((a, b) => a.base - b.base || a.x - b.x);
   const lines = [];
@@ -134,13 +137,88 @@ function gridHtml(G, lines, body) {
 }
 function runsHtml(runs, body) {
   let h = ''; let cur = null; let buf = '';
-  const flush = () => { if (!buf) return; let x = esc(buf); const st = []; if (cur.family && cur.family !== body.family) st.push(`font-family:'${esc(cur.family)}'`); if (Math.abs(cur.size - body.size) > 0.6) st.push(`font-size:${(Math.round(cur.size * 2) / 2)}pt`); if (st.length) x = `<span style="${st.join(';')}">${x}</span>`; if (cur.italic) x = `<em>${x}</em>`; if (cur.bold) x = `<strong>${x}</strong>`; h += x; buf = ''; };
-  for (const r of runs) { const k = [r.family, Math.round(r.size * 2), r.bold, r.italic].join('|'); if (cur && cur.k !== k) flush(); cur = { ...r, k }; buf += r.str; }
+  const flush = () => { if (!buf) return; let x = esc(buf); const st = []; if (cur.family && cur.family !== body.family) st.push(`font-family:'${esc(cur.family)}'`); if (Math.abs(cur.size - body.size) > 0.6) st.push(`font-size:${(Math.round(cur.size * 2) / 2)}pt`); if (cur.color && !/^#0{6}$/i.test(cur.color) && /^#[0-9a-f]{6}$/i.test(cur.color)) st.push(`color:${cur.color}`); if (st.length) x = `<span style="${st.join(';')}">${x}</span>`; if (cur.italic) x = `<em>${x}</em>`; if (cur.bold) x = `<strong>${x}</strong>`; if (cur.link) x = `<a href="${esc(cur.link)}">${x}</a>`; h += x; buf = ''; };
+  for (const r of runs) { const k = [r.family, Math.round(r.size * 2), r.bold, r.italic, r.color, r.link].join('|'); if (cur && cur.k !== k) flush(); cur = { ...r, k }; buf += r.str; }
   if (cur) flush();
   return h;
 }
 
-export async function pdfToDoc(data, onProgress) {
+/** Χρώμα κάθε τμήματος κειμένου: ευθυγράμμιση των τμημάτων με τη σειρά των εντολών σχεδίασης κειμένου. */
+function colorItems(items, texts) {
+  const chars = []; for (const t of texts) for (const ch of t.text) if (ch.trim()) chars.push({ ch, color: t.color });
+  let k = 0;
+  for (const it of items) {
+    const s = (it.str || '').replace(/\s+/g, ''); if (!s) continue;
+    let pos = -1; for (let j = k; j < Math.min(chars.length, k + 400); j++) { if (chars[j].ch === s[0] && (s.length < 2 || chars[j + 1]?.ch === s[1])) { pos = j; break; } }
+    if (pos < 0) continue; it.color = chars[pos].color; k = pos + s.length;
+  }
+}
+let ocrWorker = null;
+/** OCR μιας σελίδας με το tesseract.js (ελληνικά + αγγλικά, τοπικά). Επιστρέφει «τμήματα κειμένου» όπως του pdf.js. */
+async function ocrPage(page, vp, onPct) {
+  const scale = 2.5; const v2 = page.getViewport({ scale }); const c = document.createElement('canvas'); c.width = Math.ceil(v2.width); c.height = Math.ceil(v2.height);
+  await page.render({ canvasContext: c.getContext('2d'), viewport: v2 }).promise;
+  if (!ocrWorker) {
+    const T = await import('tesseract.js'); const base = new URL('tess/', location.href).href;
+    ocrWorker = await T.createWorker(['ell', 'eng'], 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base, workerBlobURL: false, gzip: true, logger: (m) => { if (m.status === 'recognizing text') onPct?.(Math.round(m.progress * 100)); } });
+  }
+  const { data } = await ocrWorker.recognize(c, {}, { blocks: true });
+  const items = []; const lines = [];
+  for (const b of data.blocks || []) for (const par of b.paragraphs || []) for (const ln of par.lines || []) lines.push(ln);
+  const rowH = (ln) => ln.rowAttributes?.row_height || (ln.bbox.y1 - ln.bbox.y0);
+  const med = median(lines.map(rowH)) || 1;
+  for (const ln of lines) {
+    // μέγεθος σχετικά με τη συνηθέστερη γραμμή (= 11 pt), στρογγυλεμένο σε μισές μονάδες
+    const size = Math.max(7, Math.min(48, Math.round((rowH(ln) / med) * 11 * 2) / 2)); const base = (ln.baseline?.y0 ?? ln.bbox.y1) / scale;
+    for (const w of ln.words || []) {
+      if (!w.text?.trim() || w.confidence < 25) continue; const x = w.bbox.x0 / scale;
+      let t = w.text; if (/[\u0370-\u03ff]/.test(t)) t = t.replace(/\u00b5/g, 'μ').replace(/\u1f4d|\u1f49/g, 'Ο');
+      items.push({ str: t, transform: [size, 0, 0, size, x, vp.height - base], width: (w.bbox.x1 - w.bbox.x0) / scale, fontName: 'ocr', hasEOL: false });
+    }
+  }
+  return items;
+}
+
+/** Σελίδες με στήλες: οι γραμμές της δεξιάς στήλης μεταφέρονται (εικονικά) κάτω από την αριστερή, ώστε η ροή να διαβάζεται σωστά. */
+function columnize(pg) {
+  const L = pg.lines.filter((l) => l.text.trim()); if (L.length < 10) return;
+  const x0 = Math.min(...L.map((l) => l.x0)); const x1 = Math.max(...L.map((l) => l.x1)); const W = x1 - x0; if (W < 200) return;
+  let best = null;
+  for (let x = x0 + W * 0.3; x <= x0 + W * 0.7; x += 2) {
+    const segs = L.flatMap((l) => l.runs.filter((r) => r.str.trim())).map((r) => ({ x: r.x, x1: r.x + r.w })); const cross = segs.filter((sg) => sg.x < x - 2 && sg.x1 > x + 2).length; const left = segs.filter((sg) => sg.x1 <= x + 2).length; const right = segs.filter((sg) => sg.x >= x - 2).length;
+    if (left >= 6 && right >= 6 && cross <= Math.max(1, L.length * 0.12)) { const score = Math.min(left, right) - cross * 3; if (!best || score > best.score) best = { x, score }; }
+  }
+  if (!best) return;
+  const mid = best.x;
+  // γραμμές που ενώθηκαν πάνω από το διάκενο των στηλών: χωρίζονται σε δύο
+  const split = [];
+  for (const l of pg.lines) {
+    const lr = l.runs.filter((r) => r.x + r.w / 2 < mid); const rr = l.runs.filter((r) => r.x + r.w / 2 >= mid);
+    if (lr.some((r) => r.str.trim()) && rr.some((r) => r.str.trim())) {
+      for (const part of [lr, rr]) { const rs = part.filter((r, i) => r.str.trim() || (i > 0 && i < part.length - 1)); const seg = { x: rs[0].x, x1: Math.max(...rs.map((r) => r.x + r.w)), runs: rs }; split.push({ ...l, segs: [seg], runs: rs, flat: rs, x0: seg.x, x1: seg.x1, text: rs.map((r) => r.str).join('') }); }
+    } else split.push(l);
+  }
+  pg.lines = split; const sorted = [...pg.lines].sort((a, b) => a.top - b.top);
+  // περιοχές: διαδοχικές γραμμές στηλών ανάμεσα σε γραμμές πλήρους πλάτους
+  let shift = 0; let region = []; const out = [];
+  const flush = () => {
+    if (!region.length) return;
+    const left = region.filter((l) => l.x0 < mid); const right = region.filter((l) => l.x0 >= mid);
+    const rTop = Math.min(...region.map((l) => l.top)); const leftBottom = left.length ? Math.max(...left.map((l) => l.base)) : rTop;
+    for (const l of left) { l.top += shift; l.base += shift; }
+    const rShift = right.length ? leftBottom - Math.min(...right.map((l) => l.top)) + 14 : 0;
+    const dx = right.length && left.length ? Math.min(...right.map((l) => l.x0)) - Math.min(...left.map((l) => l.x0)) : 0;
+    for (const l of right) { l.top += shift + rShift; l.base += shift + rShift; l.colShift = true; l.x0 -= dx; l.x1 -= dx; for (const sg of l.segs) { sg.x -= dx; sg.x1 -= dx; } for (const r of l.runs) r.x -= dx; }
+    for (const im of pg.imgs) if (im.top >= rTop - 2 && im.top <= Math.max(...region.map((l) => l.base)) && im.x >= mid) { im.top += shift + rShift; }
+    shift += rShift; region = [];
+  };
+  for (const l of sorted) { if (l.x0 < mid - 3 && l.x1 > mid + 3) { flush(); l.top += shift; l.base += shift; out.push(l); } else region.push(l); }
+  flush();
+  pg.columns = true;
+}
+
+export async function pdfToDoc(data, onProgress, opts = {}) {
+  let ocrUsed = false;
   const doc = await pdfjs.getDocument({ data: new Uint8Array(data), isEvalSupported: false, disableFontFace: true, useSystemFonts: true }).promise;
   const pages = []; const fonts = new Map();
   for (let p = 1; p <= doc.numPages; p++) {
@@ -148,8 +226,18 @@ export async function pdfToDoc(data, onProgress) {
     const page = await doc.getPage(p); const vp = page.getViewport({ scale: 1 });
     await page.getOperatorList().catch(() => null); // φορτώνει τις γραμματοσειρές (ονόματα) στο commonObjs
     const tc = await page.getTextContent();
-    const lines = pageLines(tc.items, page, vp.height, fonts);
     let imgs = []; try { imgs = await pageImages(page, vp.height); } catch { /* */ }
+    colorItems(tc.items, imgs.texts || []);
+    let items = tc.items;
+    // σαρωμένη σελίδα (εικόνα χωρίς κείμενο): αναγνώριση κειμένου (OCR) τοπικά
+    const textChars = items.reduce((a, i) => a + (i.str || '').trim().length, 0);
+    const bigImg = imgs.some((im) => im.w * im.h > vp.width * vp.height * 0.35);
+    if (textChars < 15 && bigImg && opts.ocr !== false) {
+      try { const o = await ocrPage(page, vp, (pct) => onProgress?.(p, doc.numPages, pct)); if (o.length) { items = o; imgs = imgs.filter((im) => im.w * im.h <= vp.width * vp.height * 0.35); ocrUsed = true; } } catch (e) { console.warn('ocr', e); }
+    }
+    const lines = pageLines(items, page, vp.height, fonts);
+    // σύνδεσμοι
+    try { for (const an of await page.getAnnotations()) { if (an.subtype !== 'Link' || !an.url) continue; const [x1, y1, x2, y2] = an.rect; for (const L of lines) for (const r of L.runs) { const cx = r.x + r.w / 2; const cy = r.base - r.size * 0.3; if (cx >= x1 - 1 && cx <= x2 + 1 && cy >= vp.height - y2 - 2 && cy <= vp.height - y1 + 2) r.link = an.url; } } } catch { /* */ }
     pages.push({ w: vp.width, h: vp.height, lines, imgs, grids: findGrids(imgs.rules || []).filter((g) => !g.box) });
   }
   // επαναλαμβανόμενες κεφαλίδες/υποσέλιδα
@@ -167,7 +255,8 @@ export async function pdfToDoc(data, onProgress) {
   const headingSizes = [...new Set(sizes.filter((s) => s >= bodySize * 1.18))].sort((a, b) => b - a);
   const out = [];
   for (const pg of pages) {
-    const left = median(pg.lines.map((l) => l.x0)); const right = Math.max(...pg.lines.map((l) => l.x1), left + 1); const mid = (left + right) / 2;
+    columnize(pg);
+    const left = median(pg.lines.map((l) => l.x0)); const right = Math.max(...pg.lines.map((l) => l.x1), left + 1, pg.columns ? 0 : pg.w - left); const mid = (left + right) / 2;
     // πίνακες: διαδοχικές γραμμές με ≥2 στοιχισμένα κελιά
     const blocks = []; let i = 0;
     for (const G of pg.grids) {
@@ -228,5 +317,5 @@ export async function pdfToDoc(data, onProgress) {
   const toHF = (l) => (l ? { left: '', center: esc(l.text.replace(/\t/g, ' ')).replace(/\b\d+\b/, '{page}'), right: '' } : null);
   const first = pages[0];
   const marginL = first ? median(first.lines.map((l) => l.x0)) : 72; const marginT = first?.lines[0]?.top ?? 72;
-  return { html, page: { w: Math.round((first?.w || 595) * 20), h: Math.round((first?.h || 842) * 20), landscape: (first?.w || 0) > (first?.h || 1), margins: { l: Math.round(marginL * 20), r: Math.round(marginL * 20), t: Math.round(Math.max(36, marginT) * 20), b: Math.round(Math.max(36, marginT) * 20) }, header: toHF(headerText), footer: toHF(footerText), bodySize: body.size, bodyFont: body.family }, pages: doc.numPages };
+  return { html, page: { w: Math.round((first?.w || 595) * 20), h: Math.round((first?.h || 842) * 20), landscape: (first?.w || 0) > (first?.h || 1), margins: { l: Math.round(marginL * 20), r: Math.round(marginL * 20), t: Math.round(Math.max(36, marginT) * 20), b: Math.round(Math.max(36, marginT) * 20) }, header: toHF(headerText), footer: toHF(footerText), bodySize: body.size, bodyFont: body.family }, pages: doc.numPages, ocr: ocrUsed };
 }

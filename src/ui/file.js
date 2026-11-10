@@ -154,7 +154,8 @@ export async function loadFile(f) {
       if (ok !== 'ok') return;
       toast('Μετατροπή PDF…');
       const { pdfToDoc } = await import('../io/pdf-import.js');
-      const r = await pdfToDoc(f.data, (i, n) => { if (n > 3) toast(`Μετατροπή PDF: σελίδα ${i} από ${n}…`); });
+      let lastT = 0; const r = await pdfToDoc(f.data, (i, n, pct) => { const now = Date.now(); if (pct != null) { if (now - lastT > 1500) { lastT = now; toast(`Αναγνώριση κειμένου (OCR): σελίδα ${i} από ${n}, ${pct}%…`); } } else if (n > 3) toast(`Μετατροπή PDF: σελίδα ${i} από ${n}…`); });
+      if (r.ocr) toast('Το PDF ήταν σαρωμένο: το κείμενο αναγνωρίστηκε με OCR. Έλεγξέ το για τυχόν λάθη αναγνώρισης.');
       setDocContent(r.html); const pg = r.page;
       if (pg) {
         const short = Math.min(pg.w, pg.h); const long = Math.max(pg.w, pg.h); state.page.orientation = pg.landscape ? 'landscape' : 'portrait';
