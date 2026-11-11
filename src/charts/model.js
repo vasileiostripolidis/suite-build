@@ -6,6 +6,7 @@ import { isArr, isRef, isErr, numberToText } from '../engine/values.js';
 import { colName } from '../engine/address.js';
 import { format } from '../engine/numfmt.js';
 import { isXY, isPie } from './render.js';
+import { computePivot } from '../core/pivot.js';
 
 const q = (name) => (/^[A-Za-z_Ͱ-Ͽ][\w.Ͱ-Ͽ]*$/.test(name) && !/^[A-Za-z]{1,3}\d+$/.test(name) ? name : `'${name.replace(/'/g, "''")}'`);
 export const refText = (wb, si, r1, c1, r2, c2) => `=${q(wb.sheets[si].name)}!$${colName(c1)}$${r1 + 1}${r1 === r2 && c1 === c2 ? '' : `:$${colName(c2)}$${r2 + 1}`}`;
@@ -26,12 +27,31 @@ export function readRef(wb, ref) {
 function numFmtOf(wb, r) { if (r.si == null) return null; const sh = wb.sheets[r.si]; const cell = sh?.cells.get(r.r1 * 16384 + r.c1); return wb.styles[cell?.s || 0]?.numFmt || null; }
 
 /** Δεδομένα έτοιμα για σχεδίαση. */
+/** Δεδομένα συγκεντρωτικού γραφήματος: κατηγορίες = ετικέτες γραμμών, σειρές = στήλες τιμών (χωρίς σύνολα). */
+export function pivotChartData(wb, chart) {
+  const pv = wb.sheets.flatMap((sh) => sh.pivots || []).find((p) => p.id === chart.pivot); if (!pv) return null;
+  const res = computePivot(wb, pv); if (res.error || !res.cells?.length) return { cats: [], series: [], name: pv.name };
+  const C = res.cells; const nRH = res.nRH || 1; const hdr = res.hdrRow ?? 0; const top = res.top || 0;
+  const rowsIdx = []; for (let r = 0; r < C.length; r++) if ((C[r] || []).some((x) => x?.k === 'val')) rowsIdx.push(r);
+  const colsIdx = []; const w = Math.max(0, ...C.map((row) => row?.length || 0)); for (let c = nRH; c < w; c++) if (rowsIdx.some((r) => C[r]?.[c]?.k === 'val')) colsIdx.push(c);
+  const label = (v) => (v == null ? '' : typeof v === 'number' ? numberToText(v) : String(v));
+  const cats = rowsIdx.map((r) => { const parts = []; for (let c = 0; c < nRH; c++) { const x = C[r]?.[c]; if (x && x.v != null && x.v !== '') parts.push(label(x.v)); } return parts.join(' - '); });
+  const series = colsIdx.map((c) => { const parts = []; for (let r = top; r <= hdr; r++) { const x = C[r]?.[c]; if (x && x.v != null && x.v !== '' && x.k !== 'corner' && x.k !== 'rowHdr' && x.k !== 'colHdr') parts.push(label(x.v)); } const vals = rowsIdx.map((r) => { const v = C[r]?.[c]?.v; return typeof v === 'number' ? v : null; }); return { name: parts.join(' - ') || (res.vals?.[0] ? (res.vals[0].name || 'Σύνολο') : 'Σύνολο'), vals }; });
+  return { cats, series, name: pv.name, numFmt: pv.values?.[0]?.numFmt || null };
+}
 export function resolve(wb, chart) {
+  if (chart.pivot) {
+    const d = pivotChartData(wb, chart) || { cats: [], series: [] }; const fmtV = d.numFmt;
+    const fmt = (v) => (typeof v !== 'number' ? (v == null ? '' : String(v)) : fmtV ? safeFormat(v, fmtV) : numberToText(+v.toPrecision(10)));
+    const series = d.series.map((s, i) => ({ ...s, color: chart.series?.[i]?.color, trend: chart.series?.[i]?.trend, kind: chart.type === 'combo' ? (i === d.series.length - 1 && d.series.length > 1 ? 'line' : 'col') : undefined, xs: isXY(chart.type) ? s.vals.map((_, k) => k + 1) : undefined }));
+    const title = chart.hideTitle ? '' : chart.title ?? (series.length === 1 ? 'Σύνολο' : '');
+    return { type: chart.type, title, series: isPie(chart.type) ? series.slice(0, 1) : series, cats: d.cats, opts: { ...(chart.opts || {}), fmt }, pivot: true };
+  }
   const series = []; let cats = []; let catFmt = null;
   chart.series.forEach((s, i) => {
     const val = readRef(wb, s.val); const nameR = readRef(wb, s.name); const cat = readRef(wb, s.cat);
     const vals = val.vals.map((v) => (typeof v === 'number' ? v : v === true ? 1 : v === false ? 0 : null));
-    const o = { name: nameR.vals.length ? textOf(nameR.vals[0]) : `Σειρά${i + 1}`, vals, kind: s.kind, axis: s.axis, color: s.color, fmtKey: numFmtOf(wb, val) };
+    const o = { name: nameR.vals.length ? textOf(nameR.vals[0]) : `Σειρά${i + 1}`, vals, kind: s.kind, axis: s.axis, color: s.color, fmtKey: numFmtOf(wb, val), trend: s.trend, pointColors: s.pointColors };
     if (isXY(chart.type)) { const xr = readRef(wb, s.x || s.cat); o.xs = xr.vals.length ? xr.vals.map((v) => (typeof v === 'number' ? v : null)) : vals.map((_, k) => k + 1); if (xr.vals.some((v) => typeof v !== 'number' && v != null)) o.xs = vals.map((_, k) => k + 1); o.xFmt = numFmtOf(wb, xr); if (chart.type === 'bubble') o.sizes = readRef(wb, s.size).vals.map((v) => (typeof v === 'number' ? v : null)); }
     if (!cats.length && cat.vals.length) { cats = cat.vals; catFmt = numFmtOf(wb, cat); }
     series.push(o);
@@ -78,7 +98,7 @@ export function fromRange(wb, si, g, type = 'colClustered', byRows = null) {
     const cat = headRow ? refText(wb, si, g.r1, dataC1, g.r1, g.c2) : null;
     for (let r = dataR1; r <= g.r2; r++) series.push({ name: headCol ? refText(wb, si, r, g.c1, r, g.c1) : `Σειρά${r - dataR1 + 1}`, cat, val: refText(wb, si, r, dataC1, r, g.c2) });
   }
-  if (isPie(type)) series.splice(1);
+  if (isPie(type) || ['waterfall', 'funnel', 'treemap', 'pareto', 'histogram'].includes(type)) series.splice(1);
   if (type === 'combo' && series.length > 1) { series.forEach((s, i) => { s.kind = i === series.length - 1 ? 'line' : 'col'; }); if (series.length === 2) series[1].axis = 'secondary'; }
   return { type, series, opts: { legend: isPie(type) || series.length > 1 ? 'right' : 'none', grid: true }, byRows: !inCols, source: refText(wb, si, g.r1, g.c1, g.r2, g.c2) };
 }

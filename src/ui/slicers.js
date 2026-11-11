@@ -9,6 +9,8 @@ import { readSource, fieldItems, itemKey, itemLabel, pivotAt } from '../core/piv
 import { commit, setSelected } from './pivots.js';
 import { setColumnFilter, columnTexts } from './data.js';
 import { MAX_ROWS, MAX_COLS } from '../engine/address.js';
+import { fromSerial, dateSerial } from '../engine/values.js';
+import { MONTH_NAMES } from '../core/pivot.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const snapSel = () => ({ ...S.sel, ranges: S.sel.ranges.map((x) => ({ ...x })) });
@@ -22,6 +24,7 @@ function findPivot(id) { for (let si = 0; si < S.wb.sheets.length; si++) { const
 const findTable = (name) => S.wb.tables.find((t) => t.name === name);
 /** Στοιχεία και επιλογή: { items:[{k, label}], sel:Set(k), ok } */
 function state(x) {
+  if (x.kind === 'timeline') return tlState(x);
   if (x.kind === 'table') {
     const t = findTable(x.table); if (!t) return { items: [], sel: new Set(), ok: false };
     const c = tableCol(t, x.field); if (c < 0) return { items: [], sel: new Set(), ok: false };
@@ -49,6 +52,44 @@ function applySel(x, keys) {
   commit('Αναλυτής', f.pv.id, (p) => setSelected(p, x.field, axis, items.filter((it) => keys.has(it.k)).map((it) => it.v), items), { si: f.si });
 }
 
+/* ---------- χρονολόγια (φίλτρο ημερομηνιών συγκεντρωτικού πίνακα) ---------- */
+export const TL_LEVELS = { years: 'ΕΤΗ', quarters: 'ΤΡΙΜΗΝΑ', months: 'ΜΗΝΕΣ', days: 'ΗΜΕΡΕΣ' };
+const MONTHS_FULL = ['Ιανουάριος', 'Φεβρουάριος', 'Μάρτιος', 'Απρίλιος', 'Μάιος', 'Ιούνιος', 'Ιούλιος', 'Αύγουστος', 'Σεπτέμβριος', 'Οκτώβριος', 'Νοέμβριος', 'Δεκέμβριος'];
+/** Περίοδοι από την ελάχιστη ως τη μέγιστη ημερομηνία: [{ from, to, label, group }] */
+export function tlPeriods(min, max, level) {
+  const out = []; if (!Number.isFinite(min) || !Number.isFinite(max)) return out; const a = fromSerial(min); const b = fromSerial(max);
+  if (level === 'years') for (let y = a.y; y <= b.y; y++) out.push({ from: dateSerial(y, 1, 1), to: dateSerial(y, 12, 31), label: String(y), group: '' });
+  else if (level === 'quarters') for (let y = a.y; y <= b.y; y++) for (let q = 1; q <= 4; q++) { const f = dateSerial(y, q * 3 - 2, 1); const t = dateSerial(y, q * 3 + 1, 1) - 1; if (t < dateSerial(a.y, Math.floor((a.m - 1) / 3) * 3 + 1, 1) || f > max) continue; out.push({ from: f, to: t, label: `Τ${q}`, group: String(y) }); }
+  else if (level === 'months') for (let y = a.y; y <= b.y; y++) for (let m = 1; m <= 12; m++) { const f = dateSerial(y, m, 1); const t = dateSerial(y, m + 1, 1) - 1; if (t < dateSerial(a.y, a.m, 1) || f > max) continue; out.push({ from: f, to: t, label: MONTH_NAMES[m - 1].toUpperCase(), group: String(y) }); }
+  else { if (max - min > 3660) max = min + 3660; for (let d = Math.floor(min); d <= max; d++) { const x = fromSerial(d); out.push({ from: d, to: d, label: String(x.d), group: `${MONTHS_FULL[x.m - 1]} ${x.y}` }); } }
+  return out;
+}
+function tlState(x) {
+  const f = findPivot(x.pivot); if (!f) return { ok: false, periods: [] };
+  const src = readSource(S.wb, f.pv.source); const i = src ? src.fields.indexOf(x.field) : -1; if (i < 0) return { ok: false, periods: [] };
+  let lo = Infinity; let hi = -Infinity; for (const r of src.recs) { const v = r[i]; if (typeof v === 'number') { if (v < lo) lo = v; if (v > hi) hi = v; } }
+  const periods = tlPeriods(Math.floor(lo), Math.floor(hi), x.level || 'months'); const d = f.pv.dateFilters?.[x.field];
+  return { ok: true, periods, from: d?.from, to: d?.to, filtered: !!d, sel: new Set(), items: [] };
+}
+const fmtDate = (n) => { const d = fromSerial(n); return `${d.d}/${d.m}/${d.y}`; };
+function tlRangeText(st) {
+  if (!st.filtered) return 'Όλες οι περίοδοι';
+  return st.from === st.to ? fmtDate(st.from) : `${fmtDate(st.from)} – ${fmtDate(st.to)}`;
+}
+function applyTimeline(x, from, to) {
+  const f = findPivot(x.pivot); if (!f) return;
+  commit('Χρονολόγιο', f.pv.id, (p) => { const df = { ...(p.dateFilters || {}) }; if (from == null) delete df[x.field]; else df[x.field] = { from: Math.min(from, to), to: Math.max(from, to) }; p.dateFilters = Object.keys(df).length ? df : undefined; }, { si: f.si });
+}
+function fillTimeline(el, x, st) {
+  el.querySelector('.sl-cap').textContent = x.caption || x.field; el.querySelector('[data-a=clear]').disabled = !st.filtered;
+  el.querySelector('.tl-range').textContent = tlRangeText(st); el.querySelector('.tl-level').value = x.level || 'months';
+  const box = el.querySelector('.sl-items'); if (!st.ok) { box.innerHTML = '<div class="fc-note">Η σύνδεση με την προέλευση χάθηκε.</div>'; return; }
+  const groups = []; for (const p of st.periods) { const g = groups[groups.length - 1]; if (g && g.name === p.group) g.items.push(p); else groups.push({ name: p.group, items: [p] }); }
+  const on = (p) => st.filtered && p.to >= st.from && p.from <= st.to;
+  box.innerHTML = `<div class="tl-strip">${groups.map((g) => `<div class="tl-grp"><div class="tl-gname">${esc(g.name)}</div><div class="tl-cells">${g.items.map((p) => `<div class="tl-cell${on(p) ? ' on' : ''}" data-from="${p.from}" data-to="${p.to}" title="${esc(fmtDate(p.from) + (p.to !== p.from ? ' – ' + fmtDate(p.to) : ''))}"><span>${esc(p.label)}</span><i></i></div>`).join('')}</div></div>`).join('')}</div>`;
+  const cur = box.querySelector('.tl-cell.on'); if (cur && !el.dataset.scrolled) { el.dataset.scrolled = '1'; box.scrollLeft = Math.max(0, cur.offsetLeft - 20); }
+}
+
 /* ---------- στρώση ---------- */
 function ensureLayer() { if (!layer) { layer = document.createElement('div'); layer.className = 'chart-layer slicer-layer'; $('#gridWrap').appendChild(layer); } return layer; }
 onAfterDraw(() => { if (S.wb) layout(); });
@@ -61,10 +102,10 @@ function layout() {
     if (e.el.parentElement !== L) L.appendChild(e.el);
     if (e.drag) continue;
     const rc = cellRect(Math.min(x.anchor.r, MAX_ROWS - 1), Math.min(x.anchor.c, MAX_COLS - 1));
-    Object.assign(e.el.style, { left: rc.x + (x.anchor.dx || 0) * z - V.hw + 'px', top: rc.y + (x.anchor.dy || 0) * z - V.hh + 'px', width: Math.max(90, x.w * z) + 'px', height: Math.max(60, x.h * z) + 'px', fontSize: 12 * z + 'px' });
+    Object.assign(e.el.style, { left: rc.x + (x.anchor.dx || 0) * z - V.hw + 'px', top: rc.y + (x.anchor.dy || 0) * z - V.hh + 'px', width: Math.max(90, x.w * z) + 'px', height: Math.max(60, x.h * z) + 'px', fontSize: 12 * z + 'px' }); e.el.classList.toggle('timeline', x.kind === 'timeline');
     e.el.classList.toggle('sel', selId === x.id);
-    const st = state(x); const key = `${ver}|${JSON.stringify(x)}|${[...st.sel].join('\u0001')}|${st.items.length}`;
-    if (e.key !== key) { e.key = key; fill(e.el, x, st); }
+    const st = state(x); const key = `${ver}|${JSON.stringify(x)}|${[...(st.sel || [])].join('\u0001')}|${(st.items || []).length}|${st.from}|${st.to}|${(st.periods || []).length}`;
+    if (e.key !== key) { e.key = key; if (x.kind === 'timeline') fillTimeline(e.el, x, st); else fill(e.el, x, st); }
   }
   for (const [id, e] of els) if (!keep.has(id)) { e.el.remove(); els.delete(id); }
 }
@@ -77,16 +118,23 @@ function fill(el, x, st) {
 }
 function make(id) {
   const el = document.createElement('div'); el.className = 'chart-box slicer'; el.dataset.id = id;
-  el.innerHTML = `<div class="sl-h"><span class="sl-cap"></span><button type="button" data-a="multi" title="Πολλαπλή επιλογή (Alt+S)">☰</button><button type="button" data-a="clear" title="Απαλοιφή φίλτρου (Alt+C)">✕</button></div><div class="sl-items"></div>` + ['nw', 'ne', 'se', 'sw', 'e', 'w', 'n', 's'].map((k) => `<span class="ch-h ch-${k}" data-h="${k}"></span>`).join('');
+  const isTl = slicers().find((s) => s.id === id)?.kind === 'timeline';
+  el.innerHTML = isTl ? `<div class="sl-h"><span class="sl-cap"></span><button type="button" data-a="clear" title="Απαλοιφή φίλτρου (Alt+C)">✕</button></div><div class="tl-bar"><span class="tl-range"></span><select class="tl-level">${Object.entries(TL_LEVELS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div><div class="sl-items tl-items"></div>` + ['nw', 'ne', 'se', 'sw', 'e', 'w'].map((k) => `<span class="ch-h ch-${k}" data-h="${k}"></span>`).join('') : `<div class="sl-h"><span class="sl-cap"></span><button type="button" data-a="multi" title="Πολλαπλή επιλογή (Alt+S)">☰</button><button type="button" data-a="clear" title="Απαλοιφή φίλτρου (Alt+C)">✕</button></div><div class="sl-items"></div>` + ['nw', 'ne', 'se', 'sw', 'e', 'w', 'n', 's'].map((k) => `<span class="ch-h ch-${k}" data-h="${k}"></span>`).join('');
   const e = { el, key: null };
   el.addEventListener('mousedown', (ev) => {
     const x = slicers().find((s) => s.id === id); if (!x) return;
+    if (x.kind === 'timeline') {
+      if (ev.target.closest('select')) { ev.stopPropagation(); return; }
+      const cell = ev.target.closest('.tl-cell'); if (cell && ev.button === 0) { ev.preventDefault(); ev.stopPropagation(); select(id); tlDrag(ev, x, el, cell); return; }
+      if (ev.target.closest('.tl-items')) { ev.stopPropagation(); return; } // κύλιση της λωρίδας
+    }
     const b = ev.target.closest('button'); if (b) { ev.preventDefault(); ev.stopPropagation(); select(id); return; }
     startDrag(ev, id, ev.target.dataset.h || 'move');
   });
   el.addEventListener('click', (ev) => {
     const x = slicers().find((s) => s.id === id); if (!x) return; const b = ev.target.closest('button'); if (!b) return;
     const st = state(x);
+    if (x.kind === 'timeline') { if (b.dataset.a === 'clear') applyTimeline(x, null); return; }
     if (b.dataset.a === 'multi') return update('Πολλαπλή επιλογή', (y) => { y.multi = !y.multi || undefined; });
     if (b.dataset.a === 'clear') return applySel(x, new Set(st.items.map((it) => it.k)));
     if (b.dataset.k != null) {
@@ -96,10 +144,32 @@ function make(id) {
       applySel(x, keys);
     }
   });
+  el.addEventListener('change', (ev) => { if (!ev.target.classList.contains('tl-level')) return; const v = ev.target.value; const prev = selId; selId = id; update('Επίπεδο χρονολογίου', (y) => { y.level = v; }); selId = prev; delete el.dataset.scrolled; });
   el.addEventListener('contextmenu', (ev) => { ev.preventDefault(); select(id); showMenu(ev.clientX, ev.clientY, [{ label: 'Ρυθμίσεις αναλυτή…', icon: 'settings', fn: settings }, { label: 'Απαλοιφή φίλτρου', icon: 'filter-x', fn: () => { const x = slicers().find((s) => s.id === id); const st = state(x); applySel(x, new Set(st.items.map((it) => it.k))); } }, '-', { label: 'Διαγραφή', icon: 'trash-2', fn: remove }]); });
   return e;
 }
 function select(id) { if (selId === id) return; selId = id; layout(); }
+function tlDrag(ev, x, el, cell0) {
+  const st = tlState(x); let a = +cell0.dataset.from; let b = +cell0.dataset.to;
+  if (ev.shiftKey && st.filtered) { a = Math.min(st.from, a); b = Math.max(st.to, b); }
+  const a0 = a; const b0 = b; const mark = () => el.querySelectorAll('.tl-cell').forEach((c) => c.classList.toggle('on', +c.dataset.to >= a && +c.dataset.from <= b));
+  mark();
+  const mv = (m) => { const c = document.elementFromPoint(m.clientX, m.clientY)?.closest('.tl-cell'); if (!c || !el.contains(c)) return; const f = +c.dataset.from; const t = +c.dataset.to; a = Math.min(a0, f); b = Math.max(b0, t); mark(); el.querySelector('.tl-range').textContent = tlRangeText({ filtered: true, from: a, to: b }); };
+  const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); applyTimeline(x, a, b); };
+  addEventListener('mousemove', mv); addEventListener('mouseup', up);
+}
+export async function insertTimeline() {
+  if (denied('objects')) return;
+  const pv = pivotAt(S.wb, S.si, S.sel.r, S.sel.c); if (!pv) { toast('Επιλέξτε ένα κελί μέσα σε συγκεντρωτικό πίνακα για να εισαγάγετε χρονολόγιο.'); return; }
+  const src = readSource(S.wb, pv.source); const dates = src ? src.fields.filter((f) => src.dates.has(f)) : [];
+  if (!dates.length) { toast('Ο συγκεντρωτικός πίνακας δεν έχει πεδία με ημερομηνίες (μορφή ημερομηνίας στην προέλευση).', 4000); return; }
+  const r = await dialog({ title: 'Εισαγωγή χρονολογίων', width: '320px', body: `<div class="fc-note">Πεδία ημερομηνίας:</div><div class="sl-pick">${dates.map((f, i) => `<label class="rad"><input type="checkbox" name="f${i}"${i === 0 ? ' checked' : ''}> ${esc(f)}</label>`).join('')}</div>` });
+  if (!r) return; const pick = dates.filter((_, i) => r['f' + i]); if (!pick.length) return;
+  const base = { r: pv.out ? pv.out.r2 + 2 : S.sel.r + 2, c: pv.out ? pv.out.c1 : S.sel.c };
+  const list = pick.map((f, i) => ({ id: newId(), kind: 'timeline', pivot: pv.id, field: f, level: 'months', anchor: { r: base.r, c: base.c, dx: 4, dy: 4 + i * 140 }, w: 420, h: 128 }));
+  S.doc.part('Εισαγωγή χρονολογίου', S.si, 'slicers', () => { sheet().slicers = [...(sheet().slicers || []), ...list]; }, snapSel());
+  selId = list[list.length - 1].id; render();
+}
 function startDrag(ev, id, mode) {
   if (ev.button !== 0) return; ev.preventDefault(); ev.stopPropagation(); select(id); $('#cellInput').focus({ preventScroll: true });
   const e = els.get(id); const z = S.zoom; const r0 = e.el.getBoundingClientRect();
@@ -123,7 +193,7 @@ document.addEventListener('keydown', (e) => {
   if (!selId || document.querySelector('dialog[open]') || /INPUT|SELECT/.test(document.activeElement?.tagName) && document.activeElement.id !== 'cellInput') return;
   if (e.key === 'Delete') { e.preventDefault(); e.stopImmediatePropagation(); remove(); }
   else if (e.key === 'Escape') { e.preventDefault(); select(null); }
-  else if (e.altKey && e.key.toLowerCase() === 'c') { e.preventDefault(); const x = slicers().find((s) => s.id === selId); const st = state(x); applySel(x, new Set(st.items.map((it) => it.k))); }
+  else if (e.altKey && e.key.toLowerCase() === 'c') { e.preventDefault(); const x = slicers().find((s) => s.id === selId); if (x?.kind === 'timeline') { applyTimeline(x, null); return; } const st = state(x); applySel(x, new Set(st.items.map((it) => it.k))); }
   else if (e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); update('Πολλαπλή επιλογή', (y) => { y.multi = !y.multi || undefined; }); }
 }, true);
 
@@ -150,4 +220,4 @@ export async function insertSlicer() {
   S.doc.part('Εισαγωγή αναλυτή', S.si, 'slicers', () => { sheet().slicers = [...(sheet().slicers || []), ...list]; }, snapSel());
   selId = list[list.length - 1].id; render();
 }
-Object.assign(commands, { insertSlicer });
+Object.assign(commands, { insertSlicer, insertTimeline });

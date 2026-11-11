@@ -159,7 +159,7 @@ function ensurePane() {
   pane.querySelector('.pv-q').addEventListener('input', (e) => { query = e.target.value.toLowerCase(); drawPane(true); });
   pane.addEventListener('change', (e) => {
     const cb = e.target.closest('input[data-f]'); if (!cb) return; const pv = current(); if (!pv) return; const f = cb.dataset.f;
-    if (cb.checked) commit('Προσθήκη πεδίου', pv.id, (p) => { const src = readSource(S.wb, p.source); placeField(p, f, src && isNumeric(src, f) ? 'values' : 'rows', null, null); });
+    if (cb.checked) commit('Προσθήκη πεδίου', pv.id, (p) => { const src = readSource(S.wb, p.source); const calc = (p.calcFields || []).some((c) => c.name === f); placeField(p, f, calc || (src && isNumeric(src, f)) ? 'values' : 'rows', null, null); });
     else commit('Κατάργηση πεδίου', pv.id, (p) => { detach(p, f); p.values = (p.values || []).filter((v) => v.field !== f); });
   });
   pane.addEventListener('mousedown', startDrag);
@@ -172,7 +172,7 @@ function drawPane(force) {
   if (!show) { paneFor = null; return; }
   const key = JSON.stringify(pv) + '|' + query + '|' + S.wb.sheets.length; if (!force && paneFor === key) return; paneFor = key;
   const src = readSource(S.wb, pv.source);
-  const fields = src ? src.fields : [];
+  const fields = src ? [...src.fields, ...(pv.calcFields || []).map((c) => c.name)] : [];
   P.querySelector('.pv-fields').innerHTML = fields.filter((f) => !query || f.toLowerCase().includes(query)).map((f) => `<div class="pv-field" data-field="${esc(f)}"><label><input type="checkbox" data-f="${esc(f)}"${inUse(pv, f) ? ' checked' : ''}> ${esc(f)}</label>${(pv.hidden?.[f]?.length || (pv.filters || []).some((x) => x.field === f && x.values)) ? '<i data-lucide="filter" class="pv-fi"></i>' : ''}</div>`).join('') || '<div class="fc-note">Η προέλευση δεδομένων δεν βρέθηκε.</div>';
   for (const [a] of AREAS) {
     const list = a === 'values' ? (pv.values || []).map((v) => valueLabel(v)) : areaList(pv, a);
@@ -400,7 +400,31 @@ export function deletePivots(list, si = S.si) {
   S.doc.part('Διαγραφή συγκεντρωτικού πίνακα', si, 'pivots', () => { for (const p of list) if (p.out) for (let r = p.out.r1; r <= p.out.r2; r++) for (let c = p.out.c1; c <= p.out.c2; c++) S.doc.put(si, r, c, null); sh.pivots = sh.pivots.filter((p) => !ids.has(p.id)); S.doc.capturePart(si, 'slicers'); sh.slicers = (sh.slicers || []).filter((x) => !(x.pivot && ids.has(x.pivot))); }, snapSel());
   done();
 }
+/* ---------- υπολογιζόμενα πεδία ---------- */
+async function calcFieldDialog() {
+  const pv = current(); if (!pv) return toast('Επιλέξτε ένα κελί μέσα σε συγκεντρωτικό πίνακα.');
+  const src = readSource(S.wb, pv.source); if (!src) return toast('Η προέλευση δεν είναι έγκυρη.');
+  const list = () => pv.calcFields || []; let action = null;
+  const q = (f) => (/^[\p{L}_][\p{L}\p{N}_]*$/u.test(f) ? f : `'${f}'`);
+  const r = await dialog({ title: 'Εισαγωγή υπολογιζόμενου πεδίου', width: '460px', ok: 'Προσθήκη / Ενημέρωση', cancel: 'Κλείσιμο',
+    body: `<label class="fld">Όνομα:<select name="pick" class="cf-pick"><option value="">(νέο πεδίο)</option>${list().map((c) => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('')}</select><input name="name" value="Πεδίο${list().length + 1}"></label><label class="fld">Τύπος:<input name="formula" value="= 0" spellcheck="false"></label>
+      <div class="fc-lbl">Πεδία (διπλό κλικ για εισαγωγή στον τύπο):</div><select class="cf-fields" size="7" style="width:100%">${src.fields.map((f) => `<option value="${esc(f)}">${esc(f)}</option>`).join('')}</select>
+      <div class="fc-note">Ο τύπος υπολογίζεται πάνω στα αθροίσματα των πεδίων (π.χ. <code>= 'Πωλήσεις' - 'Κόστος'</code> ή <code>= Ποσό * 0,24</code>).</div><button type="button" class="pbtn" data-a="del" style="align-self:flex-start">Διαγραφή</button>`,
+    onOpen: (d) => {
+      const nm = d.querySelector('[name=name]'); const fm = d.querySelector('[name=formula]'); const pick = d.querySelector('[name=pick]');
+      pick.addEventListener('change', () => { const c = list().find((x) => x.name === pick.value); nm.value = c ? c.name : `Πεδίο${list().length + 1}`; fm.value = c ? c.formula : '= 0'; });
+      d.querySelector('.cf-fields').addEventListener('dblclick', (e) => { const v = e.target.value; if (!v) return; const p0 = fm.selectionStart ?? fm.value.length; const ins = (fm.value.trim() === '= 0' || fm.value.trim() === '=0' ? '' : ' ') + q(v) + ' '; if (fm.value.trim() === '= 0' || fm.value.trim() === '=0') fm.value = '= ' + q(v) + ' '; else fm.value = fm.value.slice(0, p0) + ins + fm.value.slice(p0); fm.focus(); });
+      d.querySelector('[data-a=del]').addEventListener('click', () => { action = 'del'; d.querySelector('form').requestSubmit(); });
+    } });
+  if (!r) return; const name = r.name.trim();
+  if (action === 'del') { const nmx = r.pick || name; commit('Διαγραφή υπολογιζόμενου πεδίου', pv.id, (p) => { p.calcFields = (p.calcFields || []).filter((c) => c.name !== nmx); if (!p.calcFields.length) delete p.calcFields; p.values = (p.values || []).filter((v) => v.field !== nmx); }); return; }
+  if (!name) return toast('Δώστε όνομα στο πεδίο.'); if (src.fields.some((f) => f.toLowerCase() === name.toLowerCase())) return toast('Υπάρχει ήδη πεδίο με αυτό το όνομα στην προέλευση.');
+  const formula = r.formula.trim().startsWith('=') ? r.formula.trim() : '=' + r.formula.trim();
+  commit('Υπολογιζόμενο πεδίο', pv.id, (p) => { const L = (p.calcFields || []).filter((c) => c.name !== (r.pick || name)); L.push({ name, formula }); p.calcFields = L; if (r.pick && r.pick !== name) p.values = (p.values || []).map((v) => (v.field === r.pick ? { ...v, field: name } : v)); if (!(p.values || []).some((v) => v.field === name)) p.values = [...(p.values || []), { field: name, fn: 'sum' }]; });
+}
+
 Object.assign(commands, {
+  pivotCalcField: calcFieldDialog,
   insertPivot: insertPivotDialog, pivotRefresh: () => refreshPivot(), pivotRefreshAll: refreshAll, pivotSource: changeSource, pivotMove: movePivot,
   pivotFieldList: () => { paneOpen = !paneOpen; refresh(); },
   pivotFieldSettings: () => { const pv = current(); if (!pv) return; const q = activeValue(); if (q >= 0) return valueSettings(pv, q); const f = activeField(); if (f) return fieldSettings(pv, f); toast('Επιλέξτε ένα κελί του πεδίου στον συγκεντρωτικό πίνακα.'); },

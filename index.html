@@ -177,6 +177,7 @@
       <div class="group">
         <div class="row big-row">
           <button class="big" data-cmd="insertChartDialog" title="Προτεινόμενα γραφήματα"><i data-lucide="bar-chart-big"></i><span>Γραφήματα</span></button>
+          <button class="big" data-cmd="insertPivotChart" title="Συγκεντρωτικό γράφημα (από συγκεντρωτικό πίνακα)"><i data-lucide="chart-column-big"></i><span>Συγκεντρωτικό<br />γράφημα</span></button>
           <div class="col">
             <div class="row">
               <button class="btn" data-menu="chColMenu" title="Στήλες ή ράβδοι"><i data-lucide="bar-chart-3"></i><i data-lucide="chevron-down" class="dd"></i></button>
@@ -207,6 +208,7 @@
       <div class="group">
         <div class="row big-row">
           <button class="big" data-cmd="insertSlicer" title="Αναλυτής (slicer): φίλτρο με κουμπιά για συγκεντρωτικό πίνακα ή πίνακα"><i data-lucide="list-filter"></i><span>Αναλυτής</span></button>
+          <button class="big" data-cmd="insertTimeline" title="Χρονολόγιο: φίλτρο ημερομηνιών για συγκεντρωτικό πίνακα"><i data-lucide="calendar-range"></i><span>Χρονολόγιο</span></button>
         </div>
         <div class="glabel">Φίλτρα</div>
       </div>
@@ -467,8 +469,12 @@
         <div class="glabel">Ομάδα</div>
       </div>
       <div class="group">
-        <div class="row big-row"><button class="big" data-cmd="insertSlicer"><i data-lucide="list-filter"></i><span>Εισαγωγή<br />αναλυτή</span></button></div>
+        <div class="row big-row"><button class="big" data-cmd="insertSlicer"><i data-lucide="list-filter"></i><span>Εισαγωγή<br />αναλυτή</span></button><button class="big" data-cmd="insertTimeline"><i data-lucide="calendar-range"></i><span>Εισαγωγή<br />χρονολογίου</span></button></div>
         <div class="glabel">Φιλτράρισμα</div>
+      </div>
+      <div class="group">
+        <div class="row big-row"><button class="big" data-cmd="pivotCalcField" title="Υπολογιζόμενο πεδίο"><i data-lucide="calculator"></i><span>Υπολογιζόμενο<br />πεδίο</span></button><button class="big" data-cmd="insertPivotChart" title="Συγκεντρωτικό γράφημα"><i data-lucide="bar-chart-big"></i><span>Συγκεντρωτικό<br />γράφημα</span></button></div>
+        <div class="glabel">Υπολογισμοί και εργαλεία</div>
       </div>
       <div class="group">
         <div class="row big-row">
@@ -617,6 +623,7 @@
       <div class="group">
         <div class="col">
           <label class="tbl-name">Χρώματα: <select id="chPalette"><option value="office">Office</option><option value="green">Πράσινα</option><option value="warm">Θερμά</option><option value="mono">Μπλε μονόχρωμα</option><option value="gray">Γκρι</option></select></label>
+          <button class="btn" data-cmd="chartTrend"><i data-lucide="trending-up"></i> Γραμμή τάσης…</button>
           <button class="btn" data-cmd="chartDelete"><i data-lucide="trash-2"></i> Διαγραφή γραφήματος</button>
         </div>
         <div class="glabel">Στυλ</div>

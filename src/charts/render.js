@@ -1,4 +1,5 @@
 // Σχεδίαση γραφημάτων σε canvas (χωρίς εξωτερικές βιβλιοθήκες).
+import { EXTRA as EXTRA_T, drawExtra, fitTrend } from './extra.js';
 // Είσοδος: { type, title, series:[{ name, vals, xs, sizes, kind, axis, color }], cats, opts:{ legend, labels, grid, xTitle, yTitle, palette, fmt } }
 export const PALETTES = {
   office: ['#4472c4', '#ed7d31', '#a5a5a5', '#ffc000', '#5b9bd5', '#70ad47', '#264478', '#9e480e', '#636363', '#997300', '#255e91', '#43682b'],
@@ -17,7 +18,12 @@ export const CHART_TYPES = [
   ['scatter', 'Διασπορά', 'Διασπορά'], ['scatterLines', 'Διασπορά με γραμμές', 'Διασπορά'], ['bubble', 'Φυσαλίδες', 'Διασπορά'],
   ['radar', 'Ραντάρ', 'Ραντάρ'], ['radarFilled', 'Ραντάρ με γέμισμα', 'Ραντάρ'],
   ['combo', 'Συνδυασμός: στήλες και γραμμή', 'Συνδυασμός'],
+  ['histogram', 'Ιστόγραμμα', 'Στατιστικά'], ['pareto', 'Pareto', 'Στατιστικά'], ['boxWhisker', 'Πλαίσιο και απολήξεις', 'Στατιστικά'],
+  ['waterfall', 'Καταρράκτης', 'Καταρράκτης'], ['funnel', 'Χωνί', 'Καταρράκτης'],
+  ['treemap', 'Χάρτης δέντρου', 'Ιεραρχία'],
+  ['stockHLC', 'Μετοχές: Υψηλή–Χαμηλή–Κλείσιμο', 'Μετοχές'], ['stockOHLC', 'Μετοχές: Άνοιγμα–Υψηλή–Χαμηλή–Κλείσιμο', 'Μετοχές'],
 ];
+export { EXTRA } from './extra.js';
 export const isPie = (t) => t === 'pie' || t === 'doughnut';
 export const isXY = (t) => t === 'scatter' || t === 'scatterLines' || t === 'bubble';
 const isBar = (t) => t.startsWith('bar');
@@ -43,6 +49,12 @@ export function renderChart(ctx, W, H, ch, { selectedSeries = -1 } = {}) {
   let top = 8; let left = 8; let right = W - 8; let bottom = H - 8;
   // τίτλος
   if (ch.title) { ctx.fillStyle = '#404040'; ctx.font = font(15, true); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(ch.title, W / 2, top + 2, W - 20); top += 26; }
+  if (EXTRA_T.has(type)) {
+    const box = { left, top, right, bottom: bottom - (type === 'waterfall' || type === 'pareto' || (type === 'histogram' && false) ? 22 : 0) };
+    let leg = null; try { leg = drawExtra(ctx, box, { ...ch, series }, { pal, fmt, niceScale, o }); } catch (e) { console.warn(e); }
+    if (leg && (o.legend ?? 'bottom') !== 'none') { ctx.font = font(11.5); let x = W / 2 - leg.reduce((a, it) => a + ctx.measureText(it.label).width + 26, 0) / 2; for (const it of leg) { drawSwatch(ctx, it, x, bottom - 14, 10); ctx.fillStyle = '#404040'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(it.label, x + 14, bottom - 9); x += ctx.measureText(it.label).width + 26; } }
+    ctx.restore(); return;
+  }
   // υπόμνημα
   const legendItems = isPie(type) ? cats.map((c, i) => ({ label: String(c ?? ''), color: (series[0]?.pointColors?.[i]) || pal[i % pal.length] })) : series.map((s) => ({ label: String(s.name ?? ''), color: s.color, line: s.kind === 'line' || (!s.kind && /^line|scatterLines|radar$/.test(type)) }));
   const lp = o.legend ?? 'right';
@@ -159,6 +171,17 @@ export function renderChart(ctx, W, H, ch, { selectedSeries = -1 } = {}) {
       }
     });
   }
+  // γραμμές τάσης
+  if (!bar) series.forEach((s) => {
+    if (!s.trend) return; const xsx = xy ? s.xs || [] : s.vals.map((_, i) => i + 1); const fit = fitTrend(xsx, s.vals, s.trend); if (!fit) return;
+    const sc = s.axis === 'secondary' && y2S ? y2S : yS; const X = (xv) => (xy ? plot.l + ((xv - xS.min) / (xS.max - xS.min || 1)) * W2 : plot.l + (W2 / (n || 1)) * (xv - 0.5));
+    ctx.save(); ctx.strokeStyle = s.trend.color || s.color; ctx.lineWidth = 1.6; ctx.setLineDash?.([6, 4]); ctx.beginPath();
+    if (fit.moving) { const p = fit.moving; let st = false; for (let i = p - 1; i < s.vals.length; i++) { const w = s.vals.slice(i - p + 1, i + 1); if (w.some((v) => typeof v !== 'number')) { st = false; continue; } const m = w.reduce((a, v) => a + v, 0) / p; const x = X(xsx[i]); const y = vy(m, sc); if (st) ctx.lineTo(x, y); else { ctx.moveTo(x, y); st = true; } } }
+    else { const nums = xsx.filter((v) => typeof v === 'number'); const a = Math.min(...nums) - (s.trend.backward || 0); const b = Math.max(...nums) + (s.trend.forward || 0); const steps = 60; for (let k = 0; k <= steps; k++) { const xv = a + ((b - a) * k) / steps; const yv = fit.f(xv); if (!Number.isFinite(yv)) continue; const x = X(xv); const y = vy(yv, sc); if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); } }
+    ctx.stroke(); ctx.restore();
+    const txt = [s.trend.showEq && fit.eq, s.trend.showR2 && fit.r2 != null && `R² = ${(+fit.r2.toPrecision(4))}`].filter(Boolean);
+    if (txt.length) { ctx.font = font(10.5); ctx.fillStyle = '#404040'; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; txt.forEach((t, k) => ctx.fillText(t, plot.r - 4, plot.t + 4 + k * 14)); }
+  });
   ctx.restore();
   // ετικέτες δεδομένων
   ctx.font = font(10.5); ctx.fillStyle = '#404040';

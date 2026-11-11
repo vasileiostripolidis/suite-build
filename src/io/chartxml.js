@@ -20,7 +20,7 @@ function anchorXml(ch, colW, rowH) {
   return pt('from', from.c, from.dx, from.r, from.dy) + pt('to', c, x, r, y);
 }
 export function drawingXml(charts, colW, rowH, firstRid = 1, extra = '') {
-  return XML_HEAD + `<xdr:wsDr xmlns:xdr="${NS_XDR}" xmlns:a="${NS_A}">${charts.map((ch, i) => `<xdr:twoCellAnchor editAs="oneCell">${anchorXml(ch, colW, rowH)}<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${i + 2}" name="${esc('Γράφημα ' + (i + 1))}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="${NS_C}"><c:chart xmlns:c="${NS_C}" xmlns:r="${NS_R}" r:id="rId${firstRid + i}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`).join('')}${extra}</xdr:wsDr>`;
+  return XML_HEAD + `<xdr:wsDr xmlns:xdr="${NS_XDR}" xmlns:a="${NS_A}">${charts.map((ch, i) => CHARTEX_TYPES.has(ch.type) ? `<xdr:twoCellAnchor editAs="oneCell">${anchorXml(ch, colW, rowH)}${chartExFrame(i + 2, 'Γράφημα ' + (i + 1), 'rId' + (firstRid + i), ch.type)}<xdr:clientData/></xdr:twoCellAnchor>` : `<xdr:twoCellAnchor editAs="oneCell">${anchorXml(ch, colW, rowH)}<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${i + 2}" name="${esc('Γράφημα ' + (i + 1))}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="${NS_C}"><c:chart xmlns:c="${NS_C}" xmlns:r="${NS_R}" r:id="rId${firstRid + i}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`).join('')}${extra}</xdr:wsDr>`;
 }
 const rich = (t, size = 1400, b = true) => `<c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${size}" b="${b ? 1 : 0}"/></a:pPr><a:r><a:rPr lang="el-GR" sz="${size}" b="${b ? 1 : 0}"/><a:t>${esc(t)}</a:t></a:r></a:p></c:rich></c:tx>`;
 const titleXml = (t, size) => (t ? `<c:title>${rich(t, size)}<c:overlay val="0"/></c:title>` : '');
@@ -33,6 +33,7 @@ function cache(wb, ref, num) {
 const numericRef = (wb, ref) => readRef(wb, ref).vals.every((v) => v == null || typeof v === 'number');
 function dataRef(wb, el, ref, forceNum) {
   if (!ref) return '';
+  if (Array.isArray(ref)) { const num = forceNum || ref.every((v) => v == null || typeof v === 'number'); return num ? `<c:${el}><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val="${ref.length}"/>${ref.map((v, i) => (typeof v === 'number' ? `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>` : '')).join('')}</c:numLit></c:${el}>` : `<c:${el}><c:strLit><c:ptCount val="${ref.length}"/>${ref.map((v, i) => (v == null ? '' : `<c:pt idx="${i}"><c:v>${esc(v)}</c:v></c:pt>`)).join('')}</c:strLit></c:${el}>`; }
   if (!String(ref).startsWith('=')) return `<c:${el}><c:strLit><c:ptCount val="1"/><c:pt idx="0"><c:v>${esc(ref)}</c:v></c:pt></c:strLit></c:${el}>`;
   const num = forceNum || numericRef(wb, ref);
   return `<c:${el}>${num ? `<c:numRef><c:f>${esc(fref(ref))}</c:f>${cache(wb, ref, true)}</c:numRef>` : `<c:strRef><c:f>${esc(fref(ref))}</c:f>${cache(wb, ref, false)}</c:strRef>`}</c:${el}>`;
@@ -47,8 +48,12 @@ function serXml(wb, ch, s, i, kind) {
   const dPt = kind === 'pie' ? readRef(wb, s.val).vals.map((_, k) => `<c:dPt><c:idx val="${k}"/><c:bubble3D val="0"/><c:spPr><a:solidFill><a:srgbClr val="${hex(s.pointColors?.[k] || pal[k % pal.length])}"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr></c:dPt>`).join('') : '';
   const mk = (sym) => `<c:marker><c:symbol val="${sym}"/>${sym === 'none' ? '' : `<c:size val="5"/><c:spPr><a:solidFill><a:srgbClr val="${col}"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="${col}"/></a:solidFill></a:ln></c:spPr>`}</c:marker>`;
   const head = `<c:idx val="${i}"/><c:order val="${i}"/>${tx}${kind === 'pie' ? '' : sp}${kind === 'line' ? mk(ch.type === 'lineMarkers' || s.markers ? 'circle' : 'none') : kind === 'scatter' || kind === 'scatterLines' ? mk('circle') : kind === 'radar' ? mk('none') : ''}`;
-  if (kind === 'scatter' || kind === 'scatterLines' || kind === 'bubble') return `<c:ser>${head}${dataRef(wb, 'xVal', s.x || s.cat)}${dataRef(wb, 'yVal', s.val, true)}${kind === 'bubble' ? dataRef(wb, 'bubbleSize', s.size || s.val, true) + '<c:bubble3D val="0"/>' : '<c:smooth val="0"/>'}</c:ser>`;
-  return `<c:ser>${head}${kind === 'bar' ? '<c:invertIfNegative val="0"/>' : ''}${dPt}${dataRef(wb, 'cat', s.cat)}${dataRef(wb, 'val', s.val, true)}${kind === 'line' ? '<c:smooth val="0"/>' : ''}</c:ser>`;
+  if (kind === 'scatter' || kind === 'scatterLines' || kind === 'bubble') return `<c:ser>${head}${trendXml(s)}${dataRef(wb, 'xVal', s.x || s.cat)}${dataRef(wb, 'yVal', s.val, true)}${kind === 'bubble' ? dataRef(wb, 'bubbleSize', s.size || s.val, true) + '<c:bubble3D val="0"/>' : '<c:smooth val="0"/>'}</c:ser>`;
+  return `<c:ser>${head}${kind === 'bar' ? '<c:invertIfNegative val="0"/>' : ''}${dPt}${trendXml(s)}${dataRef(wb, 'cat', s.cat)}${dataRef(wb, 'val', s.val, true)}${kind === 'line' ? '<c:smooth val="0"/>' : ''}</c:ser>`;
+}
+function trendXml(s) {
+  const t = s.trend; if (!t) return '';
+  return `<c:trendline><c:spPr><a:ln w="19050" cap="rnd"><a:solidFill><a:srgbClr val="${hex(t.color || s.color || '595959')}"/></a:solidFill><a:prstDash val="sysDash"/></a:ln></c:spPr><c:trendlineType val="${t.type}"/>${t.type === 'poly' ? `<c:order val="${t.order || 2}"/>` : ''}${t.type === 'movingAvg' ? `<c:period val="${t.period || 2}"/>` : ''}${t.forward ? `<c:forward val="${t.forward}"/>` : ''}${t.backward ? `<c:backward val="${t.backward}"/>` : ''}<c:dispRSqr val="${t.showR2 ? 1 : 0}"/><c:dispEq val="${t.showEq ? 1 : 0}"/></c:trendline>`;
 }
 function dLbls(o, pie) {
   if (pie ? o.labels === false : !o.labels) return '';
@@ -83,6 +88,8 @@ export function chartXml(wb, ch, resolvedTitle) {
     plot = `<c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>${S.map((s, i) => serXml(wb, ch, s, i, t === 'scatterLines' ? 'scatterLines' : 'scatter')).join('')}${dLbls(o)}<c:axId val="${ids[0]}"/><c:axId val="${ids[1]}"/></c:scatterChart>` + axes(o, { catId: ids[0], valId: ids[1], xy: true });
   } else if (t.startsWith('radar')) {
     plot = `<c:radarChart><c:radarStyle val="${t === 'radarFilled' ? 'filled' : 'marker'}"/><c:varyColors val="0"/>${S.map((s, i) => serXml(wb, ch, s, i, t === 'radarFilled' ? 'area' : 'radar')).join('')}${dLbls(o)}<c:axId val="${ids[0]}"/><c:axId val="${ids[1]}"/></c:radarChart>` + axes(o, { catId: ids[0], valId: ids[1] });
+  } else if (t === 'stockHLC' || t === 'stockOHLC') {
+    plot = `<c:stockChart>${S.map((x, i) => `<c:ser><c:idx val="${i}"/><c:order val="${i}"/>${x.name == null ? '' : String(x.name).startsWith('=') ? `<c:tx><c:strRef><c:f>${esc(fref(x.name))}</c:f></c:strRef></c:tx>` : `<c:tx><c:v>${esc(x.name)}</c:v></c:tx>`}<c:spPr><a:ln w="19050"><a:noFill/></a:ln></c:spPr><c:marker><c:symbol val="${t === 'stockHLC' && i === 2 ? 'dot' : 'none'}"/>${t === 'stockHLC' && i === 2 ? '<c:size val="3"/>' : ''}</c:marker>${dataRef(wb, 'cat', x.cat)}${dataRef(wb, 'val', x.val, true)}<c:smooth val="0"/></c:ser>`).join('')}<c:hiLowLines><c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="404040"/></a:solidFill></a:ln></c:spPr></c:hiLowLines>${t === 'stockOHLC' ? '<c:upDownBars><c:gapWidth val="150"/><c:upBars><c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="404040"/></a:solidFill></a:ln></c:spPr></c:upBars><c:downBars><c:spPr><a:solidFill><a:srgbClr val="404040"/></a:solidFill></c:spPr></c:downBars></c:upDownBars>' : ''}<c:axId val="${ids[0]}"/><c:axId val="${ids[1]}"/></c:stockChart>` + axes(o, { catId: ids[0], valId: ids[1] });
   } else if (t === 'combo') {
     const idx = S.map((s, i) => [s, i]); const cols = idx.filter(([s]) => s.kind !== 'line'); const lines = idx.filter(([s]) => s.kind === 'line');
     const grp = (list, sec) => list.filter(([s]) => (s.axis === 'secondary') === sec);
@@ -128,6 +135,7 @@ export function readChartXml(root, warn) {
     else if (n === 'doughnutChart') { gt = 'doughnut'; kinds.add('pie'); }
     else if (n === 'scatterChart') { const st = vAttr(kid(g, 'scatterStyle')); const lines = kids(g, 'ser').some((s) => { const ln = kid(kid(s, 'spPr'), 'ln'); return !(ln && kid(ln, 'noFill')); }); gt = st === 'marker' || !lines ? 'scatter' : 'scatterLines'; kinds.add('xy'); }
     else if (n === 'bubbleChart') { gt = 'bubble'; kinds.add('xy'); }
+    else if (n === 'stockChart') { gt = kids(g, 'ser').length >= 4 || kid(g, 'upDownBars') ? 'stockOHLC' : 'stockHLC'; kinds.add('stock'); }
     else if (n === 'radarChart') { gt = vAttr(kid(g, 'radarStyle')) === 'filled' ? 'radarFilled' : 'radar'; kinds.add('radar'); }
     else { warn('type'); continue; }
     const axIds = kids(g, 'axId').map(vAttr); const sec = valAxes.length > 1 && axIds.includes(valAxes[1]?.c.find((x) => x.n === 'axId')?.a.val);
@@ -137,13 +145,14 @@ export function readChartXml(root, warn) {
       const fill = find(kid(s, 'spPr') || { c: [] }, 'srgbClr'); if (fill?.a.val) o.color = '#' + fill.a.val.toLowerCase();
       if (gt.startsWith('line')) o.kind = 'line'; else if (gt.startsWith('col')) o.kind = 'col';
       if (sec) o.axis = 'secondary';
+      const tl = kid(s, 'trendline'); if (tl) { const tt = vAttr(kid(tl, 'trendlineType')) || 'linear'; o.trend = { type: tt }; const ord = vAttr(kid(tl, 'order')); const per = vAttr(kid(tl, 'period')); if (tt === 'poly' && ord) o.trend.order = +ord; if (tt === 'movingAvg' && per) o.trend.period = +per; const fw = vAttr(kid(tl, 'forward')); const bw = vAttr(kid(tl, 'backward')); if (+fw) o.trend.forward = +fw; if (+bw) o.trend.backward = +bw; if (vAttr(kid(tl, 'dispEq')) === '1') o.trend.showEq = true; if (vAttr(kid(tl, 'dispRSqr')) === '1') o.trend.showR2 = true; }
       if (o.val == null) continue; if (o.name == null) delete o.name;
       series.push({ ...o, _gt: gt });
     }
     type = type || gt;
   }
   if (!series.length) return null;
-  const isCombo = kinds.size > 1 && [...kinds].every((k) => k === 'col' || k === 'line');
+  const isCombo = kinds.size > 1 && [...kinds].every((k) => k === 'col' || k === 'line'); if (kinds.has('stock')) type = series.length >= 4 ? 'stockOHLC' : 'stockHLC';
   if (isCombo) type = 'combo';
   for (const s of series) { if (!isCombo) { delete s.kind; delete s.axis; } delete s._gt; }
   const ch = { type, series, opts: {} };
@@ -158,7 +167,7 @@ export function readChartXml(root, warn) {
   const axTitle = (ax) => { const te = kid(ax, 'title'); if (!te) return undefined; const ts = []; const walk = (e) => { for (const x of e.c) if (typeof x === 'object') { if (x.n === 't') ts.push(text(x)); else walk(x); } }; walk(te); return ts.join('') || undefined; };
   const cx = kid(plot, 'catAx') || (isXY(type) ? valAxes.find((a) => vAttr(kid(a, 'axPos')) === 'b') : null); const vy = isXY(type) ? valAxes.find((a) => vAttr(kid(a, 'axPos')) !== 'b') : va;
   if (cx) { const x = axTitle(cx); if (x) ch.opts.xTitle = x; } if (vy) { const y = axTitle(vy); if (y) ch.opts.yTitle = y; }
-  if (find(plot, 'trendline') || find(plot, 'errBars')) warn('extras');
+  if (find(plot, 'errBars')) warn('extras');
   return ch;
 }
 /** Θέση από το twoCellAnchor (σε κελιά και px). */
@@ -179,4 +188,61 @@ export function readSparklines(sheetRoot, color) {
     out.push({ type: g.a.type || 'line', color: cl('colorSeries') || '#376092', negColor: cl('colorNegative') || '#d00000', markers: g.a.markers === '1' || undefined, high: g.a.high === '1' || undefined, low: g.a.low === '1' || undefined, items });
   }
   return out;
+}
+
+/* ======================= Νέοι τύποι γραφημάτων (chartex, Excel 2016+) ======================= */
+export const NS_CX = 'http://schemas.microsoft.com/office/drawing/2014/chartex';
+export const CHARTEX_TYPES = new Set(['waterfall', 'histogram', 'pareto', 'boxWhisker', 'treemap', 'funnel']);
+const LAYOUT = { waterfall: 'waterfall', histogram: 'clusteredColumn', pareto: 'clusteredColumn', boxWhisker: 'boxWhisker', treemap: 'treemap', funnel: 'funnel' };
+const guidish = (i) => `{${(0x10000000 + i).toString(16).toUpperCase()}-0000-4000-8000-${String(100000000000 + i).padStart(12, '0')}}`;
+export function chartExXml(wb, ch, title) {
+  const S = ch.series || []; const t = ch.type;
+  const strDim = (ref) => { const r = readRef(wb, ref); return `<cx:strDim type="cat"><cx:f>${esc(fref(ref))}</cx:f><cx:lvl ptCount="${r.vals.length}">${r.vals.map((v, i) => `<cx:pt idx="${i}">${esc(v ?? '')}</cx:pt>`).join('')}</cx:lvl></cx:strDim>`; };
+  const numDim = (ref) => { const r = readRef(wb, ref); return `<cx:numDim type="val"><cx:f>${esc(fref(ref))}</cx:f><cx:lvl ptCount="${r.vals.length}" formatCode="General">${r.vals.map((v, i) => (typeof v === 'number' ? `<cx:pt idx="${i}">${v}</cx:pt>` : '')).join('')}</cx:lvl></cx:numDim>`; };
+  const list = t === 'boxWhisker' ? S : S.slice(0, 1);
+  const data = list.map((s, i) => `<cx:data id="${i}">${s.cat && t !== 'histogram' && t !== 'boxWhisker' ? strDim(s.cat) : ''}${numDim(s.val)}</cx:data>`).join('');
+  const tx = (s) => (s.name == null ? '' : String(s.name).startsWith('=') ? `<cx:tx><cx:txData><cx:f>${esc(fref(s.name))}</cx:f><cx:v>${esc(readRef(wb, s.name).vals[0] ?? '')}</cx:v></cx:txData></cx:tx>` : `<cx:tx><cx:txData><cx:v>${esc(s.name)}</cx:v></cx:txData></cx:tx>`);
+  const o = ch.opts || {};
+  const layoutPr = (s) => {
+    if (t === 'waterfall') { const cats = s.cat ? readRef(wb, s.cat).vals : []; const tot = (o.totals || cats.map((c, i) => (/σύνολο|total|υπόλοιπο/i.test(String(c)) ? i : -1)).filter((i) => i >= 0)); return `<cx:layoutPr>${tot.length ? `<cx:subtotals>${tot.map((i) => `<cx:idx val="${i}"/>`).join('')}</cx:subtotals>` : ''}</cx:layoutPr>`; }
+    if (t === 'histogram' || (t === 'pareto' && !s.cat)) return `<cx:layoutPr><cx:binning intervalClosed="r">${o.binWidth ? `<cx:binSize val="${o.binWidth}"/>` : o.bins ? `<cx:binCount val="${o.bins}"/>` : ''}</cx:binning></cx:layoutPr>`;
+    if (t === 'pareto') return '<cx:layoutPr><cx:aggregation/></cx:layoutPr>';
+    if (t === 'boxWhisker') return '<cx:layoutPr><cx:visibility meanLine="0" meanMarker="1" nonoutliers="0" outliers="1"/><cx:statistics quartileMethod="exclusive"/></cx:layoutPr>';
+    if (t === 'treemap') return '<cx:layoutPr><cx:parentLabelLayout val="overlapping"/></cx:layoutPr>';
+    return '';
+  };
+  let series = list.map((s, i) => `<cx:series layoutId="${LAYOUT[t]}" uniqueId="${guidish(i)}">${tx(s)}${o.labels !== false && (t === 'waterfall' || t === 'funnel' || t === 'treemap') ? '<cx:dataLabels pos="outEnd"><cx:visibility seriesName="0" categoryName="0" value="1"/></cx:dataLabels>' : ''}<cx:dataId val="${i}"/>${layoutPr(s)}</cx:series>`).join('');
+  if (t === 'pareto') series += `<cx:series layoutId="paretoLine" ownerIdx="0" uniqueId="${guidish(9)}"><cx:axisId val="2"/></cx:series>`;
+  const axes = t === 'treemap' ? '' : t === 'funnel' ? '<cx:axis id="0"><cx:catScaling gapWidth="0.06"/><cx:tickLabels/></cx:axis>' : `<cx:axis id="0"><cx:catScaling gapWidth="${t === 'histogram' || (t === 'pareto' && !S[0]?.cat) ? 0 : 0.5}"/><cx:tickLabels/></cx:axis><cx:axis id="1"><cx:valScaling/><cx:majorGridlines/><cx:tickLabels/></cx:axis>${t === 'pareto' ? '<cx:axis id="2"><cx:valScaling max="1" min="0"/><cx:units unit="percentage"/><cx:tickLabels/></cx:axis>' : ''}`;
+  const ttl = title ? `<cx:title pos="t" align="ctr" overlay="0"><cx:tx><cx:txData><cx:v>${esc(title)}</cx:v></cx:txData></cx:tx></cx:title>` : '';
+  const legend = (o.legend && o.legend !== 'none') || t === 'boxWhisker' || t === 'pareto' ? `<cx:legend pos="${{ right: 'r', left: 'l', top: 't', bottom: 'b' }[o.legend] || 't'}" align="ctr" overlay="0"/>` : '';
+  return XML_HEAD + `<cx:chartSpace xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:cx="${NS_CX}"><cx:chartData>${data}</cx:chartData><cx:chart>${ttl}<cx:plotArea><cx:plotAreaRegion>${series}</cx:plotAreaRegion>${axes}</cx:plotArea>${legend}</cx:chart></cx:chartSpace>`;
+}
+/** Πλαίσιο γραφήματος chartex στο σχέδιο (με εναλλακτικό περιεχόμενο για παλιά προγράμματα). */
+export function chartExFrame(id, name, rid, t) {
+  const req = t === 'funnel' ? ['cx2', 'http://schemas.microsoft.com/office/drawing/2015/10/21/chartex'] : ['cx1', 'http://schemas.microsoft.com/office/drawing/2015/9/8/chartex'];
+  return `<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:${req[0]}="${req[1]}" Requires="${req[0]}"><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${id}" name="${esc(name)}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="${NS_CX}"><cx:chart xmlns:cx="${NS_CX}" xmlns:r="${NS_R}" r:id="${rid}"/></a:graphicData></a:graphic></xdr:graphicFrame></mc:Choice><mc:Fallback><xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="${id}" name="${esc(name)}"/><xdr:cNvSpPr><a:spLocks noTextEdit="1"/></xdr:cNvSpPr></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="4572000" cy="2743200"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:prstClr val="white"/></a:solidFill><a:ln w="1"><a:solidFill><a:prstClr val="green"/></a:solidFill></a:ln></xdr:spPr><xdr:txBody><a:bodyPr vertOverflow="clip" horzOverflow="clip"/><a:lstStyle/><a:p><a:r><a:rPr lang="el-GR" sz="1100"/><a:t>Αυτό το γράφημα δεν είναι διαθέσιμο στην έκδοσή σας του Excel.</a:t></a:r></a:p></xdr:txBody></xdr:sp></mc:Fallback></mc:AlternateContent>`;
+}
+export function readChartExXml(root) {
+  const plot = find(root, 'plotAreaRegion'); if (!plot) return null; const sers = kids(plot, 'series'); if (!sers.length) return null;
+  const lay = sers[0].a.layoutId; const hasPareto = sers.some((x) => x.a.layoutId === 'paretoLine');
+  const data = new Map(kids(find(root, 'chartData'), 'data').map((d) => [d.a.id, d]));
+  const fOf = (d, tag) => { const e = kids(d, tag)[0]; const f = e && kid(e, 'f'); return f ? '=' + text(f) : null; };
+  let type = { waterfall: 'waterfall', boxWhisker: 'boxWhisker', treemap: 'treemap', sunburst: 'treemap', funnel: 'funnel', regionMap: null }[lay] || (lay === 'clusteredColumn' ? (hasPareto ? 'pareto' : 'histogram') : null);
+  if (!type) return null;
+  const series = [];
+  for (const s of sers) {
+    if (s.a.layoutId === 'paretoLine') continue; const d = data.get(kid(s, 'dataId')?.a.val); if (!d) continue;
+    const o = { val: fOf(d, 'numDim') }; const c = fOf(d, 'strDim'); if (c) o.cat = c;
+    const txf = find(kid(s, 'tx') || { c: [] }, 'f'); const txv = find(kid(s, 'tx') || { c: [] }, 'v'); if (txf) o.name = '=' + text(txf); else if (txv) o.name = text(txv);
+    if (o.val) series.push(o);
+  }
+  if (!series.length) return null;
+  const ch = { type, series, opts: {} };
+  const tv = find(kid(find(root, 'chart'), 'title') || { c: [] }, 'v'); if (tv) ch.title = text(tv); else ch.hideTitle = series.length > 1;
+  const st = find(sers[0], 'subtotals'); if (st) ch.opts.totals = kids(st, 'idx').map((x) => +x.a.val);
+  const bs = find(sers[0], 'binSize'); const bc = find(sers[0], 'binCount'); if (bs) ch.opts.binWidth = +bs.a.val; if (bc) ch.opts.bins = +bc.a.val;
+  ch.opts.legend = find(root, 'legend') ? { r: 'right', l: 'left', t: 'top', b: 'bottom' }[find(root, 'legend').a.pos || 't'] : 'none';
+  if (type === 'pareto' && !series[0].cat) { /* Pareto με κάδους: όπως στο ιστόγραμμα */ }
+  return ch;
 }

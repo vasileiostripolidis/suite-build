@@ -9,6 +9,7 @@ node tests/ui/interaction.mjs
 node tests/ui/suite.mjs      # εμφάνιση σουίτας, πρότυπα, Claude, σχόλια
 node tests/ui/shapes.mjs     # εικόνες, σχήματα, SmartArt, στοιχεία ελέγχου
 node tests/ui/analysis.mjs   # διάρθρωση, μερικά σύνολα, Flash, πίνακες δεδομένων, σενάρια, Επίλυση
+node tests/ui/charts2.mjs    # νέα γραφήματα, γραμμές τάσης, συγκεντρωτικά γραφήματα, χρονολόγια, υπολογιζόμενα πεδία
 ```
 
 Χρειάζονται `puppeteer-core` και Chrome στο `/usr/bin/google-chrome` (δεν μπαίνουν στις εξαρτήσεις της εφαρμογής).

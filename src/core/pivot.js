@@ -5,11 +5,11 @@
 //   rows:[πεδία], cols:[πεδία], filters:[{field, values:null|[τιμές]}],
 //   values:[{field, fn, name, show, numFmt}],
 //   hidden:{πεδίο:[στοιχεία που κρύβονται]}, sort:{πεδίο:'asc'|'desc'},
-//   groups:{πεδίο:{by:'years'|'quarters'|'months'} | {start,end,step}},
+//   groups:{πεδίο:{by:'years'|'quarters'|'months'} | {start,end,step}}, dateFilters:{πεδίο:{from,to}} (χρονολόγιο, σειριακές ημερομηνίες),
 //   opts:{layout:'compact'|'tabular', subtotals, grandRows, grandCols, style, rowHeaders, colHeaders, bandRows, emptyText},
 //   out:{r1,c1,r2,c2} (περιοχή εξόδου) }
 import { parse } from '../engine/parser.js';
-import { isRef, isErr, compare, fromSerial } from '../engine/values.js';
+import { isRef, isErr, compare, fromSerial, ERR_BY_CODE } from '../engine/values.js';
 import { key, MAX_COLS } from '../engine/address.js';
 import { intern } from './styles.js';
 
@@ -85,6 +85,19 @@ export function fieldItems(src, field, pv) {
   return [...m.values()].sort((a, b) => sortCmp(a.s, b.s));
 }
 
+/* ---------- υπολογιζόμενα πεδία ---------- */
+// { name, formula: "= 'Ποσό' * 0,24" }: ο τύπος εφαρμόζεται στα αθροίσματα των πεδίων (όπως στο Excel).
+const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Πεδία της προέλευσης που αναφέρει ο τύπος (με τη σειρά που εμφανίζονται στο src.fields). */
+export function calcRefs(formula, fields) { const f = String(formula || ''); return fields.filter((n) => new RegExp(`'${reEsc(n)}'|(^|[^\\p{L}\\p{N}_'])${reEsc(n)}(?![\\p{L}\\p{N}_])`, 'iu').test(f)); }
+/** Αντικατάσταση των πεδίων με αριθμούς και υπολογισμός με τη μηχανή τύπων. */
+export function evalCalc(wb, calc, sums) {
+  let f = String(calc.formula || '').replace(/^\s*=/, '');
+  const order = calc.refs.map((n, i) => [n, i]).sort((a, b) => b[0].length - a[0].length);
+  for (const [n, i] of order) { const num = `(${+(sums[i] ?? 0)})`; f = f.replace(new RegExp(`'${reEsc(n)}'`, 'giu'), num).replace(new RegExp(`(^|[^\\p{L}\\p{N}_])${reEsc(n)}(?![\\p{L}\\p{N}_])`, 'giu'), (m, pre) => pre + num); }
+  try { const v = wb.ev.eval(parse(f), { ev: wb.ev, wb, si: 0, r: 0, c: 0, scope: null }); return isRef(v) ? null : v; } catch { return ERR_BY_CODE['#NAME?']; }
+}
+
 /* ---------- αθροιστές ---------- */
 const newAcc = () => ({ cnt: 0, n: 0, sum: 0, sq: 0, prod: 1, min: Infinity, max: -Infinity });
 function addAcc(a, x) {
@@ -116,7 +129,8 @@ export function computePivot(wb, pv) {
   if (!src.fields.length) return { error: 'Η περιοχή προέλευσης δεν έχει στήλες.' };
   const fi = (f) => src.fields.indexOf(f);
   const rows = (pv.rows || []).filter((f) => fi(f) >= 0); const cols = (pv.cols || []).filter((f) => fi(f) >= 0);
-  const vals = (pv.values || []).filter((v) => fi(v.field) >= 0);
+  const calcs = new Map((pv.calcFields || []).map((c) => [c.name, { ...c, refs: calcRefs(c.formula, src.fields) }]));
+  const vals = (pv.values || []).filter((v) => fi(v.field) >= 0 || calcs.has(v.field));
   const o = { layout: 'compact', subtotals: true, grandRows: true, grandCols: true, rowHeaders: true, colHeaders: true, ...(pv.opts || {}) };
   const compact = o.layout !== 'tabular';
   const groupers = {}; for (const f of src.fields) groupers[f] = grouper(pv.groups?.[f]);
@@ -125,7 +139,8 @@ export function computePivot(wb, pv) {
   // φίλτρα: κρυμμένα στοιχεία + φίλτρα αναφοράς (επιτρεπόμενα στοιχεία)
   const hide = []; for (const [f, list] of Object.entries(pv.hidden || {})) if (fi(f) >= 0 && list?.length) hide.push([f, new Set(list.map(itemKey))]);
   const allow = []; for (const flt of pv.filters || []) if (fi(flt.field) >= 0 && flt.values) allow.push([flt.field, new Set(flt.values.map(itemKey))]);
-  const recs = src.recs.filter((r) => hide.every(([f, s]) => !s.has(itemOf(r, f).k)) && allow.every(([f, s]) => s.has(itemOf(r, f).k)));
+  const dfs = Object.entries(pv.dateFilters || {}).filter(([f, d]) => fi(f) >= 0 && d && (d.from != null || d.to != null)).map(([f, d]) => [fi(f), d.from ?? -Infinity, d.to ?? Infinity]);
+  const recs = src.recs.filter((r) => hide.every(([f, s]) => !s.has(itemOf(r, f).k)) && allow.every(([f, s]) => s.has(itemOf(r, f).k)) && dfs.every(([i, a, b]) => typeof r[i] === 'number' && r[i] >= a && r[i] < b + 1));
 
   // συσσώρευση για κάθε πρόθεμα διαδρομής γραμμών × στηλών
   const acc = new Map(); const nodes = { row: new Map(), col: new Map() };
@@ -138,12 +153,12 @@ export function computePivot(wb, pv) {
       const rk = rp.slice(0, i).map((x) => x.k).join('\u0001');
       for (let j = 0; j <= cp.length; j++) {
         const ck = cp.slice(0, j).map((x) => x.k).join('\u0001'); const id = rk + '\u0002' + ck;
-        let a = acc.get(id); if (!a) acc.set(id, (a = vals.map(newAcc)));
-        vals.forEach((v, q) => addAcc(a[q], rec[fi(v.field)]));
+        let a = acc.get(id); if (!a) acc.set(id, (a = vals.map((v) => (calcs.has(v.field) ? { calc: calcs.get(v.field), subs: calcs.get(v.field).refs.map(newAcc) } : newAcc()))));
+        vals.forEach((v, q) => { if (a[q].calc) a[q].calc.refs.forEach((f, ri) => addAcc(a[q].subs[ri], rec[fi(f)])); else addAcc(a[q], rec[fi(v.field)]); });
       }
     }
   }
-  const value = (rpath, cpath, q) => { const a = acc.get(rpath.join('\u0001') + '\u0002' + cpath.join('\u0001')); return a ? finish(a[q], vals[q].fn || 'sum') : null; };
+  const value = (rpath, cpath, q) => { const a = acc.get(rpath.join('\u0001') + '\u0002' + cpath.join('\u0001')); if (!a) return null; if (a[q].calc) return evalCalc(wb, a[q].calc, a[q].subs.map((x) => x.sum)); return finish(a[q], vals[q].fn || 'sum'); };
   const children = (axis, path, field) => { const m = nodes[axis].get(path.join('\u0001')); if (!m) return []; const arr = [...m.values()].sort((a, b) => sortCmp(a.s, b.s)); return pv.sort?.[field] === 'desc' ? arr.reverse() : arr; };
 
   // γραμμές: [{ t:'item'|'group'|'sub'|'grand', path:[κλειδιά], items:[στοιχεία], d }]

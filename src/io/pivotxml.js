@@ -1,7 +1,7 @@
 // Συγκεντρωτικοί πίνακες σε .xlsx: pivotCacheDefinition (+ records) και pivotTableDefinition.
 // Γράφεται πλήρης κρυφή μνήμη (cache) με τις εγγραφές, και refreshOnLoad="1" ώστε το Excel να ξαναχτίσει τη διάταξη.
 // Οι αναλυτές (slicers) αποθηκεύονται ως προσαρμοσμένη ιδιότητα εγγράφου (το Excel τους αγνοεί, το XLS τους διαβάζει).
-import { tag, esc, kids, kid, parseXML, XML_HEAD } from './xml.js';
+import { tag, esc, kids, kid, find, parseXML, XML_HEAD } from './xml.js';
 import { readSource, computePivot, writePivot, fieldItems, itemKey, valueLabel, MONTH_NAMES } from '../core/pivot.js';
 import { fromSerial, isErr, dateSerial, ERR_BY_CODE } from '../engine/values.js';
 import { colName, parseRange, quoteSheet } from '../engine/address.js';
@@ -84,6 +84,9 @@ export function writePivotParts(wb, { fmtIdOf } = {}) {
         const items = fieldItems(src, f, null); shared[i] = items;
         return `<cacheField name="${esc(f)}" numFmtId="${isDate ? 14 : 0}">${tag('sharedItems', { ...sharedAttrs(vals, isDate), count: items.length }, items.map((it) => itemXml(it.v, isDate)).join(''))}</cacheField>`;
       });
+      const calcs = (pv.calcFields || []).filter((c) => c.name && !src.fields.includes(c.name));
+      for (const c of calcs) cacheFields.push(`<cacheField name="${esc(c.name)}" numFmtId="0" formula="${esc(String(c.formula || '').replace(/^\s*=\s*/, '')).replace(/"/g, '&quot;')}" databaseField="0"/>`);
+      const allNames = [...src.fields, ...calcs.map((c) => c.name)];
       const idx = shared.map((items) => (items ? new Map(items.map((it, k) => [it.k, k])) : null));
       const recs = src.recs.map((r) => `<r>${r.map((v, i) => (idx[i] ? `<x v="${idx[i].get(itemKey(v)) ?? 0}"/>` : itemXml(v, src.dates.has(src.fields[i])))).join('')}</r>`).join('');
       const recPath = `xl/pivotCache/pivotCacheRecords${n}.xml`; const defPath = `xl/pivotCache/pivotCacheDefinition${n}.xml`;
@@ -95,7 +98,8 @@ export function writePivotParts(wb, { fmtIdOf } = {}) {
 
       // ορισμός πίνακα
       const o = pv.opts || {}; const tabular = o.layout === 'tabular';
-      const pfs = src.fields.map((f, i) => {
+      const pfs = allNames.map((f, i) => {
+        if (i >= src.fields.length) return tag('pivotField', { dataField: (pv.values || []).some((v) => v.field === f) ? 1 : null, dragToRow: 0, dragToCol: 0, dragToPage: 0, showAll: 0, defaultSubtotal: 0 });
         const axis = axisOf(f); const isData = (pv.values || []).some((v) => v.field === f);
         const a = { axis, dataField: isData ? 1 : null, compact: tabular ? 0 : null, outline: tabular ? 0 : null, showAll: 0, defaultSubtotal: axis && o.subtotals === false ? 0 : null, sortType: pv.sort?.[f] === 'desc' ? 'descending' : null };
         const labels = groups[i] || shared[i]?.map((it) => it.v);
@@ -106,7 +110,7 @@ export function writePivotParts(wb, { fmtIdOf } = {}) {
         if (a.defaultSubtotal !== 0) its.push('<item t="default"/>');
         return tag('pivotField', a, `<items count="${its.length}">${its.join('')}</items>`);
       });
-      const fi = (f) => src.fields.indexOf(f); const multiV = (pv.values || []).length > 1;
+      const fi = (f) => allNames.indexOf(f); const multiV = (pv.values || []).length > 1;
       const rowF = (pv.rows || []).map(fi).filter((i) => i >= 0); const colF = (pv.cols || []).map(fi).filter((i) => i >= 0); if (multiV) colF.push(-2);
       const pages = (pv.filters || []).filter((f) => fi(f.field) >= 0).map((f) => { const labels = groups[fi(f.field)] || shared[fi(f.field)]?.map((it) => it.v) || []; const one = f.values?.length === 1 ? labels.findIndex((l) => itemKey(l) === itemKey(f.values[0])) : -1; return tag('pageField', { fld: fi(f.field), item: one >= 0 ? one : null, hier: -1 }); });
       const datas = (pv.values || []).filter((v) => fi(v.field) >= 0).map((v) => {
@@ -121,7 +125,7 @@ export function writePivotParts(wb, { fmtIdOf } = {}) {
       const xml = XML_HEAD + tag('pivotTableDefinition', {
         xmlns: NS, name: pv.name, cacheId, applyNumberFormats: 0, applyBorderFormats: 0, applyFontFormats: 0, applyPatternFormats: 0, applyAlignmentFormats: 0, applyWidthHeightFormats: 1, dataCaption: 'Τιμές', updatedVersion: 6, minRefreshableVersion: 3, useAutoFormatting: 1, itemPrintTitles: 1, createdVersion: 6, indent: 0,
         compact: tabular ? 0 : null, compactData: tabular ? 0 : null, outline: 1, outlineData: 1, multipleFieldFilters: 0, rowGrandTotals: o.grandRows === false ? 0 : null, colGrandTotals: o.grandCols === false ? 0 : null, showHeaders: o.rowHeaders === false && o.colHeaders === false ? 0 : null,
-      }, tag('location', loc) + `<pivotFields count="${pfs.length}">${pfs.join('')}</pivotFields>` + (rowF.length ? `<rowFields count="${rowF.length}">${rowF.map((x) => tag('field', { x })).join('')}</rowFields>` : '') + (colF.length ? `<colFields count="${colF.length}">${colF.map((x) => tag('field', { x })).join('')}</colFields>` : '') + (pages.length ? `<pageFields count="${pages.length}">${pages.join('')}</pageFields>` : '') + (datas.length ? `<dataFields count="${datas.length}">${datas.join('')}</dataFields>` : '') + tag('pivotTableStyleInfo', { name: style, showRowHeaders: o.rowHeaders === false ? 0 : 1, showColHeaders: o.colHeaders === false ? 0 : 1, showRowStripes: o.bandRows ? 1 : 0, showColStripes: 0, showLastColumn: 1 }));
+      }, tag('location', loc) + `<pivotFields count="${pfs.length}">${pfs.join('')}</pivotFields>` + (rowF.length ? `<rowFields count="${rowF.length}">${rowF.map((x) => tag('field', { x })).join('')}</rowFields>` : '') + (colF.length ? `<colFields count="${colF.length}">${colF.map((x) => tag('field', { x })).join('')}</colFields>` : '') + (pages.length ? `<pageFields count="${pages.length}">${pages.join('')}</pageFields>` : '') + (datas.length ? `<dataFields count="${datas.length}">${datas.join('')}</dataFields>` : '') + tag('pivotTableStyleInfo', { name: style, showRowHeaders: o.rowHeaders === false ? 0 : 1, showColHeaders: o.colHeaders === false ? 0 : 1, showRowStripes: o.bandRows ? 1 : 0, showColStripes: 0, showLastColumn: 1 }) + dateFiltersXml(pv, fi));
       const ptPath = `xl/pivotTables/pivotTable${n}.xml`; files[ptPath] = xml;
       files[`xl/pivotTables/_rels/pivotTable${n}.xml.rels`] = rels([{ id: 'rId1', type: `${NSR}/pivotCacheDefinition`, target: `../pivotCache/pivotCacheDefinition${n}.xml` }]);
       types.push({ part: '/' + ptPath, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.pivotTable+xml' });
@@ -147,6 +151,7 @@ export function readPivotTable(get, getRels, ptPath, cachePathById, wb, si, fmtC
   if (ws.a.name) source = '=' + ws.a.name;
   else { const g = parseRange(String(ws.a.ref || '').replace(/\$/g, '')); if (!g) return null; const sheet = ws.a.sheet || wb.sheets[si].name; source = `=${quoteSheet(sheet)}!$${colName(g.c1)}$${g.r1 + 1}:$${colName(g.c2)}$${g.r2 + 1}`; }
   const cfs = kids(kid(cd, 'cacheFields'), 'cacheField'); const names = cfs.map((c) => c.a.name);
+  const calcFields = cfs.filter((c) => c.a.formula != null).map((c) => ({ name: c.a.name, formula: '=' + c.a.formula }));
   const sharedVals = cfs.map((c) => kids(kid(c, 'sharedItems')).map(cacheValue));
   const groupVals = cfs.map((c) => { const fg = kid(c, 'fieldGroup'); return fg ? kids(kid(fg, 'groupItems')).map(cacheValue) : null; });
   const groups = {};
@@ -178,11 +183,12 @@ export function readPivotTable(get, getRels, ptPath, cachePathById, wb, si, fmtC
   const nPages = filters.length; const at = { r: Math.max(0, g.r1 - (nPages ? nPages + 1 : 0)), c: g.c1 };
   const si2 = kid(pt, 'pivotTableStyleInfo');
   const opts = { style: si2 ? STYLE_IN[si2.a.name] || (si2.a.name ? 'light16' : 'none') : 'light16' };
+  const dateFilters = {}; for (const fl of kids(kid(pt, 'filters'), 'filter')) { if (!/^date(Between|Equal|NewerThan|OlderThan)/.test(fl.a.type || '')) continue; const f = names[+fl.a.fld]; if (!f) continue; const cfs2 = kids(find(fl, 'customFilters'), 'customFilter'); const d = {}; for (const cf of cfs2) { const v = +cf.a.val; if (/greater/.test(cf.a.operator || '')) d.from = Math.floor(v); else if (/less/.test(cf.a.operator || '')) d.to = Math.floor(v); } if (d.from != null || d.to != null) dateFilters[f] = d; }
   if (pt.a.compact === '0' || pfs.some((pf) => pf.a.axis && pf.a.compact === '0' && pf.a.outline === '0')) opts.layout = 'tabular';
   if (pt.a.rowGrandTotals === '0') opts.grandRows = false; if (pt.a.colGrandTotals === '0') opts.grandCols = false;
   if (pfs.some((pf) => pf.a.axis && pf.a.defaultSubtotal === '0')) opts.subtotals = false;
   if (si2?.a.showRowHeaders === '0') opts.rowHeaders = false; if (si2?.a.showColHeaders === '0') opts.colHeaders = false; if (si2?.a.showRowStripes === '1') opts.bandRows = true;
-  return { id: 'pv' + Math.random().toString(36).slice(2, 8), name: pt.a.name || 'ΣυγκεντρωτικόςΠίνακας', source, at, rows, cols, values, filters, hidden, sort, groups, opts, out: { r1: Math.min(at.r, g.r1), c1: g.c1, r2: g.r2, c2: g.c2 } };
+  return { id: 'pv' + Math.random().toString(36).slice(2, 8), name: pt.a.name || 'ΣυγκεντρωτικόςΠίνακας', source, at, rows, cols, values, filters, hidden, sort, groups, opts, ...(calcFields.length ? { calcFields } : {}), ...(Object.keys(dateFilters).length ? { dateFilters } : {}), out: { r1: Math.min(at.r, g.r1), c1: g.c1, r2: g.r2, c2: g.c2 } };
 }
 /** Μετά την ανάγνωση: ξαναγράφει την έξοδο με τη δική μας διάταξη (όπως το Excel με refreshOnLoad). */
 export function rebuildPivots(wb, warnings) {
@@ -190,11 +196,16 @@ export function rebuildPivots(wb, warnings) {
   wb.sheets.forEach((sh, si) => { for (const pv of sh.pivots || []) { const res = computePivot(wb, pv); if (res.error) { warnings.add(`Ο συγκεντρωτικός πίνακας «${pv.name}»: ${res.error} Εμφανίζονται οι αποθηκευμένες τιμές.`); continue; } writePivot(doc, wb, si, pv, res); } });
 }
 /* αναλυτές: JSON σε προσαρμοσμένη ιδιότητα εγγράφου */
+/** Φίλτρα ημερομηνιών (χρονολόγια) όπως τα αποθηκεύει το Excel: <filters><filter type="dateBetween">. */
+function dateFiltersXml(pv, fi) {
+  const list = Object.entries(pv.dateFilters || {}).filter(([f, d]) => fi(f) >= 0 && d && (d.from != null || d.to != null)); if (!list.length) return '';
+  return `<filters count="${list.length}">${list.map(([f, d], k) => `<filter fld="${fi(f)}" type="dateBetween" evalOrder="-1" id="${k + 1}" name="${esc(f)}"><autoFilter ref="A1"><filterColumn colId="0"><customFilters and="1"><customFilter operator="greaterThanOrEqual" val="${d.from ?? 1}"/><customFilter operator="lessThanOrEqual" val="${(d.to ?? 2958465) + 0.99998842592592}"/></customFilters></filterColumn></autoFilter></filter>`).join('')}</filters>`;
+}
 export function slicersJSON(wb) {
   const out = []; wb.sheets.forEach((sh, si) => { for (const x of sh.slicers || []) { const y = { ...x, sheet: si }; if (x.pivot) { const p = wb.sheets.flatMap((s) => s.pivots || []).find((q) => q.id === x.pivot); if (!p) continue; y.pivot = p.name; } out.push(y); } });
   return out.length ? JSON.stringify(out) : null;
 }
 export function readSlicersJSON(wb, json) {
   let list; try { list = JSON.parse(json); } catch { return; } if (!Array.isArray(list)) return;
-  for (const y of list) { const sh = wb.sheets[y.sheet]; if (!sh) continue; const x = { ...y }; delete x.sheet; if (y.kind === 'pivot') { const p = wb.sheets.flatMap((s) => s.pivots || []).find((q) => q.name === y.pivot); if (!p) continue; x.pivot = p.id; } (sh.slicers ||= []).push(x); }
+  for (const y of list) { const sh = wb.sheets[y.sheet]; if (!sh) continue; const x = { ...y }; delete x.sheet; if (y.kind === 'pivot' || (y.kind === 'timeline' && y.pivot)) { const p = wb.sheets.flatMap((s) => s.pivots || []).find((q) => q.name === y.pivot); if (!p) continue; x.pivot = p.id; } (sh.slicers ||= []).push(x); }
 }

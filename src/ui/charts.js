@@ -6,9 +6,11 @@ import { currentRegion } from './sel.js';
 import { dialog } from './dialogs.js';
 import { registerMenu } from './menus.js';
 import { icons } from './icons.js';
-import { renderChart, CHART_TYPES, PALETTES, isPie, isXY } from '../charts/render.js';
+import { renderChart, CHART_TYPES, PALETTES, isPie, isXY, EXTRA } from '../charts/render.js';
 import { resolve as resolveChart, fromRange } from '../charts/model.js';
 import { parseRange, MAX_ROWS, MAX_COLS } from '../engine/address.js';
+import { TREND_TYPES } from '../charts/extra.js';
+import { pivotAt } from '../core/pivot.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const snapSel = () => ({ ...S.sel, ranges: S.sel.ranges.map((x) => ({ ...x })) });
@@ -111,6 +113,12 @@ function sourceRange() {
   let any = false; for (let r = g.r1; r <= g.r2 && !any; r++) for (let c = g.c1; c <= g.c2; c++) if (S.wb.getValue(S.si, r, c) != null) { any = true; break; }
   return any ? g : null;
 }
+export function insertPivotChart(type = 'colClustered') {
+  if (denied('objects')) return; const pv = pivotAt(S.wb, S.si, S.sel.r, S.sel.c);
+  if (!pv) { toast('Επιλέξτε ένα κελί μέσα σε συγκεντρωτικό πίνακα για να δημιουργήσετε συγκεντρωτικό γράφημα.'); return; }
+  const o = pv.out || { r1: S.sel.r, c2: S.sel.c };
+  addChart({ id: newId(), type, pivot: pv.id, series: [], anchor: { r: o.r1, c: Math.min(MAX_COLS - 8, o.c2 + 2), dx: 4, dy: 4 }, w: 480, h: 288, opts: { legend: 'right' } });
+}
 export function insertChart(type) {
   if (denied('objects')) return;
   const g = sourceRange(); if (!g) { toast('Επίλεξε τα δεδομένα για το γράφημα (π.χ. μια περιοχή με κεφαλίδες και αριθμούς).'); return; }
@@ -119,7 +127,7 @@ export function insertChart(type) {
   const ch = { id: newId(), type, anchor: { r: g.r1, c: Math.min(MAX_COLS - 8, g.c2 + 2), dx: 4, dy: 4 }, w: 480, h: 288, title: undefined, series: base.series, opts: { ...base.opts, legend: base.series.length > 1 || isPie(type) ? 'bottom' : 'none' }, source: base.source };
   addChart(ch);
 }
-const FAMILY_ICON = { Στήλες: 'bar-chart-3', Ράβδοι: 'bar-chart-horizontal', Γραμμή: 'line-chart', Περιοχή: 'area-chart', Πίτα: 'pie-chart', Διασπορά: 'scatter-chart', Ραντάρ: 'radar', Συνδυασμός: 'bar-chart-big' };
+const FAMILY_ICON = { Στήλες: 'bar-chart-3', Ράβδοι: 'bar-chart-horizontal', Γραμμή: 'line-chart', Περιοχή: 'area-chart', Πίτα: 'pie-chart', Διασπορά: 'scatter-chart', Ραντάρ: 'radar', Συνδυασμός: 'bar-chart-big', Στατιστικά: 'chart-column-stacked', Καταρράκτης: 'chart-column-decreasing', Ιεραρχία: 'layout-dashboard', Μετοχές: 'candlestick-chart' };
 /** Παράθυρο με όλους τους τύπους και προεπισκόπηση με τα πραγματικά δεδομένα. */
 export function typeGallery({ title, current, onPick }) {
   const g = sourceRange(); const sel = selected();
@@ -156,11 +164,25 @@ function adaptSeries(ch, type) {
   if (type === 'bubble') s.forEach((x) => { if (!x.size) x.size = x.val; });
   return s;
 }
+/* ---------- γραμμή τάσης ---------- */
+export async function trendlineDialog() {
+  const ch = selected(); if (!ch) return toast('Επίλεξε πρώτα ένα γράφημα.'); if (isPie(ch.type) || EXTRA.has(ch.type) || ch.type.startsWith('bar')) return toast('Αυτός ο τύπος γραφήματος δεν υποστηρίζει γραμμές τάσης.');
+  let names = []; try { names = resolveChart(S.wb, ch).series.map((x) => x.name); } catch { /* */ }
+  const cur = ch.series.find((x) => x.trend)?.trend || {};
+  const r = await dialog({ title: 'Γραμμή τάσης', width: '400px', body: `<label class="fld">Σειρά<select name="s"><option value="all">Όλες οι σειρές</option>${names.map((n, i) => `<option value="${i}">${esc(n)}</option>`).join('')}</select></label>
+    <label class="fld">Τύπος<select name="type"><option value="">(Καμία — κατάργηση)</option>${Object.entries(TREND_TYPES).map(([k, l]) => `<option value="${k}"${k === (cur.type || 'linear') ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+    <div class="fc-grid2"><label class="fld">Τάξη (πολυωνυμική)<input name="order" type="number" min="2" max="6" value="${cur.order || 2}"></label><label class="fld">Περίοδος (κινητός μ.ό.)<input name="period" type="number" min="2" max="255" value="${cur.period || 2}"></label>
+    <label class="fld">Πρόβλεψη μπροστά<input name="forward" type="number" min="0" value="${cur.forward || 0}"></label><label class="fld">Πρόβλεψη πίσω<input name="backward" type="number" min="0" value="${cur.backward || 0}"></label></div>
+    <label class="rad"><input type="checkbox" name="eq"${cur.showEq ? ' checked' : ''}> Εμφάνιση εξίσωσης στο γράφημα</label><label class="rad"><input type="checkbox" name="r2"${cur.showR2 ? ' checked' : ''}> Εμφάνιση τιμής R στο τετράγωνο</label>` });
+  if (!r) return; const t = r.type ? { type: r.type, ...(r.type === 'poly' ? { order: +r.order || 2 } : {}), ...(r.type === 'movingAvg' ? { period: +r.period || 2 } : {}), ...(+r.forward ? { forward: +r.forward } : {}), ...(+r.backward ? { backward: +r.backward } : {}), ...(r.eq ? { showEq: true } : {}), ...(r.r2 ? { showR2: true } : {}) } : null;
+  update(t ? 'Γραμμή τάσης' : 'Κατάργηση γραμμής τάσης', (x) => { x.series.forEach((sr, i) => { if (r.s === 'all' || +r.s === i) { if (t) sr.trend = t; else delete sr.trend; } }); });
+}
 export function changeTypeDialog() { const ch = selected(); if (!ch) return; typeGallery({ title: 'Αλλαγή τύπου γραφήματος', current: ch.type, onPick: (t) => update('Αλλαγή τύπου γραφήματος', (x) => { x.series = adaptSeries(x, t); x.type = t; if (isPie(t)) x.opts = { ...x.opts, legend: x.opts.legend === 'none' ? 'bottom' : x.opts.legend }; }) }); }
 
 /* ---------- επιλογή δεδομένων ---------- */
 export function selectDataDialog() {
   const ch = selected(); if (!ch) return;
+  if (ch.pivot) { toast('Τα δεδομένα του συγκεντρωτικού γραφήματος ορίζονται από τον συγκεντρωτικό πίνακα (λίστα πεδίων).'); return; }
   let series = ch.series.map((s) => ({ ...s })); let src = ch.source || ''; let cur = 0; const xy = isXY(ch.type);
   return new Promise((resolve) => {
     const d = document.createElement('dialog'); d.className = 'chart-data';
@@ -227,7 +249,7 @@ registerMenu('chPieMenu', famMenu('Πίτα'));
 registerMenu('chXYMenu', () => [...famMenu('Διασπορά')().slice(0, 3), ...famMenu('Ραντάρ')()]);
 Object.assign(commands, {
   insertChartDialog: () => typeGallery({ title: 'Εισαγωγή γραφήματος', current: 'colClustered', onPick: (t) => insertChart(t) }),
-  insertChart, chartType: changeTypeDialog, chartData: selectDataDialog, chartDelete: deleteChart,
+  insertChart, chartType: changeTypeDialog, chartData: selectDataDialog, chartDelete: deleteChart, chartTrend: trendlineDialog, insertPivotChart: () => insertPivotChart(),
   chartSwitch: () => { const ch = selected(); if (!ch?.source) { toast('Χρησιμοποίησε «Επιλογή δεδομένων» για να ορίσεις την περιοχή.'); return; } const m = /^=?(?:'((?:[^']|'')+)'|([^!]+))!(.+)$/.exec(ch.source); const si = m ? S.wb.sheetIndex((m[1] || m[2]).replace(/''/g, "'")) : S.si; const g = parseRange((m ? m[3] : ch.source).replace(/\$/g, '')); if (!g || si < 0) return; const b = fromRange(S.wb, si, g, ch.type, !ch.byRows); update('Εναλλαγή γραμμής/στήλης', (x) => { x.series = b.series; x.byRows = b.byRows; }); },
 });
 void geom;
