@@ -73,7 +73,7 @@ export function initKeys() {
   const inp = $('#cellInput');
   inp.addEventListener('keydown', onKeyDown);
   // πληκτρολόγηση: ξεκινά επεξεργασία με ό,τι γράφτηκε (και με σύνθετους χαρακτήρες)
-  inp.addEventListener('input', () => { if (!isEditing() && inp.value) { const t = inp.value; startEdit({ replace: true, text: t }); } });
+  inp.addEventListener('input', () => { if (!isEditing() && inp.value) { const t = inp.value; startEdit({ replace: true, text: t }); if (!isEditing()) inp.value = ''; } });
   inp.addEventListener('compositionstart', () => { if (!isEditing()) { /* το IME γράφει στο πλαίσιο· η επεξεργασία ξεκινά στο input */ } });
   inp.addEventListener('copy', (e) => { if (!isEditing()) onCopy(e); });
   inp.addEventListener('cut', (e) => { if (!isEditing()) onCopy(e, true); });

@@ -21,6 +21,7 @@
     "core:event:allow-listen",
     "core:window:allow-set-focus",
     "updater:default",
-    "process:allow-restart"
+    "process:allow-restart",
+    "opener:allow-open-url"
   ]
 }

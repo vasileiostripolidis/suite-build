@@ -15,6 +15,7 @@ export class Doc {
   /* ---------- καταγραφή ---------- */
   /** Ομαδική αλλαγή με μία εγγραφή αναίρεσης. sel: η επιλογή πριν (για επαναφορά). */
   change(label, fn, sel) {
+    if (this.readOnly && !this.rec) { this.onBlocked?.(label); return undefined; }
     const outer = !this.rec;
     if (outer) this.rec = { cells: new Map(), lines: new Map(), parts: new Map(), label, sel };
     let res;
@@ -32,6 +33,7 @@ export class Doc {
   }
   /** Δομική αλλαγή (εισαγωγή/διαγραφή γραμμών, φύλλα): στιγμιότυπο πριν/μετά. */
   structural(label, fn, sel) {
+    if (this.readOnly) { this.onBlocked?.(label); return undefined; }
     const before = workbookToJSON(this.wb); const res = fn(); const after = workbookToJSON(this.wb);
     this.push({ type: 'snap', label, before, after, sel }); return res;
   }

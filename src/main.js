@@ -38,6 +38,8 @@ import { version as APP_VERSION } from '../package.json';
 import './ui/slicers.js';
 import './ui/sparklines.js';
 import { CFEngine } from './engine/cf.js';
+import { initSuite, applyMode, refreshUser, openUrl } from './ui/suite.js';
+import { TEMPLATES } from './ui/templates.js';
 
 /* ---------- βιβλίο ---------- */
 function newWorkbook() { const wb = new Workbook(); wb.addSheet('Φύλλο1'); return wb; }
@@ -47,6 +49,7 @@ function attach(wb) {
   S.cf = new CFEngine(wb);
   wb.on((e) => { S.cf.invalidate(); if (e.type === 'sheets') renderTabs(); dataChanged(); render(); });
   S.doc.on(() => { S.cf.invalidate(); F.markDirty(); scheduleSave(); refreshTitle(); refreshUndo(); });
+  if ($('#modeBtn')) applyMode();
 }
 /** Αντικατάσταση του βιβλίου (νέο ή από αρχείο). */
 function replaceBook(wb, title) { $('#fileNotes')?.remove(); attach(wb); $('#docName').textContent = title || 'Βιβλίο1'; boot2(); refreshTitle(); scheduleSave(); }
@@ -196,48 +199,64 @@ const sheetRefName = () => { const n = sheet().name; return /^[A-Za-z_Ͱ-Ͽ][\w.
 
 /* ---------- Αρχείο (backstage) ---------- */
 const escH = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-function openBackstage(start = 'open') {
+function openBackstage(start = 'home') {
   const bs = $('#backstage'); bs.hidden = false;
   const page = (k) => {
     $$('.bs-nav button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
-    const body = $('.bs-body');
-    if (k === 'open') {
+    const body = $('.bs-body'); body.scrollTop = 0;
+    const tplCard = (t, desc) => `<button class="tpl-card" data-tpl="${t.id}" title="${escH(t.desc)}"><div class="thumb">${t.thumb}</div><b>${escH(t.name)}</b>${desc ? `<small>${escH(t.desc)}</small>` : ''}</button>`;
+    const recentHtml = (q = '') => { const rec = (F.isDesktop ? F.recent() : []).filter((r) => !q || r.name.toLowerCase().includes(q)); return rec.length ? rec.map((r) => `<li data-path="${escH(r.path)}" title="${escH(r.path)}"><i data-lucide="file-spreadsheet"></i><span>${escH(r.name)}</span><small>${escH(r.path.replace(/[\\/][^\\/]*$/, ''))}</small></li>`).join('') : `<li class="empty">${F.isDesktop ? (q ? 'Δεν βρέθηκαν αρχεία.' : 'Δεν υπάρχουν πρόσφατα αρχεία.') : 'Τα πρόσφατα αρχεία εμφανίζονται στην εφαρμογή Windows.'}</li>`; };
+    if (k === 'home') {
+      const h = new Date().getHours(); const greet = h >= 5 && h < 12 ? 'Καλημέρα' : h >= 12 && h < 19 ? 'Καλό απόγευμα' : 'Καλησπέρα';
+      body.innerHTML = `<div class="bs-home-head"><h1>${greet}</h1><label class="bs-search"><i data-lucide="search"></i><input id="bsSearch" type="search" placeholder="Αναζήτηση σε πρόσφατα βιβλία και πρότυπα" /></label></div>
+        <div class="bs-cards" id="bsCards"><button class="tpl-card" data-act="blank"><div class="thumb"><div class="tg-grid">${'<i></i>'.repeat(52)}</div></div><b>Κενό βιβλίο εργασίας</b></button>${TEMPLATES.map((t) => tplCard(t)).join('')}<button class="tpl-card" data-act="browse"><div class="thumb open"><i data-lucide="folder-open"></i></div><b>Άνοιγμα αρχείου</b></button></div>
+        <h2>Πρόσφατα</h2><ul class="recent" id="bsRecent">${recentHtml()}</ul>`;
+      body.querySelector('#bsSearch').addEventListener('input', (e) => { const q = e.target.value.trim().toLowerCase(); body.querySelectorAll('#bsCards [data-tpl]').forEach((c) => { c.hidden = !!q && !c.textContent.toLowerCase().includes(q) && !c.title.toLowerCase().includes(q); }); $('#bsRecent').innerHTML = recentHtml(q); icons($('#bsRecent')); });
+    } else if (k === 'new') {
+      body.innerHTML = `<h1>Νέο</h1><div class="bs-cards"><button class="tpl-card" data-act="blank"><div class="thumb"><div class="tg-grid">${'<i></i>'.repeat(52)}</div></div><b>Κενό βιβλίο εργασίας</b><small>Ctrl+N</small></button>${TEMPLATES.map((t) => tplCard(t, true)).join('')}</div>`;
+    } else if (k === 'feedback') {
+      body.innerHTML = `<h1>Σχόλια</h1><div class="bs-box"><h3>Πες μας τη γνώμη σου</h3>Βρήκες πρόβλημα ή θέλεις κάποια δυνατότητα; Γράψ' το στη σελίδα του XLS στο GitHub. Βοηθά να αναφέρεις την έκδοση (${APP_VERSION}) και, αν γίνεται, τα βήματα που οδηγούν στο πρόβλημα.<br><br><button class="pbtn primary" data-act="issue">Αναφορά προβλήματος ή πρόταση…</button></div>`;
+    } else if (k === 'open') {
       const rec = F.isDesktop ? F.recent() : [];
-      body.innerHTML = `<h2>Άνοιγμα</h2><button class="bs-big" data-act="browse"><i data-lucide="folder-open"></i> Αναζήτηση…</button>
-        <div class="bs-card" style="padding:12px 12px"><h3 style="margin:4px 8px 8px">Πρόσφατα</h3>${rec.length ? `<div class="bs-list">${rec.map((r) => `<button class="bs-item" data-path="${escH(r.path)}" title="${escH(r.path)}"><i data-lucide="file-spreadsheet"></i><span>${escH(r.name)}<small>${escH(r.path)}</small></span></button>`).join('')}</div>` : `<div style="margin:0 8px 6px;color:var(--muted,#777)">${F.isDesktop ? 'Δεν υπάρχουν πρόσφατα αρχεία.' : 'Στην έκδοση για browser τα αρχεία επιλέγονται με «Αναζήτηση…» ή με μεταφορά πάνω στο παράθυρο.'}</div>`}</div>
-        <div class="bs-card">Ανοίγουν αρχεία <b>.xlsx, .xlsm, .xls, .ods, .csv, .tsv, .txt</b>. Μπορείς επίσης να σύρεις ένα αρχείο πάνω στο παράθυρο.</div>`;
+      void rec; body.innerHTML = `<h1>Άνοιγμα</h1><button class="bs-big" data-act="browse"><i data-lucide="folder-open"></i> Αναζήτηση…</button>
+        <h2>Πρόσφατα</h2><ul class="recent">${recentHtml()}</ul><br>
+        <div class="bs-box">Ανοίγουν αρχεία <b>.xlsx, .xlsm, .xls, .ods, .csv, .tsv, .txt</b>. Μπορείς επίσης να σύρεις ένα αρχείο πάνω στο παράθυρο.</div>`;
     } else if (k === 'saveas') {
       const cur = S.file?.format || 'xlsx';
-      body.innerHTML = `<h2>Αποθήκευση ως</h2><div class="bs-card"><div class="bs-fmts">${F.SAVE_FORMATS.map((f) => `<label><input type="radio" name="bsFmt" value="${f.id}"${f.id === cur ? ' checked' : ''}> ${f.label}</label>`).join('')}</div><br><button class="pbtn primary" data-act="saveas">${F.isDesktop ? 'Αποθήκευση ως…' : 'Λήψη…'}</button></div>
-        <div class="bs-card">Οι μορφές CSV/TSV κρατούν μόνο το ενεργό φύλλο, χωρίς μορφοποίηση. Τα αρχεία .xls (Excel 97–2003) ανοίγουν, αλλά αποθηκεύονται ως .xlsx.</div>`;
+      body.innerHTML = `<h1>Αποθήκευση ως</h1><div class="bs-box"><div class="bs-fmts">${F.SAVE_FORMATS.map((f) => `<label><input type="radio" name="bsFmt" value="${f.id}"${f.id === cur ? ' checked' : ''}> ${f.label}</label>`).join('')}</div><br><button class="pbtn primary" data-act="saveas">${F.isDesktop ? 'Αποθήκευση ως…' : 'Λήψη…'}</button></div>
+        <div class="bs-box">Οι μορφές CSV/TSV κρατούν μόνο το ενεργό φύλλο, χωρίς μορφοποίηση. Τα αρχεία .xls (Excel 97–2003) ανοίγουν, αλλά αποθηκεύονται ως .xlsx.</div>`;
     } else if (k === 'info') {
       const lossy = S.wb.props.lossy || [];
-      body.innerHTML = `<h2>Πληροφορίες</h2><div class="bs-card"><h3>${escH($('#docName').textContent)}</h3>${S.file?.path ? `Θέση: ${escH(S.file.path)}<br>` : S.file ? `Αρχείο: ${escH(S.file.name)}<br>` : 'Δεν έχει αποθηκευτεί ακόμα σε αρχείο.<br>'}Φύλλα: ${S.wb.sheets.length} · Κελιά με περιεχόμενο: ${S.wb.sheets.reduce((s, x) => s + x.cells.size, 0).toLocaleString('el-GR')}</div>
-        ${lossy.length ? `<div class="bs-card"><h3>Στοιχεία που δεν υποστηρίζονται ακόμα</h3><ul style="margin:0;padding-left:18px">${lossy.map((x) => `<li>${escH(x)}</li>`).join('')}</ul>Αν αποθηκεύσεις πάνω στο αρχικό αρχείο, αυτά θα χαθούν· γι' αυτό σου ζητείται επιβεβαίωση.</div>` : ''}
-        <div class="bs-card"><h3>Προστασία βιβλίου εργασίας</h3>${F.filePassword() ? '🔒 Απαιτείται κωδικός πρόσβασης για το άνοιγμα αυτού του βιβλίου.<br>' : ''}${S.wb.props.protection?.structure ? '🔒 Η δομή του βιβλίου είναι προστατευμένη.<br>' : ''}${S.wb.sheets.some((x) => x.props.protection?.on) ? `🔒 Προστατευμένα φύλλα: ${S.wb.sheets.filter((x) => x.props.protection?.on).map((x) => escH(x.name)).join(', ')}<br>` : ''}<br><button class="pbtn" data-act="encrypt">Κρυπτογράφηση με κωδικό πρόσβασης…</button> <button class="pbtn" data-act="protSheet">Προστασία τρέχοντος φύλλου…</button> <button class="pbtn" data-act="protBook">Προστασία δομής βιβλίου…</button></div>
-        <div class="bs-card"><h3>Ανάκτηση</h3>Η εργασία σου κρατείται αυτόματα σε αυτόν τον υπολογιστή και επανέρχεται αν το XLS κλείσει απρόσμενα.</div>`;
+      body.innerHTML = `<h1>Πληροφορίες</h1><div class="bs-box"><h3>${escH($('#docName').textContent)}</h3>${S.file?.path ? `Θέση: ${escH(S.file.path)}<br>` : S.file ? `Αρχείο: ${escH(S.file.name)}<br>` : 'Δεν έχει αποθηκευτεί ακόμα σε αρχείο.<br>'}Φύλλα: ${S.wb.sheets.length} · Κελιά με περιεχόμενο: ${S.wb.sheets.reduce((s, x) => s + x.cells.size, 0).toLocaleString('el-GR')}</div>
+        ${lossy.length ? `<div class="bs-box"><h3>Στοιχεία που δεν υποστηρίζονται ακόμα</h3><ul style="margin:0;padding-left:18px">${lossy.map((x) => `<li>${escH(x)}</li>`).join('')}</ul>Αν αποθηκεύσεις πάνω στο αρχικό αρχείο, αυτά θα χαθούν· γι' αυτό σου ζητείται επιβεβαίωση.</div>` : ''}
+        <div class="bs-box"><h3>Προστασία βιβλίου εργασίας</h3>${F.filePassword() ? '🔒 Απαιτείται κωδικός πρόσβασης για το άνοιγμα αυτού του βιβλίου.<br>' : ''}${S.wb.props.protection?.structure ? '🔒 Η δομή του βιβλίου είναι προστατευμένη.<br>' : ''}${S.wb.sheets.some((x) => x.props.protection?.on) ? `🔒 Προστατευμένα φύλλα: ${S.wb.sheets.filter((x) => x.props.protection?.on).map((x) => escH(x.name)).join(', ')}<br>` : ''}<br><button class="pbtn" data-act="encrypt">Κρυπτογράφηση με κωδικό πρόσβασης…</button> <button class="pbtn" data-act="protSheet">Προστασία τρέχοντος φύλλου…</button> <button class="pbtn" data-act="protBook">Προστασία δομής βιβλίου…</button></div>
+        <div class="bs-box"><h3>Ανάκτηση</h3>Η εργασία σου κρατείται αυτόματα σε αυτόν τον υπολογιστή και επανέρχεται αν το XLS κλείσει απρόσμενα.</div>`;
     } else if (k === 'print' || k === 'pdf') { printPage(body, k); return;
     } else if (k === 'options') {
       const u = getUpdateSettings(); let user = ''; try { user = localStorage.getItem('xls.user') || ''; } catch { /* */ }
-      body.innerHTML = `<h2>Επιλογές</h2><div class="bs-card"><h3>Γενικά</h3><label class="fld">Όνομα χρήστη (για σχόλια και σημειώσεις)<input id="optUser" value="${escH(user)}" placeholder="${escH(S.osUser || 'Χρήστης')}" style="width:280px"></label></div>
-        <div class="bs-card"><h3>Κέντρο αξιοπιστίας</h3>Οι μακροεντολές είναι απενεργοποιημένες από προεπιλογή και εκτελούνται χωρίς πρόσβαση στο σύστημα.<br><br><button class="pbtn" data-act="macroSec">Ρυθμίσεις μακροεντολών…</button></div>
-        <div class="bs-card"><h3>Ενημερώσεις</h3>Έκδοση ${APP_VERSION}<br><br><label class="fld">Έλεγχος για ενημερώσεις<select id="optFreq">${[['launch', 'Σε κάθε εκκίνηση'], ['daily', 'Καθημερινά'], ['weekly', 'Κάθε εβδομάδα'], ['monthly', 'Κάθε μήνα'], ['manual', 'Ποτέ (μόνο χειροκίνητα)']].map(([v, l]) => `<option value="${v}"${u.freq === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label><label class="rad"><input type="checkbox" id="optAuto"${u.auto ? ' checked' : ''}> Αυτόματη λήψη των ενημερώσεων</label><br><button class="pbtn" data-act="checkUpd">Έλεγχος τώρα</button></div>`;
-      body.querySelector('#optUser').onchange = (e) => { try { localStorage.setItem('xls.user', e.target.value.trim()); } catch { /* */ } };
+      body.innerHTML = `<h1>Επιλογές</h1><div class="bs-box"><h3>Γενικά</h3><label class="fld">Όνομα χρήστη (για σχόλια και σημειώσεις)<input id="optUser" value="${escH(user)}" placeholder="${escH(S.osUser || 'Χρήστης')}" style="width:280px"></label></div>
+        <div class="bs-box"><h3>Κέντρο αξιοπιστίας</h3>Οι μακροεντολές είναι απενεργοποιημένες από προεπιλογή και εκτελούνται χωρίς πρόσβαση στο σύστημα.<br><br><button class="pbtn" data-act="macroSec">Ρυθμίσεις μακροεντολών…</button></div>
+        <div class="bs-box"><h3>Ενημερώσεις</h3>Έκδοση ${APP_VERSION}<br><br><label class="fld">Έλεγχος για ενημερώσεις<select id="optFreq">${[['launch', 'Σε κάθε εκκίνηση'], ['daily', 'Καθημερινά'], ['weekly', 'Κάθε εβδομάδα'], ['monthly', 'Κάθε μήνα'], ['manual', 'Ποτέ (μόνο χειροκίνητα)']].map(([v, l]) => `<option value="${v}"${u.freq === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label><label class="rad"><input type="checkbox" id="optAuto"${u.auto ? ' checked' : ''}> Αυτόματη λήψη των ενημερώσεων</label><br><button class="pbtn" data-act="checkUpd">Έλεγχος τώρα</button></div>`;
+      body.querySelector('#optUser').onchange = (e) => { try { localStorage.setItem('xls.user', e.target.value.trim()); } catch { /* */ } refreshUser(); };
       body.querySelector('#optFreq').onchange = (e) => setUpdateSettings({ freq: e.target.value }); body.querySelector('#optAuto').onchange = (e) => setUpdateSettings({ auto: e.target.checked });
-    } else if (k === 'about') body.innerHTML = `<h2>Σχετικά</h2><div class="bs-card"><img src="/logo.png" width="64" style="float:right"><h3>XLS ${APP_VERSION}</h3>Υπολογιστικό φύλλο χωρίς σύνδεση στο διαδίκτυο.<br>Μηχανή υπολογισμού με ${new Set(S.wb.functions.values()).size} συναρτήσεις.</div>`;
+    } else if (k === 'about') body.innerHTML = `<h1>Σχετικά</h1><div class="bs-box"><img src="/logo.png" width="64" style="float:right"><h3>XLS ${APP_VERSION}</h3>Υπολογιστικό φύλλο χωρίς σύνδεση στο διαδίκτυο.<br>Μηχανή υπολογισμού με ${new Set(S.wb.functions.values()).size} συναρτήσεις.</div>`;
     icons(body);
   };
-  bs.innerHTML = `<div class="bs-nav"><button data-k="back"><i data-lucide="arrow-left"></i> Επιστροφή</button><div class="bs-sep"></div><button data-k="new"><i data-lucide="file-plus"></i> Νέο</button><button data-k="open"><i data-lucide="folder-open"></i> Άνοιγμα</button><button data-k="info"><i data-lucide="info"></i> Πληροφορίες</button><div class="bs-sep"></div><button data-k="save"><i data-lucide="save"></i> Αποθήκευση</button><button data-k="saveas"><i data-lucide="save-all"></i> Αποθήκευση ως</button><button data-k="print"><i data-lucide="printer"></i> Εκτύπωση</button><button data-k="pdf"><i data-lucide="file-down"></i> Εξαγωγή σε PDF</button><div class="bs-sep"></div><button data-k="options"><i data-lucide="settings"></i> Επιλογές</button><button data-k="about"><i data-lucide="badge-info"></i> Σχετικά</button></div><div class="bs-body"></div>`;
+  bs.innerHTML = `<aside class="bs-nav"><button class="bs-back" data-k="back" title="Επιστροφή (Esc)"><i data-lucide="arrow-left"></i></button><button data-k="home"><i data-lucide="house"></i> Αρχική</button><button data-k="new"><i data-lucide="file-plus"></i> Νέο</button><button data-k="open"><i data-lucide="folder-open"></i> Άνοιγμα</button><div class="bs-sep"></div><button data-k="info"><i data-lucide="info"></i> Πληροφορίες</button><button data-k="save"><i data-lucide="save"></i> Αποθήκευση</button><button data-k="saveas"><i data-lucide="file-down"></i> Αποθήκευση ως</button><button data-k="print"><i data-lucide="printer"></i> Εκτύπωση</button><button data-k="pdf"><i data-lucide="file-type-2"></i> Εξαγωγή σε PDF</button><button data-k="close"><i data-lucide="x"></i> Κλείσιμο</button><div class="grow"></div><button data-k="options"><i data-lucide="settings"></i> Επιλογές</button><button data-k="feedback"><i data-lucide="message-circle-heart"></i> Σχόλια</button><button data-k="about"><i data-lucide="circle-help"></i> Σχετικά</button></aside><div class="bs-body"></div>`;
   icons(bs); page(start);
   bs.querySelector('.bs-nav').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k;
     if (k === 'back') return closeBackstage();
     if (k === 'new') { closeBackstage(); return commands.newBook(); }
     if (k === 'save') { closeBackstage(); return commands.save(); }
+    if (k === 'close') { closeBackstage(); return commands.newBook(); }
     page(k);
   });
   bs.querySelector('.bs-body').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-act],[data-path]'); if (!b) return;
+    const b = e.target.closest('[data-act],[data-path],[data-tpl]'); if (!b) return;
+    if (b.dataset.tpl) { const t = TEMPLATES.find((x) => x.id === b.dataset.tpl); if (!t || !(await F.confirmDiscard())) return; closeBackstage(); S.file = null; replaceBook(t.build(), t.name); F.markClean(); return; }
+    if (b.dataset.act === 'blank') { closeBackstage(); return commands.newBook(); }
+    if (b.dataset.act === 'issue') return openUrl('https://github.com/vasileiostripolidis/xls-releases/issues/new');
     if (b.dataset.path) { if (!(await F.confirmDiscard())) return; closeBackstage(); return F.openPath(b.dataset.path); }
     if (b.dataset.act === 'browse') { closeBackstage(); return F.openDialog(); }
     if (b.dataset.act === 'macroSec') return commands.macroSecurity();
@@ -257,6 +276,7 @@ async function initWindow() {
   if (!window.__TAURI_INTERNALS__) return;
   const { getCurrentWindow } = await import('@tauri-apps/api/window'); const w = getCurrentWindow();
   $('#winCtl').hidden = false;
+  $('#winCtl').addEventListener('mousedown', (e) => e.stopPropagation());
   $('#winCtl').addEventListener('click', (e) => { const b = e.target.closest('[data-win]'); if (!b) return; ({ min: () => w.minimize(), max: () => w.toggleMaximize(), close: () => w.close() })[b.dataset.win](); });
 }
 
@@ -284,7 +304,7 @@ async function boot() {
   const saved = await loadSaved();
   let wb; if (saved?.sheets?.length) { try { wb = workbookFromJSON(saved); if (saved.title) $('#docName').textContent = saved.title; S.file = saved.file || null; S.dirty = !!saved.dirty; } catch (e) { console.warn('ανάκτηση', e); wb = null; } }
   attach(wb || newWorkbook());
-  icons(); initGrid(); initEditor(); initMouse(); initKeys(); initSheets(); initRibbon(); initWindow(); initFileKeys(); initTableTab(); initChartTab(); initPivotTab(); initPageLayoutTab(); scheduleUpdates(); if (window.__TAURI_INTERNALS__) import('@tauri-apps/api/core').then(({ invoke }) => invoke('user_name')).then((n) => { S.osUser = n || ''; }).catch(() => {});
+  icons(); initGrid(); initEditor(); initMouse(); initKeys(); initSheets(); initRibbon(); initWindow(); initFileKeys(); initTableTab(); initChartTab(); initPivotTab(); initPageLayoutTab(); initSuite(); scheduleUpdates(); if (window.__TAURI_INTERNALS__) import('@tauri-apps/api/core').then(({ invoke }) => invoke('user_name')).then((n) => { S.osUser = n || ''; refreshUser(); }).catch(() => {});
   F.initFiles({ attach: (w, title) => replaceBook(w, title), after: () => emit('fileOpened'), title: refreshTitle, rename: (t) => { $('#docName').textContent = t; refreshTitle(); scheduleSave(); } });
   boot2(); refreshTitle();
   if (saved?.sheets?.length && S.dirty) toast('Η εργασία σου επανήλθε από την αυτόματη ανάκτηση.', 3500);

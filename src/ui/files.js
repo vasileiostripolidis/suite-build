@@ -181,6 +181,13 @@ export async function save() {
   if (!S.file?.format || (isDesktop && !S.file.path)) return saveAs();
   return writeAs(S.file.path, S.file.format);
 }
+/** Αυτόματη αποθήκευση στο αρχείο (μόνο αν δεν χρειάζεται καμία ερώτηση προς τον χρήστη). */
+export async function autoSave() {
+  if (!isDesktop || saving || !S.dirty || !S.file?.path || !['xlsx', 'xlsm'].includes(S.file.format)) return false;
+  if ((S.wb.props.lossy || []).length && !S.lossyOk) return false;
+  if (S.file.format === 'xlsx' && S.wb.vba?.modules?.length && !S.vbaWarned) return false;
+  return writeAs(S.file.path, S.file.format, null, true);
+}
 /** Επιλογή ονόματος/μορφής. Στην εφαρμογή: διάλογος των Windows· στον browser: δική μας φόρμα και λήψη. */
 export async function saveAs(fmtId) {
   const cur = fmtId || S.file?.format || 'xlsx';
@@ -200,7 +207,7 @@ export async function saveAs(fmtId) {
   if (!r) return false; const f = SAVE_FORMATS.find((x) => x.id === r.fmt);
   return writeAs(null, f.id, (r.name.trim() || base).replace(/\.[a-z]{3,4}$/i, '') + '.' + f.ext);
 }
-async function writeAs(path, fmtId, dlName) {
+async function writeAs(path, fmtId, dlName, quiet = false) {
   if (saving) return false; saving = true;
   try {
     const f = SAVE_FORMATS.find((x) => x.id === fmtId);
@@ -236,7 +243,7 @@ async function writeAs(path, fmtId, dlName) {
     S.file = { path, name, format: fmtId, sourceFormat: fmtId };
     if (path) addRecent(path);
     hooks.rename?.(stem(name)); markClean();
-    toast(path ? `Αποθηκεύτηκε: ${name}` : `Έγινε λήψη: ${name}`, 2200);
+    if (!quiet) toast(path ? `Αποθηκεύτηκε: ${name}` : `Έγινε λήψη: ${name}`, 2200);
     return true;
   } catch (e) {
     console.error(e);

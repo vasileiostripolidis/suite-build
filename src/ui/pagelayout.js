@@ -222,7 +222,7 @@ const currentJob = () => makeJob(S.wb, { what: pv.what, si: S.si, selection: S.s
 export function printPage(body, mode = 'print') {
   const ps = pageSetup(sheet()); const fitKey = ps.fitW === 1 && ps.fitH === 1 ? 'one' : ps.fitW === 1 && ps.fitH == null ? 'cols' : ps.fitH === 1 && ps.fitW == null ? 'rows' : ps.fitW != null || ps.fitH != null ? 'custom' : 'none';
   const mKey = Object.keys(MARGINS).find((k) => ['l', 'r', 't', 'b'].every((x) => Math.abs(MARGINS[k][x] - ps.margins[x]) < 0.01)) || 'custom';
-  body.innerHTML = `<h2>${mode === 'pdf' ? 'Εξαγωγή σε PDF' : 'Εκτύπωση'}</h2><div class="pr-wrap"><div class="pr-side">
+  body.innerHTML = `<h1>${mode === 'pdf' ? 'Εξαγωγή σε PDF' : 'Εκτύπωση'}</h1><div class="pr-wrap"><div class="pr-side">
     <div class="pr-act">${mode === 'pdf' ? '<button class="bs-big" data-act="pdf"><i data-lucide="file-down"></i> Δημιουργία PDF</button>' : '<button class="bs-big" data-act="print"><i data-lucide="printer"></i> Εκτύπωση</button><button class="bs-big" data-act="pdf"><i data-lucide="file-down"></i> Αποθήκευση ως PDF</button>'}</div>
     <div class="fc-lbl">Ρυθμίσεις</div>
     <select data-k="what"><option value="sheet">Εκτύπωση ενεργών φύλλων</option><option value="book">Εκτύπωση ολόκληρου του βιβλίου εργασίας</option><option value="selection">Εκτύπωση επιλογής</option></select>

@@ -94,6 +94,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, system_font, user_name])
         .run(tauri::generate_context!())
         .expect("σφάλμα κατά την εκκίνηση του XLS");

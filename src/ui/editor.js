@@ -21,6 +21,7 @@ const input = () => (S.editing?.origin === 'fx' ? fx : inp);
 /** Έναρξη επεξεργασίας. replace: το κελί ξεκινά κενό (πληκτρολόγηση) — αλλιώς F2/διπλό κλικ. */
 export function startEdit({ replace = false, text = null, origin = 'cell', caret = null } = {}) {
   if (S.editing) return;
+  if (S.doc?.readOnly) { S.doc.onBlocked?.('edit'); return; }
   const r = S.sel.r; const c = S.sel.c; const sh = sheet();
   if (S.wb.sheets[S.si].props.protection?.on && cellLocked(S.wb, sheet(), r, c)) { toast('Το κελί που προσπαθείτε να αλλάξετε βρίσκεται σε προστατευμένο φύλλο. Για αλλαγές, καταργήστε την προστασία (Αναθεώρηση → Κατάργηση προστασίας φύλλου).', 4500); return; }
   if (pivotAt(S.wb, S.si, r, c)) { toast('Δεν μπορείτε να αλλάξετε αυτό το τμήμα ενός συγκεντρωτικού πίνακα.'); return; }
