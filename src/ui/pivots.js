@@ -20,7 +20,8 @@ function done() { invalidateGeom(); dataChanged(); S.cf?.invalidate(); emit('cha
 /* ---------- αποτελέσματα (για κουμπιά/μεταδεδομένα), ακυρώνονται σε κάθε αλλαγή ---------- */
 let ver = 0; const meta = new Map(); // id → { ver, res }
 on('changed', () => { ver++; });
-export function resultOf(pv) { const m = meta.get(pv.id); if (m && m.ver === ver && m.json === JSON.stringify(pv)) return m.res; const res = computePivot(S.wb, pv); meta.set(pv.id, { ver, res, json: JSON.stringify(pv) }); return res; }
+// το αποτέλεσμα εξαρτάται μόνο από τον ορισμό: χωρίς ανανέωση τα κελιά μένουν ως έχουν (όπως στο Excel), άρα και η διάταξη
+export function resultOf(pv) { const m = meta.get(pv.id); if (m && m.json === JSON.stringify(pv)) return m.res; const res = computePivot(S.wb, pv); meta.set(pv.id, { ver, res, json: JSON.stringify(pv) }); return res; }
 /** Ο συγκεντρωτικός πίνακας της ενεργής επιλογής. */
 export const current = () => (S.wb ? pivotAt(S.wb, S.si, S.sel.r, S.sel.c) : null);
 /** Μεταδεδομένα του κελιού (είδος, πεδίο, στοιχεία) μέσα σε συγκεντρωτικό πίνακα. */
@@ -166,7 +167,7 @@ function drawPane(force) {
   const pv = current(); const P = ensurePane();
   const show = !!pv && paneOpen; if (P.hidden === show) { P.hidden = !show; requestAnimationFrame(() => render()); }
   if (!show) { paneFor = null; return; }
-  const key = JSON.stringify(pv) + '|' + query + '|' + ver; if (!force && paneFor === key) return; paneFor = key;
+  const key = JSON.stringify(pv) + '|' + query + '|' + S.wb.sheets.length; if (!force && paneFor === key) return; paneFor = key;
   const src = readSource(S.wb, pv.source);
   const fields = src ? src.fields : [];
   P.querySelector('.pv-fields').innerHTML = fields.filter((f) => !query || f.toLowerCase().includes(query)).map((f) => `<div class="pv-field" data-field="${esc(f)}"><label><input type="checkbox" data-f="${esc(f)}"${inUse(pv, f) ? ' checked' : ''}> ${esc(f)}</label>${(pv.hidden?.[f]?.length || (pv.filters || []).some((x) => x.field === f && x.values)) ? '<i data-lucide="filter" class="pv-fi"></i>' : ''}</div>`).join('') || '<div class="fc-note">Η προέλευση δεδομένων δεν βρέθηκε.</div>';
