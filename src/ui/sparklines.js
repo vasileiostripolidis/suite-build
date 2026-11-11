@@ -62,5 +62,5 @@ onPaneDraw(({ ctx, z, rectIn, sheet: sh }) => {
     ctx.restore();
   }
   void cache; void cver;
-});
+}, { print: true });
 Object.assign(commands, { sparkLine: () => sparklineDialog('line'), sparkColumn: () => sparklineDialog('column'), sparkWinLoss: () => sparklineDialog('stacked'), sparkClear: clearSparklines });

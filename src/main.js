@@ -29,6 +29,7 @@ import { initTableTab, refreshTab as refreshTableTab } from './ui/tables.js';
 import './ui/whatif.js';
 import { initChartTab } from './ui/charts.js';
 import { initPivotTab } from './ui/pivots.js';
+import { initPageLayoutTab, printPage } from './ui/pagelayout.js';
 import './ui/slicers.js';
 import './ui/sparklines.js';
 import { CFEngine } from './engine/cf.js';
@@ -209,10 +210,11 @@ function openBackstage(start = 'open') {
       body.innerHTML = `<h2>Πληροφορίες</h2><div class="bs-card"><h3>${escH($('#docName').textContent)}</h3>${S.file?.path ? `Θέση: ${escH(S.file.path)}<br>` : S.file ? `Αρχείο: ${escH(S.file.name)}<br>` : 'Δεν έχει αποθηκευτεί ακόμα σε αρχείο.<br>'}Φύλλα: ${S.wb.sheets.length} · Κελιά με περιεχόμενο: ${S.wb.sheets.reduce((s, x) => s + x.cells.size, 0).toLocaleString('el-GR')}</div>
         ${lossy.length ? `<div class="bs-card"><h3>Στοιχεία που δεν υποστηρίζονται ακόμα</h3><ul style="margin:0;padding-left:18px">${lossy.map((x) => `<li>${escH(x)}</li>`).join('')}</ul>Αν αποθηκεύσεις πάνω στο αρχικό αρχείο, αυτά θα χαθούν· γι' αυτό σου ζητείται επιβεβαίωση.</div>` : ''}
         <div class="bs-card"><h3>Ανάκτηση</h3>Η εργασία σου κρατείται αυτόματα σε αυτόν τον υπολογιστή και επανέρχεται αν το XLS κλείσει απρόσμενα.</div>`;
+    } else if (k === 'print' || k === 'pdf') { printPage(body, k); return;
     } else if (k === 'about') body.innerHTML = `<h2>Σχετικά</h2><div class="bs-card"><img src="/logo.png" width="64" style="float:right"><h3>XLS</h3>Υπολογιστικό φύλλο χωρίς σύνδεση στο διαδίκτυο.<br>Μηχανή υπολογισμού με ${new Set(S.wb.functions.values()).size} συναρτήσεις.</div>`;
     icons(body);
   };
-  bs.innerHTML = `<div class="bs-nav"><button data-k="back"><i data-lucide="arrow-left"></i> Επιστροφή</button><div class="bs-sep"></div><button data-k="new"><i data-lucide="file-plus"></i> Νέο</button><button data-k="open"><i data-lucide="folder-open"></i> Άνοιγμα</button><button data-k="info"><i data-lucide="info"></i> Πληροφορίες</button><div class="bs-sep"></div><button data-k="save"><i data-lucide="save"></i> Αποθήκευση</button><button data-k="saveas"><i data-lucide="save-all"></i> Αποθήκευση ως</button><div class="bs-sep"></div><button data-k="about"><i data-lucide="badge-info"></i> Σχετικά</button></div><div class="bs-body"></div>`;
+  bs.innerHTML = `<div class="bs-nav"><button data-k="back"><i data-lucide="arrow-left"></i> Επιστροφή</button><div class="bs-sep"></div><button data-k="new"><i data-lucide="file-plus"></i> Νέο</button><button data-k="open"><i data-lucide="folder-open"></i> Άνοιγμα</button><button data-k="info"><i data-lucide="info"></i> Πληροφορίες</button><div class="bs-sep"></div><button data-k="save"><i data-lucide="save"></i> Αποθήκευση</button><button data-k="saveas"><i data-lucide="save-all"></i> Αποθήκευση ως</button><button data-k="print"><i data-lucide="printer"></i> Εκτύπωση</button><button data-k="pdf"><i data-lucide="file-down"></i> Εξαγωγή σε PDF</button><div class="bs-sep"></div><button data-k="about"><i data-lucide="badge-info"></i> Σχετικά</button></div><div class="bs-body"></div>`;
   icons(bs); page(start);
   bs.querySelector('.bs-nav').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k;
@@ -229,6 +231,7 @@ function openBackstage(start = 'open') {
   });
 }
 function closeBackstage() { $('#backstage').hidden = true; $('#cellInput').focus(); }
+Object.assign(commands, { closeBackstage, openPrint: () => openBackstage('print') });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#backstage').hidden) closeBackstage(); });
 
 /* ---------- παράθυρο Tauri ---------- */
@@ -243,7 +246,7 @@ async function initWindow() {
 function initFileKeys() {
   document.addEventListener('keydown', async (e) => {
     const ctrl = e.ctrlKey || e.metaKey; const k = e.key.toLowerCase();
-    const cmd = e.key === 'F12' ? 'saveAs' : ctrl && !e.altKey && k === 's' ? (e.shiftKey ? 'saveAs' : 'save') : ctrl && !e.altKey && !e.shiftKey && k === 'o' ? 'open' : ctrl && !e.altKey && !e.shiftKey && k === 'n' ? 'newBook' : null;
+    const cmd = e.key === 'F12' ? 'saveAs' : ctrl && !e.altKey && !e.shiftKey && k === 'p' ? 'openPrint' : ctrl && !e.altKey && k === 's' ? (e.shiftKey ? 'saveAs' : 'save') : ctrl && !e.altKey && !e.shiftKey && k === 'o' ? 'open' : ctrl && !e.altKey && !e.shiftKey && k === 'n' ? 'newBook' : null;
     if (!cmd || document.querySelector('dialog[open]')) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (isEditing()) { const m = await import('./ui/editor.js'); if (!m.commitEdit(null)) return; }
@@ -263,7 +266,7 @@ async function boot() {
   const saved = await loadSaved();
   let wb; if (saved?.sheets?.length) { try { wb = workbookFromJSON(saved); if (saved.title) $('#docName').textContent = saved.title; S.file = saved.file || null; S.dirty = !!saved.dirty; } catch (e) { console.warn('ανάκτηση', e); wb = null; } }
   attach(wb || newWorkbook());
-  icons(); initGrid(); initEditor(); initMouse(); initKeys(); initSheets(); initRibbon(); initWindow(); initFileKeys(); initTableTab(); initChartTab(); initPivotTab();
+  icons(); initGrid(); initEditor(); initMouse(); initKeys(); initSheets(); initRibbon(); initWindow(); initFileKeys(); initTableTab(); initChartTab(); initPivotTab(); initPageLayoutTab();
   F.initFiles({ attach: (w, title) => replaceBook(w, title), after: () => {}, title: refreshTitle, rename: (t) => { $('#docName').textContent = t; refreshTitle(); scheduleSave(); } });
   boot2(); refreshTitle();
   if (saved?.sheets?.length && S.dirty) toast('Η εργασία σου επανήλθε από την αυτόματη ανάκτηση.', 3500);

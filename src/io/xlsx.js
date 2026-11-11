@@ -11,6 +11,7 @@ import { intern } from '../core/styles.js';
 import { readDxfs, readCF, dxfXml, cfXml, cfExtXml } from './cfxml.js';
 import { readDV, dvXml, readAF, afXml } from './dataxml.js';
 import { qualifyStructRefs } from './structref.js';
+import { pageXml, readPage } from './pagexml.js';
 import { writePivotParts, readPivotTable, rebuildPivots, slicersJSON, readSlicersJSON } from './pivotxml.js';
 import { drawingXml, chartXml, sparklineExt, readChartXml, readAnchor, readSparklines } from './chartxml.js';
 import { resolve as resolveChart } from '../charts/model.js';
@@ -245,6 +246,7 @@ function readSheet(get, path, sh, wb, ctx) {
       ctx.warnings.add('Τα γραφήματα διαβάστηκαν· οι προσαρμοσμένες μορφοποιήσεις τους (γραμματοσειρές, εφέ, σκιές) δεν διατηρούνται κατά την αποθήκευση.');
     }
   }
+  readPage(x, sh);
   if (/sparklineGroups/.test(xml)) sh.sparklines = readSparklines(x, (el) => color(el, ctx.theme));
   // συγκεντρωτικοί πίνακες
   for (const rel of Object.values(srels)) {
@@ -429,7 +431,8 @@ function sheetXML(wb, sh, si, styles, ss, omitCache = false, opts = {}) {
   wb.tables.forEach((t, ti) => { if (t.sheet !== si) return; tn++; const n = ti + 1; const ref = `${colName(t.c1)}${t.r1 + 1}:${colName(t.c2)}${t.r2 + 1}`; tables.push({ n, xml: XML_HEAD + tag('table', { xmlns: NS, id: n, name: t.name, displayName: t.name, ref, headerRowCount: t.header === false ? 0 : null, totalsRowCount: t.totals ? 1 : null }, (t.header !== false && t.filter !== false ? afXml({ r1: t.r1, c1: t.c1, r2: t.totals ? t.r2 - 1 : t.r2, c2: t.c2, cols: t.filterCols || {} }) : '') + tag('tableColumns', { count: t.columns.length }, t.columns.map((c, i) => tableColumnXml(wb, t, c, i)).join('')) + tag('tableStyleInfo', { name: t.style || 'TableStyleMedium2', showFirstColumn: t.firstCol ? 1 : 0, showLastColumn: t.lastCol ? 1 : 0, showRowStripes: t.rowStripes === false ? 0 : 1, showColumnStripes: t.colStripes ? 1 : 0 })) }); });
   const exts = (sh.cf?.length ? cfExtXml(sh) : '') + sparklineExt(sh); const extXml = exts ? `<extLst>${exts}</extLst>` : '';
   const tparts = tables.length ? `<tableParts count="${tables.length}">${tables.map((_, i) => `<tablePart r:id="rId${i + 1}"/>`).join('')}</tableParts>` : '';
-  const xml = XML_HEAD + `<worksheet xmlns="${NS}" xmlns:r="${NSR}">${sh.props.tabColor ? `<sheetPr>${tag('tabColor', colorAttr(sh.props.tabColor))}</sheetPr>` : ''}<dimension ref="${dim}"/><sheetViews>${view}</sheetViews><sheetFormatPr defaultRowHeight="${sh.props.defRowH ? pxToPt(sh.props.defRowH) : 15}"${sh.props.defColW ? ` defaultColWidth="${pxToColWidth(sh.props.defColW)}"` : ''}/>${colsXml.length ? `<cols>${colsXml.join('')}</cols>` : ''}<sheetData>${rowsXml}</sheetData>${prot}${af}${merges}${sh.cf?.length ? cfXml(sh, styles.dxfIdOf, fileFormula, colorAttr) : ''}${sh.validations?.length ? dvXml(sh, fileFormula) : ''}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>${opts.drawing ? `<drawing r:id="rId${tables.length + 1}"/>` : ''}${tparts}${extXml}</worksheet>`;
+  const pg = pageXml(sh);
+  const xml = XML_HEAD + `<worksheet xmlns="${NS}" xmlns:r="${NSR}">${sh.props.tabColor || pg.pr ? `<sheetPr>${sh.props.tabColor ? tag('tabColor', colorAttr(sh.props.tabColor)) : ''}${pg.pr}</sheetPr>` : ''}<dimension ref="${dim}"/><sheetViews>${view}</sheetViews><sheetFormatPr defaultRowHeight="${sh.props.defRowH ? pxToPt(sh.props.defRowH) : 15}"${sh.props.defColW ? ` defaultColWidth="${pxToColWidth(sh.props.defColW)}"` : ''}/>${colsXml.length ? `<cols>${colsXml.join('')}</cols>` : ''}<sheetData>${rowsXml}</sheetData>${prot}${af}${merges}${sh.cf?.length ? cfXml(sh, styles.dxfIdOf, fileFormula, colorAttr) : ''}${sh.validations?.length ? dvXml(sh, fileFormula) : ''}${pg.tail}${opts.drawing ? `<drawing r:id="rId${tables.length + 1}"/>` : ''}${tparts}${extXml}</worksheet>`;
   void tn; void MAX_ROWS; void colIndex;
   return { xml, spill, tables };
 }

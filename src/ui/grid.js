@@ -70,8 +70,8 @@ let buttons = []; let underFn = null; const paneHooks = []; const afterHooks = [
 export function onAfterDraw(fn) { afterHooks.push(fn); }
 /** Στρώση στυλ «κάτω» από τη μορφή του κελιού (π.χ. στυλ πίνακα): fn(si, r, c) → στυλ ή null. */
 export function setUnderLayer(fn) { underFn = fn; }
-/** Σχεδίαση επιπλέον στοιχείων σε κάθε τμήμα: fn(api) με { ctx, p, z, rectIn, addButton, sheet }. */
-export function onPaneDraw(fn) { paneHooks.push(fn); }
+/** Σχεδίαση επιπλέον στοιχείων σε κάθε τμήμα: fn(api) με { ctx, p, z, rectIn, addButton, sheet, print }. opts.print: σχεδιάζεται και στην εκτύπωση. */
+export function onPaneDraw(fn, opts = {}) { fn.print = !!opts.print; paneHooks.push(fn); }
 /** Κουμπί που σχεδιάστηκε στο τελευταίο καρέ, κάτω από το σημείο (συντεταγμένες του πλέγματος). */
 export function buttonAt(x, y) { for (let i = buttons.length - 1; i >= 0; i--) { const b = buttons[i]; if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b; } return null; }
 function draw() {
@@ -115,13 +115,13 @@ function drawPane(p) {
   // 2γ. γραμμές δεδομένων
   if (hasCF) for (const [r, y, rh] of rows) for (const [c, x, cw] of cols) { const b = cfAt(r, c)?.bar; if (b) drawBar(b, x, y, cw, rh); }
   // 2δ. σκίαση επιλογής (κάτω από το κείμενο· το ενεργό κελί μένει ασκίαστο)
-  shadeSelection(p);
+  if (!PRINT) shadeSelection(p);
   // 3. κείμενο (με επέκταση σε κενά γειτονικά κελιά)
   const firstC = cols.length ? cols[0][0] : 0; const lastC = cols.length ? cols[cols.length - 1][0] : 0;
   for (const [r, y, rh] of rows) {
     // κελιά λίγο αριστερά της ορατής περιοχής μπορεί να «χύνουν» κείμενο προς τα δεξιά
     for (let c = Math.max(0, firstC - 8); c <= Math.min(MAX_COLS - 1, lastC + 8); c++) {
-      if (c >= firstC && c <= lastC) continue;
+      if (PRINT || (c >= firstC && c <= lastC)) continue;
       const v = S.wb.getValue(S.si, r, c); if (typeof v !== 'string' || !v) continue;
       drawCell(p, r, c, colX(p, c), y, g.cols.size(c) * z, rh, v, false, cfAt(r, c));
     }
@@ -136,11 +136,30 @@ function drawPane(p) {
     else drawBorders(st.border, x, y, cw, rh);
   }
   // 4β. επεκτάσεις (κουμπιά φίλτρων, λίστες επικύρωσης κ.λπ.)
-  for (const fn of paneHooks) fn({ ctx, p, z, sheet: sh, rectIn: (r1, c1, r2, c2) => rectIn(p, r1, c1, r2, c2), addButton: (b) => { if (b.x + b.w > p.x && b.x < p.x + p.w && b.y + b.h > p.y && b.y < p.y + p.h) buttons.push(b); } });
+  for (const fn of paneHooks) if (!PRINT || fn.print) fn({ ctx, p, z, sheet: sh, print: !!PRINT, rectIn: (r1, c1, r2, c2) => rectIn(p, r1, c1, r2, c2), addButton: (b) => { if (b.x + b.w > p.x && b.x < p.x + p.w && b.y + b.h > p.y && b.y < p.y + p.h) buttons.push(b); } });
   // 5. επιλογή, αντιγραφή, αναφορές τύπου
-  drawOverlays(p);
+  if (!PRINT) drawOverlays(p);
   ctx.restore();
 }
+/* ---------- σχεδίαση για εκτύπωση/PDF ---------- */
+let PRINT = null;
+/**
+ * Σχεδιάζει την περιοχή g ενός φύλλου σε οποιαδήποτε επιφάνεια (canvas ή PDF) στη θέση (x, y) με κλίμακα z.
+ * opts: { grid: γραμμές πλέγματος, gridColor }. Χωρίς επιλογή, κουμπιά και επικαλύψεις.
+ */
+export function drawRegion(target, si, g, x, y, z, opts = {}) {
+  const keep = { ctx, zoom: S.zoom, si: S.si, grid: S.showGrid, C, digitW, buttons };
+  ctx = target; S.zoom = z; S.si = si; S.showGrid = !!opts.grid; C = { ...C, bg: '#ffffff', line: opts.gridColor || '#bfbfbf' }; digitW = new Map(); PRINT = opts;
+  try {
+    const G = geom(S.wb.sheets[si]);
+    const w = (G.cols.pos(g.c2 + 1) - G.cols.pos(g.c1)) * z; const h = (G.rows.pos(g.r2 + 1) - G.rows.pos(g.r1)) * z;
+    const p = { x, y, w, h, baseX: G.cols.pos(g.c1) * z, baseY: G.rows.pos(g.r1) * z, c0: g.c1, c1: g.c2, r0: g.r1, r1: g.r2 };
+    drawPane(p);
+    if (opts.grid) { ctx.fillStyle = C.line; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y, 1, h); }
+    return { w, h };
+  } finally { ctx = keep.ctx; S.zoom = keep.zoom; S.si = keep.si; S.showGrid = keep.grid; C = keep.C; digitW = keep.digitW; buttons = keep.buttons; PRINT = null; }
+}
+
 /* ---------- συγχωνευμένα κελιά ---------- */
 const mergeIdx = new WeakMap();
 function mergeIndex(sh = sheet()) {

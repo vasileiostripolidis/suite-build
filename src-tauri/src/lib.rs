@@ -43,6 +43,24 @@ fn write_file(request: Request<'_>) -> Result<(), String> {
         .map_err(|e| format!("Δεν ήταν δυνατή η αποθήκευση: {e}"))
 }
 
+/// Γραμματοσειρά του συστήματος (για ενσωμάτωση σε PDF). Μόνο όνομα αρχείου (χωρίς διαδρομή) από τους φακέλους
+/// γραμματοσειρών των Windows: %WINDIR%\Fonts και %LOCALAPPDATA%\Microsoft\Windows\Fonts.
+#[tauri::command]
+fn system_font(name: String) -> Result<Response, String> {
+    if name.is_empty() || name.contains(['/', '\\', ':']) || name.contains("..") {
+        return Err("Μη έγκυρο όνομα γραμματοσειράς".into());
+    }
+    let mut dirs: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(w) = std::env::var("WINDIR") { dirs.push(std::path::Path::new(&w).join("Fonts")); }
+    if let Ok(l) = std::env::var("LOCALAPPDATA") { dirs.push(std::path::Path::new(&l).join("Microsoft").join("Windows").join("Fonts")); }
+    dirs.push("/usr/share/fonts/truetype".into());
+    for d in dirs {
+        let p = d.join(&name);
+        if let Ok(b) = std::fs::read(&p) { return Ok(Response::new(b)); }
+    }
+    Err("Δεν βρέθηκε".into())
+}
+
 /// Το πρώτο όρισμα της γραμμής εντολών που είναι υπαρκτό αρχείο.
 fn file_arg<I: IntoIterator<Item = String>>(args: I) -> Option<String> {
     args.into_iter().skip(1).find(|a| !a.starts_with('-') && std::path::Path::new(a).is_file())
@@ -68,7 +86,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file])
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, system_font])
         .run(tauri::generate_context!())
         .expect("σφάλμα κατά την εκκίνηση του XLS");
 }

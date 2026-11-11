@@ -220,6 +220,19 @@ async function writeAs(path, fmtId, dlName) {
   } finally { saving = false; }
 }
 
+/** Αποθήκευση άλλων αρχείων (π.χ. PDF): διάλογος των Windows ή λήψη στον browser. Επιστρέφει το όνομα ή null. */
+export async function saveFile(bytes, name, filter) {
+  if (isDesktop) {
+    const { dlg } = await tauri(); const dir = S.file?.path ? S.file.path.replace(/[\\/][^\\/]*$/, '') : null;
+    let path = await dlg.save({ defaultPath: (dir ? dir + '/' : '') + name, filters: [filter] }); if (!path) return null;
+    if (!filter.extensions.includes(extOf(path))) path += '.' + filter.extensions[0];
+    await writePath(path, bytes); return baseName(path);
+  }
+  download(bytes, name); return name;
+}
+/** Γραμματοσειρά του συστήματος (μόνο στην εφαρμογή). */
+export async function systemFont(name) { if (!isDesktop) return null; const { core } = await tauri(); const buf = await core.invoke('system_font', { name }); return new Uint8Array(buf); }
+
 /* ---------- Πρόσφατα ---------- */
 const RKEY = 'xls.recent';
 export function recent() { try { return JSON.parse(localStorage.getItem(RKEY) || '[]'); } catch { return []; } }

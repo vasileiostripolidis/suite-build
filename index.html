@@ -29,6 +29,7 @@
     <button class="tab file" data-tab="file">Αρχείο</button>
     <button class="tab active" data-tab="home">Κεντρική</button>
     <button class="tab" data-tab="insert">Εισαγωγή</button>
+    <button class="tab" data-tab="pageLayout">Διάταξη σελίδας</button>
     <button class="tab" data-tab="formulas">Τύποι</button>
     <button class="tab" data-tab="data">Δεδομένα</button>
     <button class="tab" data-tab="view">Προβολή</button>
@@ -185,6 +186,44 @@
         <div class="glabel">Φίλτρα</div>
       </div>
     </div>
+    <!-- Διάταξη σελίδας -->
+    <div class="panel" data-panel="pageLayout" hidden>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-menu="plMargins"><i data-lucide="square-dashed"></i><span>Περιθώρια</span></button>
+          <button class="big" data-menu="plOrient"><i data-lucide="rectangle-vertical"></i><span>Προσανα-<br />τολισμός</span></button>
+          <button class="big" data-menu="plSize"><i data-lucide="file"></i><span>Μέγεθος</span></button>
+          <button class="big" data-menu="plArea"><i data-lucide="scan"></i><span>Περιοχή<br />εκτύπωσης</span></button>
+          <button class="big" data-menu="plBreaks"><i data-lucide="separator-horizontal"></i><span>Αλλαγές<br />σελίδας</span></button>
+          <button class="big" data-cmd="printTitles"><i data-lucide="heading"></i><span>Εκτύπωση<br />τίτλων</span></button>
+        </div>
+        <div class="glabel">Διαμόρφωση σελίδας <button class="glaunch" data-cmd="pageSetup" title="Διαμόρφωση σελίδας…"><i data-lucide="square-arrow-out-down-right"></i></button></div>
+      </div>
+      <div class="group">
+        <div class="pl-fit">
+          <label>Πλάτος: <select id="plFitW"><option value="">Αυτόματα</option><option value="1">1 σελίδα</option><option value="2">2 σελίδες</option><option value="3">3 σελίδες</option><option value="4">4 σελίδες</option></select></label>
+          <label>Ύψος: <select id="plFitH"><option value="">Αυτόματα</option><option value="1">1 σελίδα</option><option value="2">2 σελίδες</option><option value="3">3 σελίδες</option><option value="4">4 σελίδες</option></select></label>
+          <label>Κλίμακα: <input id="plScale" type="number" min="10" max="400" step="5" style="width:64px" /> %</label>
+        </div>
+        <div class="glabel">Προσαρμογή</div>
+      </div>
+      <div class="group">
+        <div class="pl-opts">
+          <span></span><b>Γραμμές πλέγματος</b><b>Επικεφαλίδες</b>
+          <span>Προβολή</span><input type="checkbox" id="plGridView" /><input type="checkbox" id="plHeadView" />
+          <span>Εκτύπωση</span><input type="checkbox" id="plGridPrint" /><input type="checkbox" id="plHeadPrint" />
+        </div>
+        <div class="glabel">Επιλογές φύλλου</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <button class="btn" data-cmd="headerFooter"><i data-lucide="panel-top"></i> Κεφαλίδα/Υποσέλιδο</button>
+          <button class="btn" data-cmd="openPrint"><i data-lucide="printer"></i> Προεπισκόπηση εκτύπωσης</button>
+          <button class="btn" data-cmd="exportPdf"><i data-lucide="file-down"></i> Εξαγωγή PDF</button>
+        </div>
+        <div class="glabel">Εκτύπωση</div>
+      </div>
+    </div>
     <!-- Τύποι -->
     <div class="panel" data-panel="formulas" hidden>
       <div class="group">
@@ -267,6 +306,14 @@
           <label class="tg"><input type="checkbox" id="chkFormulaBar" checked /> Γραμμή τύπων</label>
         </div>
         <div class="glabel">Εμφάνιση</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" id="viewNormal" data-cmd="viewNormal"><i data-lucide="table"></i><span>Κανονική</span></button>
+          <button class="big" id="viewBreakPrev" data-cmd="viewBreakPreview"><i data-lucide="layout-grid"></i><span>Προεπισκόπηση<br />αλλαγών σελίδας</span></button>
+          <div class="col"><label class="tg"><input type="checkbox" id="chkBreaks" /> Αλλαγές σελίδας</label></div>
+        </div>
+        <div class="glabel">Προβολές βιβλίου εργασίας</div>
       </div>
       <div class="group">
         <div class="row big-row">
