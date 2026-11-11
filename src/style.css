@@ -558,3 +558,60 @@ label.rad { flex-direction: row !important; align-items: center; gap: 6px; }
 .tm-item.on, .tm-item:hover { background: var(--hover); }
 .zoom-opts { display: flex; flex-direction: column; gap: 4px; min-width: 240px; }
 .view-mode .grid-scroll { cursor: default; }
+
+/* ---------- σχήματα, εικόνες, SmartArt, στοιχεία ελέγχου ---------- */
+.shape-layer { position: absolute; overflow: hidden; pointer-events: none; z-index: 5; }
+.shp { position: absolute; pointer-events: auto; cursor: move; transform-origin: 50% 50%; }
+.shp-scale { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.shp-in { position: relative; transform-origin: 50% 50%; }
+.shp-svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.shp-img { display: block; user-select: none; }
+.shp-text { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 5px 7px; overflow: hidden; line-height: 1.2; font-family: Calibri, Carlito, "Segoe UI", sans-serif; }
+.shp-tin { white-space: pre-wrap; word-break: break-word; outline: none; min-height: 1.2em; }
+.shp.editing { cursor: text; } .shp.editing .shp-tin { cursor: text; user-select: text; }
+.shp-child { position: absolute; transform-origin: 50% 50%; }
+.shp-child .shp-text { padding: 3px 5px; }
+.shp .ch-h, .shp .shp-rot { position: absolute; width: 9px; height: 9px; background: #fff; border: 1px solid #1f7a45; border-radius: 50%; display: none; z-index: 2; }
+.shp.sel { outline: 1px solid #1f7a45; outline-offset: 0; }
+.shp.sel .ch-h, .shp.sel .shp-rot { display: block; }
+.shp .ch-nw { left: -5px; top: -5px; cursor: nwse-resize; } .shp .ch-n { left: calc(50% - 5px); top: -5px; cursor: ns-resize; } .shp .ch-ne { right: -5px; top: -5px; cursor: nesw-resize; }
+.shp .ch-e { right: -5px; top: calc(50% - 5px); cursor: ew-resize; } .shp .ch-se { right: -5px; bottom: -5px; cursor: nwse-resize; } .shp .ch-s { left: calc(50% - 5px); bottom: -5px; cursor: ns-resize; }
+.shp .ch-sw { left: -5px; bottom: -5px; cursor: nesw-resize; } .shp .ch-w { left: -5px; top: calc(50% - 5px); cursor: ew-resize; }
+.shp .shp-rot { left: calc(50% - 6px); top: -24px; width: 12px; height: 12px; cursor: grab; background: #1f7a45; border-color: #fff; }
+.shp.line.sel { outline: 1px dashed #1f7a45; } .shp.line .shp-rot, .shp.ctl .shp-rot { display: none !important; }
+.draw-ov { position: absolute; inset: 0; z-index: 8; cursor: crosshair; }
+.draw-rb { position: absolute; border: 1px dashed #1f7a45; background: rgba(31,122,69,.08); }
+/* στοιχεία ελέγχου φόρμας (εμφάνιση όπως στο Excel, ανεξάρτητα από το θέμα) */
+.shp.ctl { cursor: default; } .shp.ctl.sel { cursor: move; }
+.ctl { font: 13px Calibri, Carlito, "Segoe UI", sans-serif; color: #000; box-sizing: border-box; }
+.ctl-btn { width: 100%; height: 100%; position: absolute; inset: 0; background: linear-gradient(#fdfdfd, #e9e9e9); border: 1px solid #8a8a8a; border-radius: 3px; cursor: pointer; }
+.ctl-btn:active { background: #dcdcdc; }
+.ctl-chk { position: absolute; inset: 0; display: flex; align-items: center; gap: 6px; padding-left: 2px; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.ctl-box, .ctl-radio { width: 13px; height: 13px; border: 1px solid #555; background: #fff; flex: none; position: relative; }
+.ctl-radio { border-radius: 50%; }
+.ctl-box.on::after { content: ""; position: absolute; left: 3.5px; top: 0.5px; width: 4px; height: 8px; border: solid #000; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ctl-radio.on::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: #000; }
+.ctl-combo, .ctl-list { position: absolute; inset: 0; width: 100%; height: 100%; background: #fff; border: 1px solid #7a7a7a; border-radius: 0; color: #000; }
+.ctl-spin { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.ctl-spin button { flex: 1; border: 1px solid #8a8a8a; background: #efefef; font-size: 8px; line-height: 1; padding: 0; cursor: pointer; color: #333; }
+.ctl-scroll { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; accent-color: #7a7a7a; }
+.ctl-scroll.vert { writing-mode: vertical-lr; direction: rtl; }
+.ctl-label { position: absolute; inset: 0; display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
+.ctl-group { position: absolute; inset: 0; margin: 0; border: 1px solid #a0a0a0; padding: 0; } .ctl-group legend { margin-left: 6px; padding: 0 3px; }
+.shp.ctl.sel .ctl { pointer-events: none; }
+/* SmartArt */
+.sa-dlg { display: grid; grid-template-columns: 410px 260px; gap: 14px; }
+.sa-gal { max-height: 420px; overflow: auto; display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
+.sa-cat { width: 100%; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-top: 4px; }
+.sa-item { display: flex; flex-direction: column; align-items: center; gap: 3px; border: 1px solid var(--border); border-radius: 6px; padding: 6px; background: var(--surface); cursor: pointer; width: 116px; color: var(--text); }
+.sa-item small { font-size: 11px; text-align: center; } .sa-item.on, .sa-item:hover { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.sa-prev { position: relative; background: #fff; border-radius: 3px; overflow: hidden; }
+.sa-side { display: flex; flex-direction: column; gap: 8px; }
+.sa-side textarea { font: 13px/1.4 "Segoe UI", sans-serif; tab-size: 3; height: auto !important; }
+.sa-big .sa-prev { border: 1px solid var(--border); }
+.sa-sw { display: inline-flex; gap: 2px; } .sa-sw i { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+.menu-tile .sa-prev { pointer-events: none; }
+.pl-num { display: flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }
+.pl-num input { width: 62px; height: 24px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface-2); color: var(--text); padding: 0 4px; }
+.tab.contextual.img { color: #0e7490; } .tab.contextual.img::before, .tab.contextual.img.active::after { background: #06b6d4; }
+:root.dark .tab.contextual.img { color: #67e8f9; }

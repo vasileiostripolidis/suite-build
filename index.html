@@ -44,6 +44,7 @@
     <button class="tab contextual" data-tab="chartDesign" hidden>Γράφημα</button>
     <button class="tab contextual" data-tab="pivotAnalyze" hidden>Ανάλυση συγκεντρωτικού πίνακα</button>
     <button class="tab contextual" data-tab="pivotDesign" hidden>Σχεδίαση</button>
+    <button class="tab contextual img" data-tab="shapeFormat" hidden>Μορφή σχήματος</button>
     <span class="grow"></span>
     <button class="mode-btn" data-menu="modeMenu" id="modeBtn"><i data-lucide="pencil-line"></i><span id="modeLabel">Επεξεργασία</span><i data-lucide="chevron-down" class="mini"></i></button>
     <button class="comments-btn claude-btn" data-cmd="claudePane"><i data-lucide="sparkles"></i>Claude</button>
@@ -163,6 +164,15 @@
           <button class="big" data-cmd="createTable" title="Πίνακας (Ctrl+T)"><i data-lucide="table-2"></i><span>Πίνακας</span></button>
         </div>
         <div class="glabel">Πίνακες</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="insertPicture" title="Εικόνα από αυτή τη συσκευή"><i data-lucide="image"></i><span>Εικόνες</span></button>
+          <button class="big" data-menu="shapesMenu" title="Σχήματα"><i data-lucide="shapes"></i><span>Σχήματα</span></button>
+          <button class="big" data-cmd="insertSmartArt" title="Γραφικό SmartArt"><i data-lucide="network"></i><span>SmartArt</span></button>
+          <button class="big" data-cmd="insertTextbox" title="Πλαίσιο κειμένου"><i data-lucide="text-cursor-input"></i><span>Πλαίσιο<br />κειμένου</span></button>
+        </div>
+        <div class="glabel">Απεικονίσεις</div>
       </div>
       <div class="group">
         <div class="row big-row">
@@ -313,6 +323,13 @@
           <button class="big" data-cmd="macroSecurity"><i data-lucide="shield-alert"></i><span>Ασφάλεια<br />μακροεντολών</span></button>
         </div>
         <div class="glabel">Κώδικας</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-menu="controlsMenu" title="Εισαγωγή στοιχείου ελέγχου φόρμας"><i data-lucide="toggle-right"></i><span>Εισαγωγή</span></button>
+          <button class="big" data-cmd="formatControl" title="Ιδιότητες του επιλεγμένου στοιχείου ελέγχου"><i data-lucide="settings-2"></i><span>Ιδιότητες</span></button>
+        </div>
+        <div class="glabel">Στοιχεία ελέγχου</div>
       </div>
     </div>
     <!-- Προβολή -->
@@ -483,6 +500,84 @@
       <div class="group">
         <div class="row big-row"><button class="big" data-menu="pvStyles"><i data-lucide="palette"></i><span>Στυλ</span></button></div>
         <div class="glabel">Στυλ συγκεντρωτικού πίνακα</div>
+      </div>
+    </div>
+    <!-- Μορφή σχήματος / εικόνας / SmartArt / στοιχείου ελέγχου -->
+    <div class="panel" data-panel="shapeFormat" hidden>
+      <div class="group" data-for="shape">
+        <div class="row big-row">
+          <button class="big" data-menu="shapesMenu"><i data-lucide="shapes"></i><span>Σχήματα</span></button>
+          <div class="col">
+            <button class="btn" data-menu="spChangeShape"><i data-lucide="pentagon"></i> Αλλαγή σχήματος <i data-lucide="chevron-down" class="dd"></i></button>
+            <button class="btn" data-cmd="insertTextbox"><i data-lucide="text-cursor-input"></i> Πλαίσιο κειμένου</button>
+            <button class="btn" data-cmd="spEditText"><i data-lucide="type"></i> Επεξεργασία κειμένου</button>
+          </div>
+        </div>
+        <div class="glabel">Εισαγωγή σχημάτων</div>
+      </div>
+      <div class="group" data-for="smartart">
+        <div class="row big-row">
+          <button class="big" data-cmd="spEditSmart"><i data-lucide="list-tree"></i><span>Παράθυρο<br />κειμένου</span></button>
+          <button class="big" data-menu="saLayoutMenu"><i data-lucide="layout-grid"></i><span>Διατάξεις</span></button>
+          <button class="big" data-menu="saColorMenu"><i data-lucide="palette"></i><span>Αλλαγή<br />χρωμάτων</span></button>
+        </div>
+        <div class="glabel">SmartArt</div>
+      </div>
+      <div class="group" data-for="control">
+        <div class="row big-row">
+          <button class="big" data-cmd="formatControl"><i data-lucide="settings-2"></i><span>Μορφοποίηση<br />στοιχείου</span></button>
+          <button class="big" data-cmd="spAssignMacro"><i data-lucide="list-video"></i><span>Αντιστοίχιση<br />μακροεντολής</span></button>
+        </div>
+        <div class="glabel">Στοιχείο ελέγχου</div>
+      </div>
+      <div class="group" data-for="shape image">
+        <div class="col">
+          <div class="split"><button class="btn" data-menu="spFillMenu"><i data-lucide="paint-bucket"></i> Γέμισμα</button><button class="btn caret" data-menu="spFillMenu"><i data-lucide="chevron-down"></i></button></div>
+          <div class="split"><button class="btn" data-menu="spLineMenu"><i data-lucide="pen-line"></i> Περίγραμμα</button><button class="btn caret" data-menu="spLineMenu"><i data-lucide="chevron-down"></i></button></div>
+          <button class="btn" data-cmd="spShadow"><i data-lucide="copy"></i> Σκιά</button>
+        </div>
+        <div class="glabel">Στυλ</div>
+      </div>
+      <div class="group" data-for="shape">
+        <div class="col">
+          <div class="row">
+            <select id="spFontSize" class="sel w56" title="Μέγεθος γραμματοσειράς"><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>14</option><option>16</option><option>18</option><option>20</option><option>24</option><option>28</option><option>32</option><option>36</option><option>48</option><option>60</option><option>72</option></select>
+            <button class="btn ic" data-cmd="spBold" title="Έντονα"><i data-lucide="bold"></i></button>
+            <button class="btn ic" data-cmd="spItalic" title="Πλάγια"><i data-lucide="italic"></i></button>
+            <button class="btn ic" data-menu="spColorMenu" title="Χρώμα κειμένου"><i data-lucide="baseline"></i></button>
+          </div>
+          <div class="row">
+            <button class="btn ic" data-cmd="spAlignL" title="Αριστερά"><i data-lucide="align-left"></i></button>
+            <button class="btn ic" data-cmd="spAlignC" title="Κέντρο"><i data-lucide="align-center"></i></button>
+            <button class="btn ic" data-cmd="spAlignR" title="Δεξιά"><i data-lucide="align-right"></i></button>
+            <span class="sep"></span>
+            <button class="btn ic" data-cmd="spTop" title="Επάνω"><i data-lucide="align-vertical-justify-start"></i></button>
+            <button class="btn ic" data-cmd="spMid" title="Μέση"><i data-lucide="align-vertical-justify-center"></i></button>
+            <button class="btn ic" data-cmd="spBot" title="Κάτω"><i data-lucide="align-vertical-justify-end"></i></button>
+          </div>
+        </div>
+        <div class="glabel">Κείμενο</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <button class="btn" data-cmd="spFront"><i data-lucide="bring-to-front"></i> Μεταφορά μπροστά</button>
+          <button class="btn" data-cmd="spBack"><i data-lucide="send-to-back"></i> Μεταφορά πίσω</button>
+          <button class="btn" data-menu="spRotateMenu"><i data-lucide="rotate-cw"></i> Περιστροφή <i data-lucide="chevron-down" class="dd"></i></button>
+        </div>
+        <div class="col">
+          <button class="btn" data-cmd="spAltText"><i data-lucide="text-quote"></i> Εναλλακτικό κείμενο</button>
+          <button class="btn" data-cmd="spAssignMacro"><i data-lucide="list-video"></i> Μακροεντολή</button>
+          <button class="btn" data-cmd="spDelete"><i data-lucide="trash-2"></i> Διαγραφή</button>
+        </div>
+        <div class="glabel">Τακτοποίηση</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <label class="pl-num">Ύψος <input id="spH" type="number" step="0.1" min="0.05" /> cm</label>
+          <label class="pl-num">Πλάτος <input id="spW" type="number" step="0.1" min="0.05" /> cm</label>
+          <button class="btn" data-cmd="spReset" data-for="image"><i data-lucide="rotate-ccw"></i> Επαναφορά</button>
+        </div>
+        <div class="glabel">Μέγεθος <button class="launcher" data-cmd="spSize" title="Μέγεθος και ιδιότητες"><i data-lucide="square-arrow-out-down-right"></i></button></div>
       </div>
     </div>
     <!-- Γράφημα (εμφανίζεται όταν είναι επιλεγμένο γράφημα) -->

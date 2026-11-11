@@ -16,7 +16,7 @@ export class Sheet {
     this.cols = new Map(); // στήλη → { w, hidden, s, level }
     this.merges = []; // { r1,c1,r2,c2 }
     this.props = {}; // freeze, zoom, protection, tab color, κ.λπ.
-    this.cf = []; this.validations = []; this.comments = new Map(); this.charts = []; this.images = []; this.sparklines = []; this.pivots = []; this.slicers = [];
+    this.cf = []; this.validations = []; this.comments = new Map(); this.charts = []; this.shapes = []; this.sparklines = []; this.pivots = []; this.slicers = [];
     this.hidden = false;
   }
   cell(r, c) { return this.cells.get(key(r, c)); }
@@ -38,6 +38,7 @@ export class Workbook {
   constructor() {
     this.sheets = [];
     this.names = new Map(); // πεζά → { name, formula, ast, sheet (index ή null για όλο το βιβλίο), comment }
+    this.media = {}; // εικόνες: id → { mime, data (base64) }
     this.tables = []; // { name, sheet, r1,c1,r2,c2, header, totals, columns:[name], style }
     this.styles = [{}]; // 0 = προεπιλογή· τα κελιά κρατούν δείκτη
     this.props = { calcMode: 'auto', iterate: false, maxIter: 100, maxChange: 0.001, date1904: false };
@@ -86,7 +87,7 @@ export class Workbook {
     if (names) for (const n of this.names.values()) { const own = n.sheet != null ? this.sheets[n.sheet]?.name ?? '' : ''; const nf = fn(n.formula, own); if (nf !== n.formula) { n.formula = nf; n.ast = safeParse(nf); } }
     // αναφορές γραφημάτων και γραμμών τάσης (sparklines): ακολουθούν μετονομασίες/εισαγωγές/διαγραφές
     const fix = (o, k, own) => { if (typeof o[k] === 'string' && o[k].startsWith('=')) { const nf = fn(o[k].slice(1), own); if ('=' + nf !== o[k]) o[k] = '=' + nf; } };
-    this.sheets.forEach((sh) => { for (const ch of sh.charts || []) { fix(ch, 'titleRef', sh.name); for (const s of ch.series || []) for (const k of ['name', 'cat', 'val', 'x', 'size']) fix(s, k, sh.name); } for (const g of sh.sparklines || []) for (const it of g.items || []) fix(it, 'data', sh.name); for (const p of sh.pivots || []) fix(p, 'source', sh.name); });
+    this.sheets.forEach((sh) => { for (const ch of sh.charts || []) { fix(ch, 'titleRef', sh.name); for (const s of ch.series || []) for (const k of ['name', 'cat', 'val', 'x', 'size']) fix(s, k, sh.name); } for (const g of sh.sparklines || []) for (const it of g.items || []) fix(it, 'data', sh.name); for (const p of sh.pivots || []) fix(p, 'source', sh.name); for (const x of sh.shapes || []) { fix(x, 'textLink', sh.name); if (x.ctl) { fix(x.ctl, 'link', sh.name); fix(x.ctl, 'range', sh.name); } } });
   }
   /** Εισαγωγή (n>0) ή διαγραφή (n<0) γραμμών (axis 'row') ή στηλών ('col') στο φύλλο si, από τη θέση at. */
   shift(si, axis, at, n) {
@@ -99,7 +100,7 @@ export class Workbook {
     if (axis === 'row') sh.rows = nl; else sh.cols = nl;
     const area = (g) => { const a = axis === 'row' ? 'r' : 'c'; const lo = g[a + '1']; const hi = g[a + '2']; let nlo = lo < at ? lo : n > 0 ? lo + n : lo >= at + del ? lo - del : at; let nhi = hi < at ? hi : n > 0 ? hi + n : hi >= at + del ? hi - del : at - 1; if (nhi < nlo) return null; return { ...g, [a + '1']: nlo, [a + '2']: Math.min(nhi, MAX - 1) }; };
     sh.merges = sh.merges.map(area).filter(Boolean);
-    { const k = axis === 'row' ? 'r' : 'c'; for (const ch of sh.charts || []) { const nv = mv(ch.anchor[k]); ch.anchor[k] = nv == null ? Math.min(at, MAX - 1) : Math.min(nv, MAX - 1); }
+    { const k = axis === 'row' ? 'r' : 'c'; for (const ch of [...(sh.charts || []), ...(sh.shapes || [])]) { const nv = mv(ch.anchor[k]); ch.anchor[k] = nv == null ? Math.min(at, MAX - 1) : Math.min(nv, MAX - 1); }
       for (const g of sh.sparklines || []) g.items = (g.items || []).filter((it) => { const nv = mv(it[k]); if (nv == null || nv >= MAX) return false; it[k] = nv; return true; }); sh.sparklines = (sh.sparklines || []).filter((g) => g.items.length);
       for (const p of sh.pivots || []) { const nv = mv(p.at[k]); p.at[k] = nv == null ? Math.min(at, MAX - 1) : Math.min(nv, MAX - 1); if (p.out) p.out = area(p.out); }
       for (const x of sh.slicers || []) { const nv = mv(x.anchor[k]); x.anchor[k] = nv == null ? Math.min(at, MAX - 1) : Math.min(nv, MAX - 1); } }

@@ -40,11 +40,12 @@ import './ui/sparklines.js';
 import { CFEngine } from './engine/cf.js';
 import { initSuite, applyMode, refreshUser, openUrl } from './ui/suite.js';
 import { TEMPLATES } from './ui/templates.js';
+import { initShapesTab, preloadMedia } from './ui/shapes.js';
 
 /* ---------- βιβλίο ---------- */
 function newWorkbook() { const wb = new Workbook(); wb.addSheet('Φύλλο1'); return wb; }
 function attach(wb) {
-  S.wb = wb; S.doc = new Doc(wb); S.perSheet = new Map(); S.chartSel = null; S.lossyOk = false; S.csvWarned = false; S.odsWarned = false;
+  S.wb = wb; S.doc = new Doc(wb); S.shapeSel = null; preloadMedia(wb); S.perSheet = new Map(); S.chartSel = null; S.lossyOk = false; S.csvWarned = false; S.odsWarned = false;
   S.si = Math.min(wb.active || 0, wb.sheets.length - 1); if (wb.sheets[S.si]?.hidden) S.si = Math.max(0, wb.sheets.findIndex((x) => !x.hidden));
   S.cf = new CFEngine(wb);
   wb.on((e) => { S.cf.invalidate(); if (e.type === 'sheets') renderTabs(); dataChanged(); render(); });
@@ -304,7 +305,7 @@ async function boot() {
   const saved = await loadSaved();
   let wb; if (saved?.sheets?.length) { try { wb = workbookFromJSON(saved); if (saved.title) $('#docName').textContent = saved.title; S.file = saved.file || null; S.dirty = !!saved.dirty; } catch (e) { console.warn('ανάκτηση', e); wb = null; } }
   attach(wb || newWorkbook());
-  icons(); initGrid(); initEditor(); initMouse(); initKeys(); initSheets(); initRibbon(); initWindow(); initFileKeys(); initTableTab(); initChartTab(); initPivotTab(); initPageLayoutTab(); initSuite(); scheduleUpdates(); if (window.__TAURI_INTERNALS__) import('@tauri-apps/api/core').then(({ invoke }) => invoke('user_name')).then((n) => { S.osUser = n || ''; refreshUser(); }).catch(() => {});
+  icons(); initGrid(); initEditor(); initMouse(); initKeys(); initSheets(); initRibbon(); initWindow(); initFileKeys(); initTableTab(); initChartTab(); initPivotTab(); initPageLayoutTab(); initShapesTab(); initSuite(); scheduleUpdates(); if (window.__TAURI_INTERNALS__) import('@tauri-apps/api/core').then(({ invoke }) => invoke('user_name')).then((n) => { S.osUser = n || ''; refreshUser(); }).catch(() => {});
   F.initFiles({ attach: (w, title) => replaceBook(w, title), after: () => emit('fileOpened'), title: refreshTitle, rename: (t) => { $('#docName').textContent = t; refreshTitle(); scheduleSave(); } });
   boot2(); refreshTitle();
   if (saved?.sheets?.length && S.dirty) toast('Η εργασία σου επανήλθε από την αυτόματη ανάκτηση.', 3500);

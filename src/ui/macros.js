@@ -115,6 +115,7 @@ function procsOf() { const out = []; for (const m of vba()?.modules || []) for (
 function removeProc(code, name) { const re = new RegExp(`^[ \\t]*(?:Public\\s+|Private\\s+)?(Sub|Function)\\s+${name}\\b[\\s\\S]*?^[ \\t]*End\\s+\\1[^\\n]*\\n?`, 'im'); return code.replace(re, ''); }
 function ensureProject() { if (!S.wb.vba) S.wb.vba = { modules: [{ name: 'ThisWorkbook', type: 'document', code: '' }], enabled: true }; S.wb.vba.enabled = true; }
 function changed() { emit('vbaChanged'); import('./files.js').then((F) => F.markDirty()); }
+export const procList = () => procsOf().map((m) => m.name);
 export async function macrosDialog() {
   const list = procsOf();
   let action = null;

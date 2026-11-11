@@ -59,7 +59,8 @@ function makeEl(ch) {
   el.addEventListener('contextmenu', (ev) => { ev.preventDefault(); select(ch.id); import('./menus.js').then((m) => m.showMenu(ev.clientX, ev.clientY, [{ label: 'Αλλαγή τύπου γραφήματος…', icon: 'bar-chart-3', fn: changeTypeDialog }, { label: 'Επιλογή δεδομένων…', icon: 'table', fn: selectDataDialog }, '-', { label: 'Αντιγραφή', icon: 'copy', fn: copyChart }, { label: 'Διαγραφή', icon: 'trash-2', fn: deleteChart }])); });
   return e;
 }
-export function select(id) { if (S.chartSel === id) return; S.chartSel = id; refreshTab(); layout(); }
+export function select(id) { if (S.chartSel === id) return; S.chartSel = id; if (id && S.shapeSel) commands.shapeDeselect?.(); refreshTab(); layout(); }
+commands.chartDeselect = () => select(null);
 function startDrag(ev, id, mode) {
   if (ev.button !== 0) return; ev.preventDefault(); ev.stopPropagation();
   if (S.editing) return; select(id); $('#cellInput').focus({ preventScroll: true }); const ch = charts().find((c) => c.id === id); if (!ch) return; const e = cache.get(id); const z = S.zoom;
@@ -81,7 +82,7 @@ function startDrag(ev, id, mode) {
   addEventListener('mousemove', mv); addEventListener('mouseup', up);
 }
 // κλικ στο πλέγμα: αποεπιλογή
-document.addEventListener('mousedown', (e) => { if (S.chartSel && !e.target.closest('.chart-box') && !e.target.closest('.ribbon,.menu,dialog,.tabs,[data-tab]')) select(null); }, true);
+document.addEventListener('pointerdown', (e) => { if (S.chartSel && !e.target.closest('.chart-box') && !e.target.closest('.ribbon,.menu,dialog,.tabs,[data-tab]')) select(null); }, true);
 document.addEventListener('keydown', (e) => {
   if (!S.chartSel || document.querySelector('dialog[open]') || /INPUT|SELECT/.test(document.activeElement?.tagName) && document.activeElement.id !== 'cellInput') return;
   const ctrl = e.ctrlKey || e.metaKey;

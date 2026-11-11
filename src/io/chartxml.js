@@ -19,8 +19,8 @@ function anchorXml(ch, colW, rowH) {
   const pt = (n, cc, off, rr, offr) => `<xdr:${n}><xdr:col>${cc}</xdr:col><xdr:colOff>${Math.round(off * EMU)}</xdr:colOff><xdr:row>${rr}</xdr:row><xdr:rowOff>${Math.round(offr * EMU)}</xdr:rowOff></xdr:${n}>`;
   return pt('from', from.c, from.dx, from.r, from.dy) + pt('to', c, x, r, y);
 }
-export function drawingXml(charts, colW, rowH, firstRid = 1) {
-  return XML_HEAD + `<xdr:wsDr xmlns:xdr="${NS_XDR}" xmlns:a="${NS_A}">${charts.map((ch, i) => `<xdr:twoCellAnchor editAs="oneCell">${anchorXml(ch, colW, rowH)}<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${i + 2}" name="${esc('Γράφημα ' + (i + 1))}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="${NS_C}"><c:chart xmlns:c="${NS_C}" xmlns:r="${NS_R}" r:id="rId${firstRid + i}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`).join('')}</xdr:wsDr>`;
+export function drawingXml(charts, colW, rowH, firstRid = 1, extra = '') {
+  return XML_HEAD + `<xdr:wsDr xmlns:xdr="${NS_XDR}" xmlns:a="${NS_A}">${charts.map((ch, i) => `<xdr:twoCellAnchor editAs="oneCell">${anchorXml(ch, colW, rowH)}<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${i + 2}" name="${esc('Γράφημα ' + (i + 1))}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="${NS_C}"><c:chart xmlns:c="${NS_C}" xmlns:r="${NS_R}" r:id="rId${firstRid + i}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`).join('')}${extra}</xdr:wsDr>`;
 }
 const rich = (t, size = 1400, b = true) => `<c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${size}" b="${b ? 1 : 0}"/></a:pPr><a:r><a:rPr lang="el-GR" sz="${size}" b="${b ? 1 : 0}"/><a:t>${esc(t)}</a:t></a:r></a:p></c:rich></c:tx>`;
 const titleXml = (t, size) => (t ? `<c:title>${rich(t, size)}<c:overlay val="0"/></c:title>` : '');

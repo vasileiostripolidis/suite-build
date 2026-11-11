@@ -9,10 +9,11 @@ const guid = () => '{' + 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,
 const TC_TEXT = (cm) => `[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; however, any edits to it will get removed if the file is opened in a newer version of Excel. Learn more: https://go.microsoft.com/fwlink/?linkid=870924\n\nComment:\n    ${cm.text}${(cm.replies || []).map((r) => `\nReply:\n    ${r.text}`).join('')}`;
 
 /** Μέρη ενός φύλλου. persons: Map(όνομα → id) κοινό για όλο το βιβλίο. */
-export function commentParts(sh, n, persons) {
+export function commentParts(sh, n, persons, ctl = null) {
   const list = [...(sh.comments || new Map())].filter(([, cm]) => cm && (cm.text || cm.replies?.length)).sort((a, b) => a[0] - b[0]);
-  if (!list.length) return null;
+  if (!list.length && !ctl) return null;
   const files = {}; const rels = []; const types = [];
+  if (list.length) {
   // comments.xml (για τα σχόλια με απαντήσεις: συμβατό κείμενο και συγγραφέας «tc=…»)
   const authors = []; const aid = (a) => { let i = authors.indexOf(a); if (i < 0) { i = authors.length; authors.push(a); } return i; };
   const items = list.map(([k, cm]) => {
@@ -23,12 +24,13 @@ export function commentParts(sh, n, persons) {
   files[`xl/comments${n}.xml`] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<comments xmlns="${NSM}"><authors>${authors.map((a) => `<author>${esc(a)}</author>`).join('')}</authors><commentList>${items.join('')}</commentList></comments>`;
   rels.push({ id: 'rIdCm', type: REL.comments, target: `../comments${n}.xml` });
   types.push([`/xl/comments${n}.xml`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml']);
+  }
   // VML: πλαίσια των σημειώσεων (θέση/ορατότητα) — χωρίς αυτό το Excel δεν τα δείχνει
   const shapes = list.map(([k, cm], i) => {
     const r = keyRow(k); const c = keyCol(k); const vis = cm.type === 'note' && cm.visible;
     return `<v:shape id="_x0000_s${1025 + i + n * 1024}" type="#_x0000_t202" style="position:absolute;margin-left:${(c + 1) * 48 + 11}pt;margin-top:${Math.max(1.5, r * 15 - 6)}pt;width:${Math.round((cm.w || 144) * 0.75)}pt;height:${Math.round((cm.h || 80) * 0.75)}pt;z-index:${i + 1};visibility:${vis ? 'visible' : 'hidden'}" fillcolor="#ffffe1" o:insetmode="auto"><v:fill color2="#ffffe1"/><v:shadow on="t" color="black" obscured="t"/><v:path o:connecttype="none"/><v:textbox style="mso-direction-alt:auto"><div style="text-align:left"></div></v:textbox><x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>${c + 1}, 15, ${Math.max(0, r - 1)}, 10, ${c + 3}, 15, ${r + 3}, 4</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>${r}</x:Row><x:Column>${c}</x:Column>${vis ? '<x:Visible/>' : ''}</x:ClientData></v:shape>`;
   });
-  files[`xl/drawings/vmlDrawing${n}.vml`] = `<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="${n}"/></o:shapelayout><v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe"><v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>${shapes.join('')}</xml>`;
+  files[`xl/drawings/vmlDrawing${n}.vml`] = `<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="${n}"/></o:shapelayout><v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe"><v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>${ctl ? ctl.types : ''}${shapes.join('')}${ctl ? ctl.shapes : ''}</xml>`;
   rels.push({ id: 'rIdVml', type: REL.vml, target: `../drawings/vmlDrawing${n}.vml` });
   // σχόλια με απαντήσεις
   const threads = list.filter(([, cm]) => cm.type === 'thread');

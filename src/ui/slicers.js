@@ -118,7 +118,7 @@ function startDrag(ev, id, mode) {
   };
   addEventListener('mousemove', mv); addEventListener('mouseup', up);
 }
-document.addEventListener('mousedown', (e) => { if (selId && !e.target.closest('.slicer') && !e.target.closest('.menu,dialog')) select(null); }, true);
+document.addEventListener('pointerdown', (e) => { if (selId && !e.target.closest('.slicer') && !e.target.closest('.menu,dialog')) select(null); }, true);
 document.addEventListener('keydown', (e) => {
   if (!selId || document.querySelector('dialog[open]') || /INPUT|SELECT/.test(document.activeElement?.tagName) && document.activeElement.id !== 'cellInput') return;
   if (e.key === 'Delete') { e.preventDefault(); e.stopImmediatePropagation(); remove(); }

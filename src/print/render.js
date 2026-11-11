@@ -5,6 +5,8 @@ import { parseRange, MAX_ROWS, MAX_COLS, colName } from '../engine/address.js';
 import { geom, drawRegion } from '../ui/grid.js';
 import { renderChart } from '../charts/render.js';
 import { resolve as resolveChart } from '../charts/model.js';
+import { drawShapeCanvas } from '../core/shapes.js';
+import { mediaCanvas, shapeText } from '../ui/shapes.js';
 
 /** Περιοχές από τύπο ονόματος («'Φ'!$A$1:$D$9,'Φ'!$F$1:$G$4») */
 export function refsOf(formula) {
@@ -23,7 +25,7 @@ export function printTitlesOf(wb, si) {
 /** Χρησιμοποιούμενη περιοχή μαζί με τα γραφήματα. */
 function usedArea(wb, si) {
   const sh = wb.sheets[si]; let u = sh.usedRange(); const G = geom(sh);
-  for (const ch of sh.charts || []) {
+  for (const ch of [...(sh.charts || []), ...(sh.shapes || [])]) {
     const x2 = G.cols.pos(ch.anchor.c) + (ch.anchor.dx || 0) + ch.w; const y2 = G.rows.pos(ch.anchor.r) + (ch.anchor.dy || 0) + ch.h;
     const c2 = G.cols.index(x2); const r2 = G.rows.index(y2); const g = { r1: ch.anchor.r, c1: ch.anchor.c, r2, c2 };
     u = u ? { r1: Math.min(u.r1, g.r1), c1: Math.min(u.c1, g.c1), r2: Math.max(u.r2, g.r2), c2: Math.max(u.c2, g.c2) } : g;
@@ -97,6 +99,16 @@ export function drawPage(ctx, wb, job, n, info = {}) {
     ctx.save(); ctx.translate(X + px * s, Y + py * s); ctx.scale(s, s); ctx.beginPath(); ctx.rect(0, 0, ch.w, ch.h); ctx.clip();
     try { renderChart(ctx, ch.w, ch.h, data); } catch (e) { console.warn(e); }
     ctx.strokeStyle = '#d0d0d0'; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, ch.w - 1, ch.h - 1); ctx.restore();
+  }
+  // σχήματα, εικόνες, SmartArt, στοιχεία ελέγχου (με τη σειρά τους)
+  for (const sp of sh.shapes || []) {
+    if (sp.noPrint) continue;
+    const cx = G.cols.pos(Math.min(sp.anchor.c, MAX_COLS - 1)) + (sp.anchor.dx || 0); const cy = G.rows.pos(Math.min(sp.anchor.r, MAX_ROWS - 1)) + (sp.anchor.dy || 0);
+    const px = cx - G.cols.pos(pg.c1); const py = cy - G.rows.pos(pg.r1); const ext = Math.max(sp.w, sp.h);
+    if (px + ext < 0 || py + ext < 0 || px - ext > bw || py - ext > bh) continue;
+    ctx.save(); ctx.translate(X + px * s, Y + py * s); ctx.scale(s, s);
+    try { drawShapeCanvas(ctx, sp, { imgFor: (id) => mediaCanvas(wb, id), textOf: (x) => shapeText(x, wb) }); } catch (e) { console.warn(e); }
+    ctx.restore();
   }
   ctx.restore();
   // επικεφαλίδες γραμμών και στηλών

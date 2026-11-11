@@ -6,6 +6,8 @@
 npm run build && npx vite preview --port 4175
 node tests/ui/editing.mjs
 node tests/ui/interaction.mjs
+node tests/ui/suite.mjs      # εμφάνιση σουίτας, πρότυπα, Claude, σχόλια
+node tests/ui/shapes.mjs     # εικόνες, σχήματα, SmartArt, στοιχεία ελέγχου
 ```
 
 Χρειάζονται `puppeteer-core` και Chrome στο `/usr/bin/google-chrome` (δεν μπαίνουν στις εξαρτήσεις της εφαρμογής).
