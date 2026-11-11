@@ -8,6 +8,7 @@ import { colName, key } from '../engine/address.js';
 import { tokenize, parse, ParseError } from '../engine/parser.js';
 import { listRefs, cycleAbs, offsetRefs } from '../engine/refedit.js';
 import { FN, CATS } from './fninfo.js';
+import { pivotAt } from '../core/pivot.js';
 
 const COLORS = ['#3b6fd8', '#d6453d', '#8c4fc4', '#1e9b5a', '#d98a1c', '#c2397a', '#2a9fae'];
 let inp; let fx; let ac; let tip;
@@ -21,6 +22,7 @@ export function startEdit({ replace = false, text = null, origin = 'cell', caret
   if (S.editing) return;
   const r = S.sel.r; const c = S.sel.c; const sh = sheet();
   if (isLocked(r, c)) { toast('Το κελί είναι κλειδωμένο (προστασία φύλλου).'); return; }
+  if (pivotAt(S.wb, S.si, r, c)) { toast('Δεν μπορείτε να αλλάξετε αυτό το τμήμα ενός συγκεντρωτικού πίνακα.'); return; }
   const initial = text != null ? text : replace ? '' : S.wb.getInput(S.si, r, c);
   S.editing = { r, c, si: S.si, origin, mode: replace ? 'enter' : 'edit', orig: S.wb.getInput(S.si, r, c), point: null };
   const st = styleAt(S.wb, sh, r, c);

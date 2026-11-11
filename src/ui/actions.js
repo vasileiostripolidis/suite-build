@@ -8,6 +8,8 @@ import { fillSeries, setDateTest } from '../core/fill.js';
 import { MAX_ROWS, MAX_COLS, colName, key, keyRow, keyCol } from '../engine/address.js';
 import { offsetRefs, moveRefs } from '../engine/refedit.js';
 import { isDateFormat } from '../engine/numfmt.js';
+import { pivotsHit } from '../core/pivot.js';
+const PIVOT_MSG = 'Δεν μπορείτε να αλλάξετε αυτό το τμήμα ενός συγκεντρωτικού πίνακα.';
 
 const snapSel = () => ({ ...S.sel, ranges: S.sel.ranges.map((x) => ({ ...x })) });
 const isFullCols = (g) => g.r1 === 0 && g.r2 === MAX_ROWS - 1;
@@ -122,6 +124,7 @@ export function onCopy(e, cut = false) {
 }
 /** Επικόλληση. mode: 'all' | 'values' | 'formulas' | 'formats' | 'transpose' */
 export async function onPaste(e, mode = 'all') {
+  if (pivotsHit(S.wb, S.si, [{ r1: S.sel.r, c1: S.sel.c, r2: S.sel.r, c2: S.sel.c }, ...S.sel.ranges]).partial.length + pivotsHit(S.wb, S.si, [{ r1: S.sel.r, c1: S.sel.c, r2: S.sel.r, c2: S.sel.c }]).full.length) { e?.preventDefault?.(); toast(PIVOT_MSG); return; }
   let html = ''; let text = '';
   if (e?.clipboardData) { e.preventDefault(); html = e.clipboardData.getData('text/html'); text = e.clipboardData.getData('text/plain'); }
   else { try { const items = await navigator.clipboard.read(); for (const it of items) { if (it.types.includes('text/html')) html = await (await it.getType('text/html')).text(); if (it.types.includes('text/plain')) text = await (await it.getType('text/plain')).text(); } } catch { try { text = await navigator.clipboard.readText(); } catch { toast('Χρησιμοποίησε Ctrl+V για επικόλληση.'); return; } } }
@@ -205,6 +208,7 @@ export function clearCopy() { if (S.copy) { S.copy = null; render(); } }
 /** what: 'contents' | 'formats' | 'all' */
 export function clear(what = 'contents') {
   const sh = sheet(); const si = S.si;
+  if (what !== 'formats') { const hit = pivotsHit(S.wb, si, S.sel.ranges); if (hit.partial.length) { toast(PIVOT_MSG); return; } if (hit.full.length) commands.deletePivots?.(hit.full); }
   S.doc.change(what === 'contents' ? 'Διαγραφή' : 'Απαλοιφή', () => {
     for (const g of S.sel.ranges) {
       const keys = []; for (const k of sh.cells.keys()) { const r = keyRow(k); const c = keyCol(k); if (r >= g.r1 && r <= g.r2 && c >= g.c1 && c <= g.c2) keys.push(k); }

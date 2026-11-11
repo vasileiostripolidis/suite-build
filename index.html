@@ -34,6 +34,8 @@
     <button class="tab" data-tab="view">Προβολή</button>
     <button class="tab ctx" data-tab="tableDesign" hidden>Σχεδίαση πίνακα</button>
     <button class="tab ctx" data-tab="chartDesign" hidden>Γράφημα</button>
+    <button class="tab ctx" data-tab="pivotAnalyze" hidden>Ανάλυση συγκεντρωτικού πίνακα</button>
+    <button class="tab ctx" data-tab="pivotDesign" hidden>Σχεδίαση</button>
   </nav>
 
   <section class="ribbon" id="ribbon">
@@ -145,6 +147,7 @@
     <div class="panel" data-panel="insert" hidden>
       <div class="group">
         <div class="row big-row">
+          <button class="big" data-cmd="insertPivot" title="Συγκεντρωτικός πίνακας"><i data-lucide="table-properties"></i><span>Συγκεντρωτικός<br />πίνακας</span></button>
           <button class="big" data-cmd="createTable" title="Πίνακας (Ctrl+T)"><i data-lucide="table-2"></i><span>Πίνακας</span></button>
         </div>
         <div class="glabel">Πίνακες</div>
@@ -174,6 +177,12 @@
           <button class="btn" data-cmd="sparkClear" title="Απαλοιφή γραφημάτων σε κελιά από την επιλογή"><i data-lucide="eraser"></i> Απαλοιφή</button>
         </div>
         <div class="glabel">Γραφήματα σε κελιά</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="insertSlicer" title="Αναλυτής (slicer): φίλτρο με κουμπιά για συγκεντρωτικό πίνακα ή πίνακα"><i data-lucide="list-filter"></i><span>Αναλυτής</span></button>
+        </div>
+        <div class="glabel">Φίλτρα</div>
       </div>
     </div>
     <!-- Τύποι -->
@@ -242,6 +251,12 @@
         </div>
         <div class="glabel">Πρόβλεψη και ανάλυση</div>
       </div>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="pivotRefreshAll" title="Ανανέωση όλων των συγκεντρωτικών πινάκων (Ctrl+Alt+F5)"><i data-lucide="refresh-ccw"></i><span>Ανανέωση<br />όλων</span></button>
+        </div>
+        <div class="glabel">Ερωτήματα και συνδέσεις</div>
+      </div>
     </div>
     <!-- Προβολή -->
     <div class="panel" data-panel="view" hidden>
@@ -298,6 +313,71 @@
         <div class="glabel">Στυλ πίνακα</div>
       </div>
     </div>
+    <!-- Συγκεντρωτικός πίνακας: Ανάλυση -->
+    <div class="panel" data-panel="pivotAnalyze" hidden>
+      <div class="group">
+        <div class="col">
+          <label class="tbl-name">Όνομα: <input id="pvName" spellcheck="false" /></label>
+          <button class="btn" data-cmd="pivotFieldSettings"><i data-lucide="settings"></i> Ρυθμίσεις πεδίου</button>
+        </div>
+        <div class="glabel">Συγκεντρωτικός πίνακας</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <button class="btn" data-cmd="pivotGroup"><i data-lucide="group"></i> Ομαδοποίηση πεδίου</button>
+          <button class="btn" data-cmd="pivotUngroup"><i data-lucide="ungroup"></i> Κατάργηση ομαδοποίησης</button>
+        </div>
+        <div class="glabel">Ομάδα</div>
+      </div>
+      <div class="group">
+        <div class="row big-row"><button class="big" data-cmd="insertSlicer"><i data-lucide="list-filter"></i><span>Εισαγωγή<br />αναλυτή</span></button></div>
+        <div class="glabel">Φιλτράρισμα</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
+          <div class="split-big"><button class="big" data-cmd="pivotRefresh" title="Ανανέωση (Alt+F5)"><i data-lucide="refresh-cw"></i><span>Ανανέωση</span></button><button class="btn caret" data-menu="pvRefreshMenu"><i data-lucide="chevron-down"></i></button></div>
+          <button class="big" data-cmd="pivotSource"><i data-lucide="database"></i><span>Αλλαγή προέλευσης<br />δεδομένων</span></button>
+        </div>
+        <div class="glabel">Δεδομένα</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <button class="btn" data-cmd="pivotClear"><i data-lucide="eraser"></i> Απαλοιφή όλων</button>
+          <button class="btn" data-cmd="pivotSelect"><i data-lucide="scan"></i> Επιλογή ολόκληρου</button>
+          <button class="btn" data-cmd="pivotMove"><i data-lucide="move"></i> Μετακίνηση</button>
+        </div>
+        <div class="col">
+          <button class="btn" data-cmd="pivotDelete"><i data-lucide="trash-2"></i> Διαγραφή</button>
+        </div>
+        <div class="glabel">Ενέργειες</div>
+      </div>
+      <div class="group">
+        <div class="row big-row"><button class="big" id="pvFieldList" data-cmd="pivotFieldList"><i data-lucide="panel-right"></i><span>Λίστα<br />πεδίων</span></button></div>
+        <div class="glabel">Εμφάνιση</div>
+      </div>
+    </div>
+    <!-- Συγκεντρωτικός πίνακας: Σχεδίαση -->
+    <div class="panel" data-panel="pivotDesign" hidden>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-menu="pvSubtotals"><i data-lucide="sigma"></i><span>Μερικά<br />σύνολα</span></button>
+          <button class="big" data-menu="pvGrand"><i data-lucide="table"></i><span>Γενικά<br />σύνολα</span></button>
+          <button class="big" data-menu="pvLayout"><i data-lucide="layout-list"></i><span>Διάταξη<br />αναφοράς</span></button>
+        </div>
+        <div class="glabel">Διάταξη</div>
+      </div>
+      <div class="group">
+        <div class="tbl-opts">
+          <label><input type="checkbox" id="pvRowHdr" /> Κεφαλίδες γραμμών</label><label><input type="checkbox" id="pvBand" /> Γραμμές με εναλλαγή</label>
+          <label><input type="checkbox" id="pvColHdr" /> Κεφαλίδες στηλών</label><span></span>
+        </div>
+        <div class="glabel">Επιλογές στυλ</div>
+      </div>
+      <div class="group">
+        <div class="row big-row"><button class="big" data-menu="pvStyles"><i data-lucide="palette"></i><span>Στυλ</span></button></div>
+        <div class="glabel">Στυλ συγκεντρωτικού πίνακα</div>
+      </div>
+    </div>
     <!-- Γράφημα (εμφανίζεται όταν είναι επιλεγμένο γράφημα) -->
     <div class="panel" data-panel="chartDesign" hidden>
       <div class="group">
@@ -339,6 +419,7 @@
     <textarea id="fx" class="fx" rows="1" spellcheck="false"></textarea>
   </div>
 
+  <div class="work-area" id="workArea">
   <main class="grid-wrap" id="gridWrap">
     <canvas id="gridCanvas"></canvas>
     <div class="grid-scroll" id="gridScroll"><div id="gridSpacer"></div></div>
@@ -346,6 +427,7 @@
     <div id="acList" class="ac-list" hidden></div>
     <div id="fnTip" class="fn-tip" hidden></div>
   </main>
+  </div>
 
   <footer class="sheetbar">
     <div class="sheet-nav">

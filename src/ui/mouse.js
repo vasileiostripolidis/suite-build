@@ -1,6 +1,6 @@
 // Ποντίκι στο πλέγμα: επιλογή κελιών/γραμμών/στηλών, Ctrl για πολλαπλές περιοχές, Shift για επέκταση,
 // αλλαγή μεγέθους από τις επικεφαλίδες (διπλό κλικ = αυτόματη προσαρμογή), λαβή συμπλήρωσης, μενού περιβάλλοντος.
-import { S, $, sheet, lastRange, emit } from './state.js';
+import { S, $, sheet, lastRange, emit, commands } from './state.js';
 import { hit, geom, view, cellRect, render, scrollPos, setScroll, invalidateGeom, buttonAt } from './grid.js';
 import { selectCell, selectRange, extendTo, setSelection } from './sel.js';
 import { startEdit, commitEdit, gridPointer, isEditing } from './editor.js';
@@ -23,9 +23,12 @@ function zoneAt(x, y) {
 }
 function setCursor(k) { const s = $('#gridScroll'); s.className = 'grid-scroll' + (k === 'resize-col' ? ' resize-col' : k === 'resize-row' ? ' resize-row' : k === 'fill' ? ' over-fill' : k === 'colhead' ? ' over-head-col' : k === 'rowhead' ? ' over-head-row' : k === 'corner' ? ' over-corner' : ''); }
 
+// Τα pointer events του Chromium έχουν detail = 0· το πλήθος κλικ μετριέται εδώ (διπλό κλικ = επεξεργασία/αυτόματο πλάτος).
+let lastDown = { t: -1e9, x: 0, y: 0, n: 0 };
+function clickCount(e, x, y) { const n = e.timeStamp - lastDown.t < 500 && Math.abs(x - lastDown.x) < 5 && Math.abs(y - lastDown.y) < 5 ? lastDown.n + 1 : 1; lastDown = { t: e.timeStamp, x, y, n }; return Math.max(e.detail || 0, n); }
 function onDown(e) {
   if (e.button === 2) return; // δεξί κλικ: μενού
-  const { x, y } = pt(e); const z = zoneAt(x, y);
+  const { x, y } = pt(e); const z = zoneAt(x, y); const clicks = clickCount(e, x, y);
   if (x > $('#gridScroll').clientWidth || y > $('#gridScroll').clientHeight) return; // γραμμές κύλισης
   e.preventDefault();
   const keepFocus = () => (S.editing ? null : $('#cellInput').focus());
@@ -39,7 +42,7 @@ function onDown(e) {
     case 'corner': setSelection([{ r1: 0, c1: 0, r2: MAX_ROWS - 1, c2: MAX_COLS - 1 }], S.sel.r, S.sel.c, { keepAnchor: true, scroll: false }); return;
     case 'resize-col': case 'resize-row': {
       const axis = z.kind === 'resize-col' ? 'col' : 'row'; const i = axis === 'col' ? z.c : z.r; const g = geom();
-      if (e.detail >= 2) { const sel = lastRange(); const all = axis === 'col' ? sel.r1 === 0 && sel.r2 === MAX_ROWS - 1 && i >= sel.c1 && i <= sel.c2 : sel.c1 === 0 && sel.c2 === MAX_COLS - 1 && i >= sel.r1 && i <= sel.r2; const list = all ? Array.from({ length: (axis === 'col' ? sel.c2 - sel.c1 : sel.r2 - sel.r1) + 1 }, (_, k) => (axis === 'col' ? sel.c1 : sel.r1) + k) : [i]; if (axis === 'col') autoFitCols(list); else autoFitRows(list); return; }
+      if (clicks >= 2) { const sel = lastRange(); const all = axis === 'col' ? sel.r1 === 0 && sel.r2 === MAX_ROWS - 1 && i >= sel.c1 && i <= sel.c2 : sel.c1 === 0 && sel.c2 === MAX_COLS - 1 && i >= sel.r1 && i <= sel.r2; const list = all ? Array.from({ length: (axis === 'col' ? sel.c2 - sel.c1 : sel.r2 - sel.r1) + 1 }, (_, k) => (axis === 'col' ? sel.c1 : sel.r1) + k) : [i]; if (axis === 'col') autoFitCols(list); else autoFitRows(list); return; }
       drag = { kind: axis, i, start: axis === 'col' ? x : y, size: (axis === 'col' ? g.cols.size(i) : g.rows.size(i)) }; capture(e); return;
     }
     case 'colhead': {
@@ -54,7 +57,7 @@ function onDown(e) {
     default: {
       if (e.shiftKey) { extendTo(z.r, z.c, { scroll: false }); drag = { kind: 'cells' }; capture(e); return; }
       if (e.ctrlKey) { selectRange(z.r, z.c, z.r, z.c, { add: true, scroll: false }); drag = { kind: 'cells' }; capture(e); return; }
-      if (e.detail >= 2) { selectCell(z.r, z.c, { scroll: false }); startEdit(); return; }
+      if (clicks >= 2) { selectCell(z.r, z.c, { scroll: false }); if (commands.pivotDrill?.(z.r, z.c)) return; startEdit(); return; }
       selectCell(z.r, z.c, { scroll: false }); drag = { kind: 'cells' }; capture(e);
     }
   }

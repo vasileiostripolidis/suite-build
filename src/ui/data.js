@@ -148,6 +148,14 @@ export function reapplyFilter() {
   done();
 }
 
+/** Μοναδικά κείμενα εμφάνισης μιας στήλης πίνακα (όπως στη λίστα του φίλτρου) — για αναλυτές. */
+export function columnTexts(t, c) {
+  const af = tableAf(t); const vals = new Map(); let blanks = false;
+  for (let r = af.r1 + 1; r <= af.r2; r++) { const t2 = filterText(S.wb, t.sheet, r, c, fmtText); if (t2 === '') { blanks = true; continue; } if (!vals.has(t2)) vals.set(t2, S.wb.getValue(t.sheet, r, c)); }
+  const list = [...vals.entries()].sort((a, b) => compareValues(a[1], b[1])).map(([x]) => x); if (blanks) list.push('');
+  return list;
+}
+
 /* ---------- κουμπιά φίλτρου στις κεφαλίδες ---------- */
 function filterTargets(sh) {
   const out = []; if (sh.props.autoFilter) out.push({ af: sh.props.autoFilter, cols: sh.props.autoFilter.cols || {} });

@@ -3,6 +3,7 @@ import { ERR, XRef, XUnion, isErr, isArr, isRef, MISSING, num, int, str, bool, a
 import { a1, colName, parseA1, parseRange, MAX_ROWS, MAX_COLS, quoteSheet } from '../address.js';
 import { parse } from '../parser.js';
 import { toText } from '../values.js';
+import { pivotValue } from '../../core/pivot.js';
 
 export default function (ev) {
   const d = ev.def.bind(ev);
@@ -100,6 +101,17 @@ export default function (ev) {
     const M = int(ctx, mm, 0); const S = int(ctx, sm, 1);
     const v = scalar(ctx, x); if (isErr(v)) return v; const i = xfind(keys, v ?? '', M, S); if (i < 0) throw ERR.NA; return i + 1;
   }, { min: 2, max: 4, lift: [0], cat });
+
+  /* ---------- GETPIVOTDATA ---------- */
+  d('GETPIVOTDATA', (ctx, field, ref, ...pairs) => {
+    if (!isRef(ref) || pairs.length % 2) throw ERR.REF;
+    const pv = (ctx.wb.sheets[ref.sheet]?.pivots || []).find((p) => p.out && ref.r1 >= p.out.r1 && ref.r1 <= p.out.r2 && ref.c1 >= p.out.c1 && ref.c1 <= p.out.c2);
+    if (!pv) throw ERR.REF;
+    const list = []; for (let i = 0; i < pairs.length; i += 2) list.push([str(ctx, pairs[i]), scalar(ctx, pairs[i + 1])]);
+    const v = pivotValue(ctx.wb, pv, str(ctx, field), list);
+    if (v === undefined || v === null) throw ERR.REF;
+    return v;
+  }, { min: 2, max: 254, cat, volatile: true });
 
   /* ---------- INDEX / OFFSET / INDIRECT ---------- */
   d('INDEX', (ctx, a, r, c, area) => {

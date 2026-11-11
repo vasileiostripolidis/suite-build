@@ -28,6 +28,8 @@ import * as DATA from './ui/data.js';
 import { initTableTab, refreshTab as refreshTableTab } from './ui/tables.js';
 import './ui/whatif.js';
 import { initChartTab } from './ui/charts.js';
+import { initPivotTab } from './ui/pivots.js';
+import './ui/slicers.js';
 import './ui/sparklines.js';
 import { CFEngine } from './engine/cf.js';
 
@@ -261,7 +263,7 @@ async function boot() {
   const saved = await loadSaved();
   let wb; if (saved?.sheets?.length) { try { wb = workbookFromJSON(saved); if (saved.title) $('#docName').textContent = saved.title; S.file = saved.file || null; S.dirty = !!saved.dirty; } catch (e) { console.warn('ανάκτηση', e); wb = null; } }
   attach(wb || newWorkbook());
-  icons(); initGrid(); initEditor(); initMouse(); initKeys(); initSheets(); initRibbon(); initWindow(); initFileKeys(); initTableTab(); initChartTab();
+  icons(); initGrid(); initEditor(); initMouse(); initKeys(); initSheets(); initRibbon(); initWindow(); initFileKeys(); initTableTab(); initChartTab(); initPivotTab();
   F.initFiles({ attach: (w, title) => replaceBook(w, title), after: () => {}, title: refreshTitle, rename: (t) => { $('#docName').textContent = t; refreshTitle(); scheduleSave(); } });
   boot2(); refreshTitle();
   if (saved?.sheets?.length && S.dirty) toast('Η εργασία σου επανήλθε από την αυτόματη ανάκτηση.', 3500);

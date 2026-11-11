@@ -137,7 +137,7 @@ export async function renameTable(newName) {
   const t0 = tableAt(S.si, S.sel.r, S.sel.c); if (!t0 || !newName || newName === t0.name) return;
   const err = validTableName(newName, t0); if (err) { toast(err); refreshTab(); return; }
   const old = t0.name; const re = new RegExp(`(^|[^\\w.\\u0370-\\u03ff])${old.replace(/[.\\]/g, '\\$&')}\\[`, 'gi');
-  S.doc.structural('Μετονομασία πίνακα', () => { S.wb.tables.find((x) => x.name === old).name = newName; S.wb.rewriteFormulas((f) => f.replace(re, `$1${newName}[`)); });
+  S.doc.structural('Μετονομασία πίνακα', () => { S.wb.tables.find((x) => x.name === old).name = newName; S.wb.rewriteFormulas((f) => f.replace(re, `$1${newName}[`)); for (const sh of S.wb.sheets) for (const p of sh.pivots || []) if (String(p.source).toLowerCase() === '=' + old.toLowerCase()) p.source = '=' + newName; for (const sh of S.wb.sheets) for (const x of sh.slicers || []) if (x.table === old) x.table = newName; });
   done();
 }
 export async function resizeTable() {

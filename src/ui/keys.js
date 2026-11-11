@@ -33,6 +33,7 @@ export function onKeyDown(e) {
   if (k === 'F9') { e.preventDefault(); commands.calcNow(); return; }
   if (k === 'F11' && sh) { e.preventDefault(); commands.addSheet(); return; }
   if (k === 'F3' && sh) { e.preventDefault(); commands.insertFunction(); return; }
+  if (k === 'F5' && e.altKey) { e.preventDefault(); if (ctrl) commands.pivotRefreshAll(); else commands.pivotRefresh(); return; }
   if (k === 'F5' || (ctrl && k.toLowerCase() === 'g')) { e.preventDefault(); commands.goTo(); return; }
   if (k === ' ' && ctrl && !sh) { e.preventDefault(); const g = lastRange(); setSelection([{ r1: 0, c1: g.c1, r2: MAX_ROWS - 1, c2: g.c2 }], S.sel.r, S.sel.c, { keepAnchor: true, scroll: false }); return; }
   if (k === ' ' && sh && !ctrl) { e.preventDefault(); const g = lastRange(); setSelection([{ r1: g.r1, c1: 0, r2: g.r2, c2: MAX_COLS - 1 }], S.sel.r, S.sel.c, { keepAnchor: true, scroll: false }); return; }
