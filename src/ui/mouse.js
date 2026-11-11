@@ -17,6 +17,8 @@ function zoneAt(x, y) {
   if (h.zone === 'colhead') { const p = h.p; const right = p.x + g.cols.pos(h.c + 1) * z - p.baseX; const left = p.x + g.cols.pos(h.c) * z - p.baseX; if (Math.abs(x - right) <= 4) return { kind: 'resize-col', c: h.c }; if (Math.abs(x - left) <= 4 && h.c > 0) { let c = h.c - 1; while (c > 0 && g.cols.hidden(c)) c--; return { kind: 'resize-col', c }; } return { kind: 'colhead', c: h.c }; }
   if (h.zone === 'rowhead') { const p = h.p; const bot = p.y + g.rows.pos(h.r + 1) * z - p.baseY; const top = p.y + g.rows.pos(h.r) * z - p.baseY; if (Math.abs(y - bot) <= 3) return { kind: 'resize-row', r: h.r }; if (Math.abs(y - top) <= 3 && h.r > 0) { let r = h.r - 1; while (r > 0 && g.rows.hidden(r)) r--; return { kind: 'resize-row', r }; } return { kind: 'rowhead', r: h.r }; }
   if (h.zone === 'corner') return { kind: 'corner' };
+  if (h.zone === 'outline') return { kind: 'outline', act: h.act };
+  if (h.zone === 'gutter') return { kind: 'gutter' };
   // λαβή συμπλήρωσης
   const lr = lastRange(); if (!isEditing() && S.sel.ranges.length === 1 && lr.r2 < MAX_ROWS - 1 && lr.c2 < MAX_COLS - 1) { const rc = cellRect(lr.r2, lr.c2); const fx = rc.x + rc.w; const fy = rc.y + rc.h; if (Math.abs(x - fx) <= 5 && Math.abs(y - fy) <= 5) return { kind: 'fill' }; }
   void V; return { kind: 'cell', r: h.r, c: h.c };
@@ -31,6 +33,8 @@ function onDown(e) {
   const { x, y } = pt(e); const z = zoneAt(x, y); const clicks = clickCount(e, x, y);
   if (x > $('#gridScroll').clientWidth || y > $('#gridScroll').clientHeight) return; // γραμμές κύλισης
   e.preventDefault();
+  if (z.kind === 'outline') { if (S.editing && !commitEdit(null)) return; commands.outlineAct?.(z.act); $('#cellInput').focus(); return; }
+  if (z.kind === 'gutter') return;
   const keepFocus = () => (S.editing ? null : $('#cellInput').focus());
   // ενώ γράφεις τύπο: κλικ σε κελί = αναφορά
   if (S.editing && z.kind === 'cell' && gridPointer(z.r, z.c, 'down')) { drag = { kind: 'point' }; capture(e); return; }

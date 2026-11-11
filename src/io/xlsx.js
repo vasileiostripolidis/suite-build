@@ -69,6 +69,13 @@ function readTheme(xml) {
   return names.map(val).map((v, i) => v || DEFAULT_THEME[i]);
 }
 
+function scenariosXml(sh) {
+  const L = sh.props.scenarios || []; if (!L.length) return '';
+  const cellsOf = (txt) => { const out = []; for (const part of String(txt).split(/[,;]/).map((x) => x.trim()).filter(Boolean)) { const g = parseRange(part.replace(/\$/g, '').toUpperCase()); if (g) for (let r = g.r1; r <= g.r2; r++) for (let c = g.c1; c <= g.c2; c++) out.push(colName(c) + (r + 1)); } return out; };
+  const sqref = [...new Set(L.flatMap((x) => cellsOf(x.cells)))].join(' ');
+  return `<scenarios current="0" show="0" sqref="${sqref}">${L.map((x) => { const cs = cellsOf(x.cells); return tag('scenario', { name: x.name, locked: x.locked === false ? null : 1, hidden: x.hidden ? 1 : null, count: cs.length, user: x.user || null, comment: x.comment || null }, cs.map((rf, i) => tag('inputCells', { r: rf, val: x.values[i] ?? '' })).join('')); }).join('')}</scenarios>`;
+}
+
 /* ======================= Ανάγνωση ======================= */
 const decoder = (files) => (p) => { const f = files[p.replace(/^\//, '')]; return f ? strFromU8(f) : null; };
 function rels(get, path) {
@@ -186,7 +193,7 @@ function readSheet(get, path, sh, wb, ctx) {
   const fmtPr = kid(x, 'sheetFormatPr');
   if (fmtPr?.a.defaultRowHeight && Math.abs(+fmtPr.a.defaultRowHeight - 15) > 0.01) sh.props.defRowH = ptToPx(+fmtPr.a.defaultRowHeight);
   if (fmtPr?.a.defaultColWidth) sh.props.defColW = colWidthToPx(+fmtPr.a.defaultColWidth); else if (fmtPr?.a.baseColWidth && +fmtPr.a.baseColWidth !== 8) sh.props.defColW = +fmtPr.a.baseColWidth * 7 + 5 + 3;
-  const pr = kid(x, 'sheetPr'); const tab = color(kid(pr, 'tabColor'), ctx.theme); if (tab) sh.props.tabColor = tab; if (pr?.a.codeName) sh.props.codeName = pr.a.codeName;
+  const pr = kid(x, 'sheetPr'); const tab = color(kid(pr, 'tabColor'), ctx.theme); if (tab) sh.props.tabColor = tab; if (pr?.a.codeName) sh.props.codeName = pr.a.codeName; { const op = kid(pr, 'outlinePr'); if (op?.a.summaryBelow === '0' || op?.a.summaryBelow === 'false') sh.props.summaryBelow = false; if (op?.a.summaryRight === '0' || op?.a.summaryRight === 'false') sh.props.summaryRight = false; }
   const view = kid(kid(x, 'sheetViews'), 'sheetView');
   if (view) {
     if (view.a.showGridLines === '0' || view.a.showGridLines === 'false') sh.props.showGrid = false; if (view.a.showRowColHeaders === '0') sh.props.showHead = false;
@@ -195,7 +202,7 @@ function readSheet(get, path, sh, wb, ctx) {
     const sel = kid(view, 'selection'); if (sel?.a.activeCell) { const p = parseA1(sel.a.activeCell); if (p) sh.props.active = { r: p.r, c: p.c }; }
   }
   for (const c of kids(kid(x, 'cols'), 'col')) {
-    const a = c.a; const o = {}; if (a.width && a.customWidth !== '0' || a.width) o.w = colWidthToPx(+a.width); if (a.hidden === '1' || a.hidden === 'true') o.hidden = true; if (a.style && +a.style) o.s = ctx.xfMap[+a.style] || undefined; if (+a.outlineLevel) o.level = +a.outlineLevel;
+    const a = c.a; const o = {}; if (a.width && a.customWidth !== '0' || a.width) o.w = colWidthToPx(+a.width); if (a.hidden === '1' || a.hidden === 'true') o.hidden = true; if (a.style && +a.style) o.s = ctx.xfMap[+a.style] || undefined; if (+a.outlineLevel) o.level = +a.outlineLevel; if (a.collapsed === '1' || a.collapsed === 'true') o.collapsed = true;
     if (o.w === (sh.props.defColW || 64)) delete o.w;
     const lo = +a.min - 1; const hi = Math.min(+a.max - 1, MAX_COLS - 1); if (!Object.keys(o).length) continue;
     if (hi - lo > 2000 && !o.hidden && o.w == null) { /* μορφή ολόκληρων στηλών: κρατάμε μόνο αν έχει στυλ */ }
@@ -204,7 +211,7 @@ function readSheet(get, path, sh, wb, ctx) {
   const shared = new Map(); const sd = kid(x, 'sheetData'); let rowIdx = -1;
   for (const row of kids(sd, 'row')) {
     const ra = row.a; const r = ra.r ? +ra.r - 1 : rowIdx + 1; rowIdx = r;
-    const ro = {}; if (ra.ht && (ra.customHeight === '1' || Math.abs(+ra.ht - 15) > 0.01)) ro.h = ptToPx(+ra.ht); if (ra.hidden === '1' || ra.hidden === 'true') ro.hidden = true; if (ra.s && (ra.customFormat === '1')) ro.s = ctx.xfMap[+ra.s] || undefined; if (+ra.outlineLevel) ro.level = +ra.outlineLevel;
+    const ro = {}; if (ra.ht && (ra.customHeight === '1' || Math.abs(+ra.ht - 15) > 0.01)) ro.h = ptToPx(+ra.ht); if (ra.hidden === '1' || ra.hidden === 'true') ro.hidden = true; if (ra.s && (ra.customFormat === '1')) ro.s = ctx.xfMap[+ra.s] || undefined; if (+ra.outlineLevel) ro.level = +ra.outlineLevel; if (ra.collapsed === '1' || ra.collapsed === 'true') ro.collapsed = true;
     if (ro.h === (sh.props.defRowH || 20)) delete ro.h;
     if (Object.keys(ro).length) sh.rows.set(r, ro);
     let colIdx = -1;
@@ -229,7 +236,7 @@ function readSheet(get, path, sh, wb, ctx) {
         if (ft === 'shared') { if (fEl.a.ref != null && ftext) { shared.set(fEl.a.si, { f: cleanFormula(ftext), r: rr, c: cc }); f = cleanFormula(ftext); } else { const m = shared.get(fEl.a.si); if (m) f = offsetRefs(m.f, rr - m.r, cc - m.c); } }
         else if (ftext) f = cleanFormula(ftext);
         if (ft === 'array' && fEl.a.ref) { const g = parseRange(fEl.a.ref); if (g && (g.r1 !== g.r2 || g.c1 !== g.c2)) { /* οι υπόλοιποι κελιά του πίνακα γεμίζουν από το χύσιμο */ ctx.arrays ||= []; ctx.arrays.push({ r: rr, c: cc, ...g }); } }
-        if (ft === 'dataTable') { f = null; ctx.warnings.add('Πίνακες δεδομένων «What-If» διατηρούνται μόνο ως τιμές.'); }
+        if (ft === 'dataTable' && fEl.a.ref) { f = null; const g = parseRange(fEl.a.ref); const two = fEl.a.dt2D === '1' || fEl.a.dt2D === 'true'; const rowT = fEl.a.dtr === '1' || fEl.a.dtr === 'true'; const ab = (t) => (t ? t.replace(/\$/g, '').replace(/^([A-Z]+)(\d+)$/i, (m0, a, b) => `$${a.toUpperCase()}$${b}`) : null); if (g) { const id = 'dt' + (sh.props.dataTables?.length || 0) + Math.random().toString(36).slice(2, 6); (sh.props.dataTables ||= []).push({ id, r1: g.r1 - 1, c1: g.c1 - 1, r2: g.r2, c2: g.c2, row: two ? ab(fEl.a.r1) : rowT ? ab(fEl.a.r1) : null, col: two ? ab(fEl.a.r2) : rowT ? null : ab(fEl.a.r1) }); ctx.dtPending ||= []; ctx.dtPending.push({ id, g }); } }
       }
       const cell = { v: f != null ? null : v, f, s: s || undefined };
       if (f != null) { cell.ast = safeParse(f); cell.cached = v; if (unknownFns(cell.ast, wb)) { cell.keepCached = true; ctx.warnings.add('Κάποιοι τύποι χρησιμοποιούν συναρτήσεις που δεν υπάρχουν ακόμα· κρατήθηκαν οι τιμές που είχε αποθηκεύσει το Excel.'); } }
@@ -241,6 +248,7 @@ function readSheet(get, path, sh, wb, ctx) {
   for (const ar of ctx.arrays || []) for (let r = ar.r1; r <= ar.r2; r++) for (let c = ar.c1; c <= ar.c2; c++) { if (r === ar.r && c === ar.c) continue; const k = key(r, c); const cell = sh.cells.get(k); if (cell && cell.f == null) { if (cell.s) cell.v = null; else sh.cells.delete(k); } }
   ctx.arrays = [];
   for (const m of kids(kid(x, 'mergeCells'), 'mergeCell')) { const g = parseRange(m.a.ref); if (g) sh.merges.push({ r1: g.r1, c1: g.c1, r2: g.r2, c2: g.c2 }); }
+  { const sc = kid(x, 'scenarios'); if (sc) { const list = kids(sc, 'scenario').map((e) => { const cells = kids(e, 'inputCells'); return { name: e.a.name || 'Σενάριο', cells: cells.map((ic) => '$' + ic.a.r.replace(/(\d+)/, '$$$1')).join(','), values: cells.map((ic) => ic.a.val ?? ''), comment: e.a.comment || '', user: e.a.user || '', locked: e.a.locked !== '0', hidden: e.a.hidden === '1' || undefined }; }); if (list.length) sh.props.scenarios = list; } }
   const prot = kid(x, 'sheetProtection');
   if (prot && (prot.a.sheet === '1' || prot.a.sheet === 'true')) {
     // στο xlsx η τιμή «1» σημαίνει «προστατεύεται» (δεν επιτρέπεται)
@@ -278,6 +286,8 @@ function readSheet(get, path, sh, wb, ctx) {
     }
   }
   readPage(x, sh);
+  for (const { id, g } of ctx.dtPending || []) for (let r = g.r1; r <= g.r2; r++) for (let c = g.c1; c <= g.c2; c++) { const cl = sh.cells.get(key(r, c)); if (cl) cl.dt = id; else sh.cells.set(key(r, c), { v: null, f: null, dt: id }); }
+  ctx.dtPending = null;
   { const cm = readComments(get, srels, ctx.persons || new Map()); if (cm.size) sh.comments = cm; }
   { // στοιχεία ελέγχου φόρμας (VML)
     const vRel = Object.values(srels).find((r) => r.type === CREL.vml); const v = vRel && get(vRel.target);
@@ -446,6 +456,7 @@ function sheetXML(wb, sh, si, styles, ss, omitCache = false, opts = {}) {
   const rowsMap = new Map(); // r → [[c, xml]]
   const add = (r, c, xml) => { let l = rowsMap.get(r); if (!l) rowsMap.set(r, (l = [])); l.push([c, xml]); };
   let spill = false; const written = new Set();
+  const dtHeads = new Map(); for (const t of sh.props.dataTables || []) { const two = !!(t.row && t.col); const a = (x) => x.replace(/\$/g, ''); dtHeads.set(key(t.r1 + 1, t.c1 + 1), `<f t="dataTable" ref="${colName(t.c1 + 1)}${t.r1 + 2}:${colName(t.c2)}${t.r2 + 1}" dt2D="${two ? 1 : 0}" dtr="${!two && t.row ? 1 : 0}" r1="${a(two ? t.row : t.row || t.col)}"${two ? ` r2="${a(t.col)}"` : ''}/>`); }
   for (const [k, cell] of sh.cells) {
     const r = keyRow(k); const c = keyCol(k); const ref = colName(c) + (r + 1); const s = cell.s || null;
     if (cell.f != null) {
@@ -461,6 +472,8 @@ function sheetXML(wb, sh, si, styles, ss, omitCache = false, opts = {}) {
       continue;
     }
     const v = cell.v;
+    const dth = cell.dt && dtHeads.get(k);
+    if (dth) { const cv = v == null ? { t: null, v: null } : typeof v === 'string' ? { t: 'str', v } : cellValueXML(v); add(r, c, `<c r="${ref}"${s ? ` s="${s}"` : ''}${cv.t ? ` t="${cv.t}"` : ''}>${dth}${cv.v != null ? `<v>${esc(cv.v)}</v>` : ''}</c>`); written.add(k); continue; }
     if (v == null || v === '') { if (s) add(r, c, `<c r="${ref}" s="${s}"/>`); continue; }
     if (typeof v === 'string') add(r, c, `<c r="${ref}"${s ? ` s="${s}"` : ''} t="s"><v>${ss(v)}</v></c>`);
     else { const cv = cellValueXML(v); add(r, c, `<c r="${ref}"${s ? ` s="${s}"` : ''}${cv.t ? ` t="${cv.t === 'str' ? 'str' : cv.t}"` : ''}><v>${esc(cv.v)}</v></c>`); }
@@ -468,11 +481,11 @@ function sheetXML(wb, sh, si, styles, ss, omitCache = false, opts = {}) {
   }
   // τιμές χυμένων κελιών (το Excel τις αποθηκεύει)
   for (const [k, anchor] of sh.spill) { if (written.has(k) || omitCache) continue; const a = sh.cells.get(anchor); if (!a || !isArr(a.v)) continue; const r = keyRow(k); const c = keyCol(k); const v = a.v.get(r - keyRow(anchor), c - keyCol(anchor)); const cv = cellValueXML(typeof v === 'string' ? v : v); if (cv.v == null && typeof v !== 'string') continue; const st = sh.cells.get(k)?.s; add(r, c, typeof v === 'string' ? `<c r="${colName(c)}${r + 1}"${st ? ` s="${st}"` : ''} t="str"><v>${esc(v)}</v></c>` : `<c r="${colName(c)}${r + 1}"${st ? ` s="${st}"` : ''}${cv.t ? ` t="${cv.t}"` : ''}><v>${esc(cv.v)}</v></c>`); }
-  for (const [r, ro] of sh.rows) if (!rowsMap.has(r) && (ro.h != null || ro.hidden || ro.s || ro.level)) rowsMap.set(r, []);
-  const rowsXml = [...rowsMap.keys()].sort((a, b) => a - b).map((r) => { const ro = sh.rows.get(r) || {}; const cells = rowsMap.get(r).sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(''); const attrs = { r: r + 1, s: ro.s || null, customFormat: ro.s ? 1 : null, ht: ro.h != null ? pxToPt(ro.h) : null, customHeight: ro.h != null ? 1 : null, hidden: ro.hidden ? 1 : null, outlineLevel: ro.level || null }; return tag('row', attrs, cells || null); }).join('');
+  for (const [r, ro] of sh.rows) if (!rowsMap.has(r) && (ro.h != null || ro.hidden || ro.s || ro.level || ro.collapsed)) rowsMap.set(r, []);
+  const rowsXml = [...rowsMap.keys()].sort((a, b) => a - b).map((r) => { const ro = sh.rows.get(r) || {}; const cells = rowsMap.get(r).sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(''); const attrs = { r: r + 1, s: ro.s || null, customFormat: ro.s ? 1 : null, ht: ro.h != null ? pxToPt(ro.h) : null, customHeight: ro.h != null ? 1 : null, hidden: ro.hidden ? 1 : null, outlineLevel: ro.level || null, collapsed: ro.collapsed ? 1 : null }; return tag('row', attrs, cells || null); }).join('');
   // στήλες: συνεχόμενες ίδιες ομαδοποιούνται
   const colKeys = [...sh.cols.keys()].sort((a, b) => a - b); const colsXml = []; let i = 0;
-  while (i < colKeys.length) { const c0 = colKeys[i]; const o = sh.cols.get(c0); const sig = JSON.stringify(o); let j = i; while (j + 1 < colKeys.length && colKeys[j + 1] === colKeys[j] + 1 && JSON.stringify(sh.cols.get(colKeys[j + 1])) === sig) j++; const w = o.w != null ? o.w : sh.props.defColW || 64; colsXml.push(tag('col', { min: c0 + 1, max: colKeys[j] + 1, width: pxToColWidth(w), style: o.s || null, hidden: o.hidden ? 1 : null, customWidth: o.w != null ? 1 : null, outlineLevel: o.level || null })); i = j + 1; }
+  while (i < colKeys.length) { const c0 = colKeys[i]; const o = sh.cols.get(c0); const sig = JSON.stringify(o); let j = i; while (j + 1 < colKeys.length && colKeys[j + 1] === colKeys[j] + 1 && JSON.stringify(sh.cols.get(colKeys[j + 1])) === sig) j++; const w = o.w != null ? o.w : sh.props.defColW || 64; colsXml.push(tag('col', { min: c0 + 1, max: colKeys[j] + 1, width: pxToColWidth(w), style: o.s || null, hidden: o.hidden ? 1 : null, customWidth: o.w != null ? 1 : null, outlineLevel: o.level || null, collapsed: o.collapsed ? 1 : null })); i = j + 1; }
   const u = sh.usedRange(); const dim = u ? `${colName(u.c1)}${u.r1 + 1}:${colName(u.c2)}${u.r2 + 1}` : 'A1';
   const fz = sh.props.freeze; const act = sh.props.active || { r: 0, c: 0 };
   let pane = '';
@@ -491,7 +504,10 @@ function sheetXML(wb, sh, si, styles, ss, omitCache = false, opts = {}) {
   const exts = (sh.cf?.length ? cfExtXml(sh) : '') + sparklineExt(sh); const extXml = exts ? `<extLst>${exts}</extLst>` : '';
   const tparts = tables.length ? `<tableParts count="${tables.length}">${tables.map((_, i) => `<tablePart r:id="rId${i + 1}"/>`).join('')}</tableParts>` : '';
   const pg = pageXml(sh);
-  const xml = XML_HEAD + `<worksheet xmlns="${NS}" xmlns:r="${NSR}">${sh.props.tabColor || pg.pr || opts.codeName ? `<sheetPr${opts.codeName ? ` codeName="${esc(opts.codeName)}"` : ''}>${sh.props.tabColor ? tag('tabColor', colorAttr(sh.props.tabColor)) : ''}${pg.pr}</sheetPr>` : ''}<dimension ref="${dim}"/><sheetViews>${view}</sheetViews><sheetFormatPr defaultRowHeight="${sh.props.defRowH ? pxToPt(sh.props.defRowH) : 15}"${sh.props.defColW ? ` defaultColWidth="${pxToColWidth(sh.props.defColW)}"` : ''}/>${colsXml.length ? `<cols>${colsXml.join('')}</cols>` : ''}<sheetData>${rowsXml}</sheetData>${prot}${af}${merges}${sh.cf?.length ? cfXml(sh, styles.dxfIdOf, fileFormula, colorAttr) : ''}${sh.validations?.length ? dvXml(sh, fileFormula) : ''}${pg.tail}${opts.drawing ? `<drawing r:id="rId${tables.length + 1}"/>` : ''}${opts.comments ? '<legacyDrawing r:id="rIdVml"/>' : ''}${tparts}${extXml}</worksheet>`;
+  const olPr = sh.props.summaryBelow === false || sh.props.summaryRight === false ? tag('outlinePr', { summaryBelow: sh.props.summaryBelow === false ? 0 : null, summaryRight: sh.props.summaryRight === false ? 0 : null }) : '';
+  let olR = 0; let olC = 0; for (const o of sh.rows.values()) if (o.level > olR) olR = o.level; for (const o of sh.cols.values()) if (o.level > olC) olC = o.level;
+  const scen = scenariosXml(sh);
+  const xml = XML_HEAD + `<worksheet xmlns="${NS}" xmlns:r="${NSR}">${sh.props.tabColor || pg.pr || opts.codeName || olPr ? `<sheetPr${opts.codeName ? ` codeName="${esc(opts.codeName)}"` : ''}>${sh.props.tabColor ? tag('tabColor', colorAttr(sh.props.tabColor)) : ''}${olPr}${pg.pr}</sheetPr>` : ''}<dimension ref="${dim}"/><sheetViews>${view}</sheetViews><sheetFormatPr defaultRowHeight="${sh.props.defRowH ? pxToPt(sh.props.defRowH) : 15}"${sh.props.defColW ? ` defaultColWidth="${pxToColWidth(sh.props.defColW)}"` : ''}${olR ? ` outlineLevelRow="${olR}"` : ''}${olC ? ` outlineLevelCol="${olC}"` : ''}/>${colsXml.length ? `<cols>${colsXml.join('')}</cols>` : ''}<sheetData>${rowsXml}</sheetData>${prot}${scen}${af}${merges}${sh.cf?.length ? cfXml(sh, styles.dxfIdOf, fileFormula, colorAttr) : ''}${sh.validations?.length ? dvXml(sh, fileFormula) : ''}${pg.tail}${opts.drawing ? `<drawing r:id="rId${tables.length + 1}"/>` : ''}${opts.comments ? '<legacyDrawing r:id="rIdVml"/>' : ''}${tparts}${extXml}</worksheet>`;
   void tn; void MAX_ROWS; void colIndex;
   return { xml, spill, tables };
 }

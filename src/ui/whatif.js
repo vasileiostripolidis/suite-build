@@ -6,6 +6,7 @@ import { registerMenu } from './menus.js';
 import { goalSeek, solveModel } from '../engine/solver.js';
 import { key, colName, parseRange, MAX_ROWS } from '../engine/address.js';
 import { numberToText } from '../engine/values.js';
+import { intern } from '../core/styles.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const snapSel = () => ({ ...S.sel, ranges: S.sel.ranges.map((x) => ({ ...x })) });
@@ -55,8 +56,8 @@ export async function solverDialog() {
       <div class="fc-lbl">Με την επιφύλαξη των περιορισμών:</div>
       <div class="solver-cons"><div class="solver-list"></div><div class="solver-btns"><button type="button" class="pbtn" data-a="add">Προσθήκη</button><button type="button" class="pbtn" data-a="edit">Αλλαγή</button><button type="button" class="pbtn" data-a="del">Διαγραφή</button><button type="button" class="pbtn" data-a="reset">Επαναφορά όλων</button></div></div>
       <label style="flex-direction:row;align-items:center;gap:6px;color:var(--text)"><input type="checkbox" data-k="nonneg"${m.nonneg ? ' checked' : ''}> Οι μη περιορισμένες μεταβλητές να γίνουν μη αρνητικές</label>
-      <label>Επιλέξτε μέθοδο επίλυσης:<select data-k="method"><option value="auto"${m.method === 'auto' ? ' selected' : ''}>Αυτόματη (γραμμική αν το μοντέλο είναι γραμμικό)</option><option value="simplex"${m.method === 'simplex' ? ' selected' : ''}>Simplex LP</option><option value="grg"${m.method === 'grg' ? ' selected' : ''}>GRG μη γραμμική</option></select></label>
-      <div class="fc-note">Simplex LP για γραμμικά προβλήματα (και με ακέραιους/δυαδικούς περιορισμούς). Η μη γραμμική μέθοδος βρίσκει τοπικό βέλτιστο από τις τρέχουσες τιμές.</div></div>
+      <label>Επιλέξτε μέθοδο επίλυσης:<select data-k="method"><option value="auto"${m.method === 'auto' ? ' selected' : ''}>Αυτόματη (γραμμική αν το μοντέλο είναι γραμμικό)</option><option value="simplex"${m.method === 'simplex' ? ' selected' : ''}>Simplex LP</option><option value="grg"${m.method === 'grg' ? ' selected' : ''}>GRG μη γραμμική</option><option value="evo"${m.method === 'evo' ? ' selected' : ''}>Εξελικτική</option></select></label>
+      <div class="fc-note">Simplex LP για γραμμικά προβλήματα (και με ακέραιους/δυαδικούς περιορισμούς). Η μη γραμμική μέθοδος βρίσκει τοπικό βέλτιστο από τις τρέχουσες τιμές. Η εξελικτική είναι για μη ομαλά μοντέλα (IF, VLOOKUP, ABS) και χρησιμοποιεί τα όρια των μεταβλητών από τους περιορισμούς.</div></div>
       <div class="dlg-f"><button class="pbtn" type="button" data-x>Κλείσιμο</button><button class="pbtn primary" value="ok">Επίλυση</button></div></form>`;
     document.body.appendChild(d); let cur = -1; let ok = false;
     const list = d.querySelector('.solver-list');
@@ -94,7 +95,7 @@ async function runSolver(m) {
   const idxOf = new Map(vars.map(([si, r, c], i) => [`${si}:${r}:${c}`, i]));
   const orig = vars.map(([si, r, c]) => S.wb.sheets[si].cells.get(key(r, c))?.v ?? null);
   const x0 = orig.map((v) => (typeof v === 'number' ? v : 0));
-  const constraints = []; const ints = []; const bins = [];
+  const constraints = []; const ints = []; const bins = []; const bounds = []; const consInfo = [];
   for (const c of m.cons) {
     const L = refOf(c.lhs); if (!L) return toast(`Μη έγκυρος περιορισμός: ${c.lhs}`); const lc = cellsOf(L);
     if (c.op === 'int' || c.op === 'bin') { for (const [si, r, cc] of lc) { const i = idxOf.get(`${si}:${r}:${cc}`); if (i == null) return toast('Οι περιορισμοί «ακέραιος/δυαδικός» αφορούν μόνο κελιά μεταβλητών.'); (c.op === 'int' ? ints : bins).push(i); } continue; }
@@ -102,24 +103,105 @@ async function runSolver(m) {
     if (!R && !Number.isFinite(rnum)) return toast(`Μη έγκυρος περιορισμός: ${c.rhs}`);
     const rc = R ? cellsOf(R) : null; if (rc && rc.length !== 1 && rc.length !== lc.length) return toast('Οι δύο πλευρές ενός περιορισμού πρέπει να έχουν το ίδιο μέγεθος.');
     constraints.push({ op: c.op, lhs: () => lc.map(([si, r, cc]) => getNum(si, r, cc)), rhs: () => lc.map((_, i) => (rc ? getNum(...rc[rc.length === 1 ? 0 : i]) : rnum)) });
+    lc.forEach(([si, r, cc], i) => consInfo.push({ ci: constraints.length - 1, t: i, si, r, c: cc, op: c.op, text: `${abs(si, { r1: r, c1: cc, r2: r, c2: cc })}${c.op}${rc ? abs(rc[rc.length === 1 ? 0 : i][0], { r1: rc[rc.length === 1 ? 0 : i][1], c1: rc[rc.length === 1 ? 0 : i][2], r2: rc[rc.length === 1 ? 0 : i][1], c2: rc[rc.length === 1 ? 0 : i][2] }) : c.rhs}` }));
+    if (!rc) for (const [si, r, cc] of lc) { const j = idxOf.get(`${si}:${r}:${cc}`); if (j != null) bounds.push(c.op === '<=' ? { j, hi: rnum } : c.op === '>=' ? { j, lo: rnum } : { j, lo: rnum, hi: rnum }); }
   }
   if (m.sense === 'value' && !Number.isFinite(Number(String(m.target).replace(',', '.')))) return toast('Η τιμή στόχου πρέπει να είναι αριθμός.');
   const busy = document.createElement('div'); busy.className = 'toast'; busy.textContent = 'Επίλυση…'; $('#toasts').appendChild(busy);
   await new Promise((r) => setTimeout(r, 30));
-  let res; const t0 = performance.now();
+  let res; let model; const t0 = performance.now();
   try {
-    res = solveModel({ n: vars.length, x0, sense: m.sense, target: Number(String(m.target).replace(',', '.')), nonneg: m.nonneg, method: m.method, ints, bins,
-      objective: (x) => { setValues(vars, x); return S.wb.getValue(obj.si, obj.g.r1, obj.g.c1); }, constraints: constraints.map((k) => ({ op: k.op, lhs: (x) => { setValues(vars, x); return k.lhs(); }, rhs: (x) => { setValues(vars, x); return k.rhs(); } })) });
+    model = { n: vars.length, x0, sense: m.sense, target: Number(String(m.target).replace(',', '.')), nonneg: m.nonneg, method: m.method, ints, bins, bounds,
+      objective: (x) => { setValues(vars, x); return S.wb.getValue(obj.si, obj.g.r1, obj.g.c1); }, constraints: constraints.map((k) => ({ op: k.op, lhs: (x) => { setValues(vars, x); return k.lhs(); }, rhs: (x) => { setValues(vars, x); return k.rhs(); } })) };
+    res = solveModel(model);
   } catch (e) { res = { status: 'error', message: String(e.message || e) }; }
   busy.remove();
+  const objOrigVal = S.wb.getValue(obj.si, obj.g.r1, obj.g.c1);
   const found = res.status === 'optimal';
   if (found) setValues(vars, res.x); const objVal = S.wb.getValue(obj.si, obj.g.r1, obj.g.c1);
   setValues(vars, orig);
   const msg = found ? `Η Επίλυση βρήκε λύση. Ικανοποιούνται όλοι οι περιορισμοί και οι συνθήκες βελτιστοποίησης.${res.local ? '<div class="fc-note" style="margin-top:6px">Με τη μη γραμμική μέθοδο η λύση είναι τοπικό βέλτιστο (εξαρτάται από τις αρχικές τιμές).</div>' : ''}` : esc(res.message || 'Η Επίλυση δεν βρήκε λύση.');
-  const r = await dialog({ title: 'Αποτελέσματα Επίλυσης', ok: 'OK', body: `<div>${msg}</div>${found ? `<div style="margin-top:8px">Τιμή στόχου: <b>${fmtN(objVal)}</b> · Μέθοδος: ${res.linear ? 'Simplex LP' : 'GRG μη γραμμική'} · ${Math.round(performance.now() - t0)} ms</div><label style="flex-direction:row;align-items:center;gap:6px;color:var(--text);margin-top:10px"><input type="radio" name="keep" value="1" checked> Διατήρηση λύσης Επίλυσης</label><label style="flex-direction:row;align-items:center;gap:6px;color:var(--text)"><input type="radio" name="keep" value="0"> Επαναφορά αρχικών τιμών</label>` : ''}` });
-  if (found && r && r.keep !== '0') S.doc.change('Επίλυση', () => vars.forEach(([si, rr, c], j) => { const cur = S.wb.sheets[si].cells.get(key(rr, c)); S.doc.put(si, rr, c, { v: res.x[j], s: cur?.s }); }), snapSel());
+  const lin = !!res.linear; const methodName = res.evo ? 'Εξελικτική' : lin ? 'Simplex LP' : 'GRG μη γραμμική';
+  const r = await dialog({ title: 'Αποτελέσματα Επίλυσης', ok: 'OK', body: `<div>${msg}</div>${found ? `<div style="margin-top:8px">Τιμή στόχου: <b>${fmtN(objVal)}</b> · Μέθοδος: ${methodName} · ${Math.round(performance.now() - t0)} ms</div><div class="sv-res"><div><label class="rad"><input type="radio" name="keep" value="1" checked> Διατήρηση λύσης Επίλυσης</label><label class="rad"><input type="radio" name="keep" value="0"> Επαναφορά αρχικών τιμών</label></div><div><div class="fc-lbl">Αναφορές</div><label class="rad"><input type="checkbox" name="repA"> Απαντήσεων</label><label class="rad"${lin ? '' : ' title="Μόνο για γραμμικά μοντέλα"'}><input type="checkbox" name="repS"${lin ? '' : ' disabled'}> Ευαισθησίας</label><label class="rad"${lin ? '' : ' title="Μόνο για γραμμικά μοντέλα"'}><input type="checkbox" name="repL"${lin ? '' : ' disabled'}> Ορίων</label></div></div><label class="fld" style="margin-top:6px">Αποθήκευση ως σενάριο (προαιρετικό όνομα)<input name="scen" placeholder="π.χ. Βέλτιστο"></label>` : ''}` });
+  if (found && r) {
+    const keep = r.keep !== '0';
+    const reports = { A: !!r.repA, S: lin && !!r.repS, L: lin && !!r.repL };
+    if (keep) S.doc.change('Επίλυση', () => vars.forEach(([si, rr, c], j) => { const cur = S.wb.sheets[si].cells.get(key(rr, c)); S.doc.put(si, rr, c, { v: res.x[j], s: cur?.s }); }), snapSel());
+    if (r.scen?.trim()) { const sh = S.wb.sheets[vars[0][0]]; const cellsTxt = vars.map(([, rr, c]) => `$${colName(c)}$${rr + 1}`).join(','); S.doc.part('Αποθήκευση σεναρίου', vars[0][0], 'props', () => { sh.props.scenarios = [...(sh.props.scenarios || []).filter((x) => x.name !== r.scen.trim()), { name: r.scen.trim(), cells: cellsTxt, values: res.x.map((v) => String(+v.toPrecision(15))), comment: 'Από την Επίλυση', locked: true }]; }); toast(`Αποθηκεύτηκε το σενάριο «${r.scen.trim()}».`); }
+    if (reports.A || reports.S || reports.L) await makeReports(reports, { model, res, vars, orig: keep ? orig : orig, obj, consInfo, objOrig: objOrigVal, keep });
+  }
   emit('changed'); render();
 }
+/* ---------- Αναφορές Επίλυσης ---------- */
+/** Ετικέτα κελιού όπως στο Excel: κείμενο αριστερά στη γραμμή + κείμενο από πάνω στη στήλη. */
+function labelOf(si, r, c) {
+  const txt = (rr, cc) => { const v = S.wb.getValue(si, rr, cc); return typeof v === 'string' && v.trim() ? v.trim() : null; };
+  let left = null; for (let cc = c - 1; cc >= 0 && cc >= c - 30; cc--) { const t = txt(r, cc); if (t) { left = t; break; } }
+  let top = null; for (let rr = r - 1; rr >= 0 && rr >= r - 200; rr--) { const t = txt(rr, c); if (t) { top = t; break; } }
+  return [left, top].filter(Boolean).join(' ');
+}
+async function makeReports(which, { model, res, vars, orig, obj, consInfo, objOrig, keep }) {
+  const x = res.x; const n = vars.length;
+  // τιμές στη λύση
+  setValues(vars, x); S.wb.recalcAll();
+  const objFinal = S.wb.getValue(obj.si, obj.g.r1, obj.g.c1);
+  const cons = consInfo.map((k) => { const lhs = getNum(k.si, k.r, k.c); const rhs = model.constraints[k.ci].rhs(x)[k.t]; const slack = k.op === '<=' ? rhs - lhs : k.op === '>=' ? lhs - rhs : 0; return { ...k, lhs, rhs, slack, binding: Math.abs(slack) < 1e-7 * (1 + Math.abs(rhs)) }; });
+  // ευαισθησία (γραμμικό): σκιώδεις τιμές με διαταραχή του δεξιού μέλους, μειωμένο κόστος από τις κλίσεις
+  let shadow = []; let reduced = []; let objCoef = [];
+  if (which.S || which.L) {
+    const base = model.objective(x); objCoef = Array.from({ length: n }, (_, j) => { const y = [...x]; y[j] += 1; return model.objective(y) - base; });
+    shadow = cons.map((k) => {
+      if (!k.binding || cons.length > 60) return 0;
+      const d = Math.max(1e-3, Math.abs(k.rhs) * 1e-3); const m2 = { ...model, x0: x, method: 'simplex', constraints: model.constraints.map((c, ci) => (ci !== k.ci ? c : { ...c, rhs: (xx) => c.rhs(xx).map((v, t) => (t === k.t ? v + d : v)) })) };
+      const r2 = solveModel(m2); if (r2.status !== 'optimal') return 0; const o2 = model.objective(r2.x); setValues(vars, x); return (o2 - objFinal) / d;
+    });
+    const aij = (k, j) => { const y = [...x]; y[j] += 1; const v = model.constraints[k.ci].lhs(y)[k.t] - model.constraints[k.ci].rhs(y)[k.t]; const v0 = model.constraints[k.ci].lhs(x)[k.t] - model.constraints[k.ci].rhs(x)[k.t]; return v - v0; };
+    reduced = Array.from({ length: n }, (_, j) => { const atBound = Math.abs(x[j]) < 1e-9; if (!atBound) return 0; return objCoef[j] - cons.reduce((s, k, i) => s + shadow[i] * aij(k, j), 0); });
+    setValues(vars, x);
+  }
+  // όρια (γραμμικό): διάστημα κάθε μεταβλητής με τις άλλες σταθερές, ώστε να ισχύουν οι περιορισμοί
+  let limits = [];
+  if (which.L) {
+    limits = vars.map((_, j) => {
+      let lo = model.nonneg ? 0 : -Infinity; let hi = Infinity;
+      for (const k of cons) { const y = [...x]; y[j] += 1; const a = (model.constraints[k.ci].lhs(y)[k.t] - model.constraints[k.ci].rhs(y)[k.t]) - (k.lhs - k.rhs); if (Math.abs(a) < 1e-12) continue; const room = k.op === '<=' ? (k.rhs - k.lhs) / a : k.op === '>=' ? (k.lhs - k.rhs) / -a : 0;
+        if (k.op === '=') { lo = Math.max(lo, x[j]); hi = Math.min(hi, x[j]); continue; }
+        const lim = x[j] + room; if ((k.op === '<=' && a > 0) || (k.op === '>=' && a < 0)) hi = Math.min(hi, lim); else lo = Math.max(lo, lim); }
+      const at = (v) => { if (!Number.isFinite(v)) return null; const y = [...x]; y[j] = v; const o = model.objective(y); setValues(vars, x); return o; };
+      return { lo, hi, oLo: at(lo), oHi: at(hi) };
+    });
+  }
+  setValues(vars, keep ? x : orig);
+  const si0 = obj.si; const cur = S.wb.sheets[S.si]; const ref = (si, r, c) => abs(si, { r1: r, c1: c, r2: r, c2: c }); const sense = model.sense === 'max' ? 'Μέγ.' : model.sense === 'min' ? 'Ελάχ.' : `Τιμή ${model.target}`;
+  const stamp = `Δημιουργήθηκε: ${new Date().toLocaleString('el-GR')}`;
+  const sheets = [];
+  if (which.A) sheets.push(['Αναφορά απαντήσεων', [
+    ['Αναφορά απαντήσεων Επίλυσης'], [`Φύλλο εργασίας: [${$('#docName')?.textContent || 'Βιβλίο'}]${S.wb.sheets[si0].name}`], [stamp], [`Μέθοδος: ${res.evo ? 'Εξελικτική' : res.linear ? 'Simplex LP' : 'GRG μη γραμμική'} · Η Επίλυση βρήκε λύση.`], [],
+    [`Κελί στόχου (${sense})`], ['Κελί', 'Όνομα', 'Αρχική τιμή', 'Τελική τιμή'], [ref(obj.si, obj.g.r1, obj.g.c1), labelOf(obj.si, obj.g.r1, obj.g.c1), objOrig, objFinal], [],
+    ['Κελιά μεταβλητών'], ['Κελί', 'Όνομα', 'Αρχική τιμή', 'Τελική τιμή', 'Ακέραιος'], ...vars.map(([si, r, c], j) => [ref(si, r, c), labelOf(si, r, c), orig[j] ?? 0, x[j], model.ints.includes(j) ? 'Ακέραιος' : model.bins.includes(j) ? 'Δυαδικός' : 'Συνεχής']), [],
+    ['Περιορισμοί'], ['Κελί', 'Όνομα', 'Τιμή κελιού', 'Τύπος', 'Κατάσταση', 'Περιθώριο'], ...cons.map((k) => [ref(k.si, k.r, k.c), labelOf(k.si, k.r, k.c), k.lhs, k.text, k.binding ? 'Δεσμευτικός' : 'Μη δεσμευτικός', k.slack])]]);
+  if (which.S) sheets.push(['Αναφορά ευαισθησίας', [
+    ['Αναφορά ευαισθησίας Επίλυσης'], [`Φύλλο εργασίας: ${S.wb.sheets[si0].name}`], [stamp], [],
+    ['Κελιά μεταβλητών'], ['Κελί', 'Όνομα', 'Τελική τιμή', 'Μειωμένο κόστος', 'Συντελεστής στόχου'], ...vars.map(([si, r, c], j) => [ref(si, r, c), labelOf(si, r, c), x[j], round(reduced[j]), round(objCoef[j])]), [],
+    ['Περιορισμοί'], ['Κελί', 'Όνομα', 'Τελική τιμή', 'Σκιώδης τιμή', 'Δεξί μέλος'], ...cons.map((k, i) => [ref(k.si, k.r, k.c), labelOf(k.si, k.r, k.c), k.lhs, round(shadow[i]), k.rhs])]]);
+  if (which.L) sheets.push(['Αναφορά ορίων', [
+    ['Αναφορά ορίων Επίλυσης'], [`Φύλλο εργασίας: ${S.wb.sheets[si0].name}`], [stamp], [],
+    ['Στόχος'], ['Κελί', 'Όνομα', 'Τιμή'], [ref(obj.si, obj.g.r1, obj.g.c1), labelOf(obj.si, obj.g.r1, obj.g.c1), objFinal], [],
+    ['Μεταβλητές'], ['Κελί', 'Όνομα', 'Τιμή', 'Κάτω όριο', 'Αποτέλεσμα στόχου', 'Άνω όριο', 'Αποτέλεσμα στόχου'], ...vars.map(([si, r, c], j) => [ref(si, r, c), labelOf(si, r, c), x[j], fin(limits[j].lo), limits[j].oLo, fin(limits[j].hi), limits[j].oHi])]]);
+  S.doc.structural('Αναφορές Επίλυσης', () => {
+    for (const [title, rows] of sheets) {
+      let name = title; let k = 1; while (S.wb.sheetIndex(`${name} ${k}`) >= 0) k++; name = `${name} ${k}`;
+      const at = S.wb.sheets.indexOf(S.wb.sheets[si0]); const sh = S.wb.addSheet(name, at); const si = S.wb.sheets.indexOf(sh);
+      const bold = intern(S.wb, { font: { b: true } }); const head = intern(S.wb, { font: { b: true }, border: { b: { style: 'thin', color: '#808080' } } });
+      rows.forEach((row, r) => row.forEach((v, c) => { S.wb.setCell(si, r, c + 1, { v: v ?? null }); const cell = sh.cell(r, c + 1); if (cell && (r === 0 || (row.length === 1 && typeof v === 'string'))) cell.s = bold; if (cell && rows[r + 1] && /^(Κελί)$/.test(row[0])) cell.s = head; }));
+      sh.cols.set(1, { w: 90 }); sh.cols.set(2, { w: 170 }); for (let c = 3; c <= 7; c++) sh.cols.set(c, { w: 110 });
+    }
+  }, snapSel());
+  { const i = S.wb.sheets.indexOf(cur); S.si = -1; const m = await import('./sheets.js'); m.activateSheet(i); m.renderTabs(); }
+}
+const round = (v) => (typeof v === 'number' ? +v.toPrecision(10) : v);
+const fin = (v) => (Number.isFinite(v) ? v : v > 0 ? '1E+30' : '-1E+30');
+
 registerMenu('whatIfMenu', () => [{ label: 'Αναζήτηση στόχου…', icon: 'crosshair', fn: goalSeekDialog }, { label: 'Επίλυση (Solver)…', icon: 'sigma-square', fn: solverDialog }]);
 Object.assign(commands, { goalSeek: goalSeekDialog, solver: solverDialog });
 void MAX_ROWS;

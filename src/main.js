@@ -27,6 +27,8 @@ import './ui/validation.js';
 import * as DATA from './ui/data.js';
 import { initTableTab, refreshTab as refreshTableTab } from './ui/tables.js';
 import './ui/whatif.js';
+import './ui/outline.js';
+import './ui/analysis.js';
 import { initChartTab } from './ui/charts.js';
 import { initPivotTab } from './ui/pivots.js';
 import { initPageLayoutTab, printPage } from './ui/pagelayout.js';

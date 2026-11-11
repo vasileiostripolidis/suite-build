@@ -18,17 +18,25 @@ export function geom(sh = sheet()) {
 export function invalidateGeom(sh = sheet()) { const g = axes.get(sh); if (g) g.dirty = true; }
 
 let cv; let ctx; let scroller; let spacer; let W = 0; let H = 0; let dpr = 1;
-const V = { hw: 0, hh: 0, fr: 0, fc: 0, fw: 0, fh: 0, extR: 200, extC: 40 };
+const V = { hw: 0, hh: 0, ow: 0, oh: 0, fr: 0, fc: 0, fw: 0, fh: 0, extR: 200, extC: 40 };
+let outlineBtns = []; // κουμπιά διάρθρωσης (επίπεδα, +/−) της τελευταίας σχεδίασης
 const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 let C = {};
 function readColors() { C = { bg: cssVar('--g-bg') || '#fff', line: cssVar('--g-line'), head: cssVar('--g-head'), headText: cssVar('--g-head-text'), headLine: cssVar('--g-head-line'), headSel: cssVar('--g-head-sel'), headSelText: cssVar('--g-head-sel-text'), sel: cssVar('--g-sel'), selLine: cssVar('--g-sel-line') }; }
 
 export function freeze() { const f = sheet().props.freeze; return { r: f?.r || 0, c: f?.c || 0 }; }
+/** Μέγιστο επίπεδο διάρθρωσης γραμμών/στηλών του φύλλου. */
+export function outlineLevels(sh = sheet()) {
+  let r = 0; let c = 0; for (const o of sh.rows.values()) if (o.level > r) r = o.level; for (const o of sh.cols.values()) if (o.level > c) c = o.level;
+  return { r: Math.min(7, r), c: Math.min(7, c) };
+}
 function layout() {
   const z = S.zoom; const g = geom(); const f = freeze();
-  V.hh = S.showHead ? Math.max(14, Math.round(20 * z)) : 0;
+  const ol = outlineLevels(); const step = Math.round(14 * Math.min(1.3, Math.max(0.8, z)));
+  V.ow = ol.r && S.showOutline !== false ? (ol.r + 1) * step + 4 : 0; V.oh = ol.c && S.showOutline !== false ? (ol.c + 1) * step + 4 : 0;
+  V.hh = V.oh + (S.showHead ? Math.max(14, Math.round(20 * z)) : 0);
   const lastRow = Math.min(MAX_ROWS, g.rows.index(g.rows.pos(f.r) + (scroller.scrollTop + H) / z) + 1);
-  V.hw = S.showHead ? Math.max(24, Math.round((String(lastRow).length * 7.5 + 14) * Math.min(1.4, Math.max(0.7, z)))) : 0;
+  V.hw = V.ow + (S.showHead ? Math.max(24, Math.round((String(lastRow).length * 7.5 + 14) * Math.min(1.4, Math.max(0.7, z)))) : 0);
   V.fr = f.r; V.fc = f.c; V.fh = g.rows.pos(f.r) * z; V.fw = g.cols.pos(f.c) * z;
 }
 /** Πλήθος γραμμών/στηλών που μπορεί να κυλήσει κανείς (μεγαλώνει όσο φτάνεις στο τέλος, όπως στο Excel). */
@@ -86,7 +94,7 @@ function draw() {
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, h);
   const ps = panes();
   for (const p of ps) drawPane(p);
-  drawHeaders(ps);
+  drawHeaders(ps); drawOutline(ps);
   // διαχωριστικά σταθεροποίησης
   ctx.fillStyle = '#9aa3ad';
   if (V.fr) ctx.fillRect(V.hw, V.hh + V.fh - 0.5, W - V.hw, 1);
@@ -346,33 +354,78 @@ function drawHeaders(ps) {
   const fullCol = (c) => sel.ranges.some((r) => r.r1 === 0 && r.r2 === MAX_ROWS - 1 && c >= r.c1 && c <= r.c2); const fullRow = (r) => sel.ranges.some((x) => x.c1 === 0 && x.c2 === MAX_COLS - 1 && r >= x.r1 && r <= x.r2);
   ctx.font = `${Math.max(9, 11 * Math.min(1.3, z)).toFixed(1)}px "Segoe UI", Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   // στήλες
-  ctx.fillStyle = C.head; ctx.fillRect(V.hw, 0, W - V.hw, V.hh);
+  const T = V.oh; const HH = V.hh - V.oh; const L = V.ow; const HW = V.hw - V.ow;
+  ctx.fillStyle = C.head; ctx.fillRect(V.hw, T, W - V.hw, HH);
   for (const p of ps.filter((q) => q.y === V.hh)) {
-    ctx.save(); ctx.beginPath(); ctx.rect(p.x, 0, p.w, V.hh); ctx.clip();
+    ctx.save(); ctx.beginPath(); ctx.rect(p.x, T, p.w, HH); ctx.clip();
     for (let c = p.c0; c <= p.c1; c++) {
       const cw = g.cols.size(c) * z; if (!cw) continue; const x = colX(p, c);
-      if (selCols(c)) { ctx.fillStyle = fullCol(c) ? C.selLine : C.headSel; ctx.fillRect(x, 0, cw, V.hh); ctx.fillStyle = C.selLine; ctx.fillRect(x, V.hh - 2, cw, 2); }
-      ctx.fillStyle = C.headLine; ctx.fillRect(Math.round(x + cw) - 1, 0, 1, V.hh);
-      ctx.fillStyle = fullCol(c) ? '#fff' : selCols(c) ? C.headSelText : C.headText; ctx.fillText(colName(c), x + cw / 2, V.hh / 2 + 0.5);
+      if (selCols(c)) { ctx.fillStyle = fullCol(c) ? C.selLine : C.headSel; ctx.fillRect(x, T, cw, HH); ctx.fillStyle = C.selLine; ctx.fillRect(x, V.hh - 2, cw, 2); }
+      ctx.fillStyle = C.headLine; ctx.fillRect(Math.round(x + cw) - 1, T, 1, HH);
+      ctx.fillStyle = fullCol(c) ? '#fff' : selCols(c) ? C.headSelText : C.headText; ctx.fillText(colName(c), x + cw / 2, T + HH / 2 + 0.5);
     }
     ctx.restore();
   }
   // γραμμές
-  ctx.fillStyle = C.head; ctx.fillRect(0, V.hh, V.hw, H - V.hh);
+  ctx.fillStyle = C.head; ctx.fillRect(L, V.hh, HW, H - V.hh);
   for (const p of ps.filter((q) => q.x === V.hw)) {
-    ctx.save(); ctx.beginPath(); ctx.rect(0, p.y, V.hw, p.h); ctx.clip();
+    ctx.save(); ctx.beginPath(); ctx.rect(L, p.y, HW, p.h); ctx.clip();
     for (let r = p.r0; r <= p.r1; r++) {
       const rh = g.rows.size(r) * z; if (!rh) continue; const y = rowY(p, r);
-      if (selRows(r)) { ctx.fillStyle = fullRow(r) ? C.selLine : C.headSel; ctx.fillRect(0, y, V.hw, rh); ctx.fillStyle = C.selLine; ctx.fillRect(V.hw - 2, y, 2, rh); }
-      ctx.fillStyle = C.headLine; ctx.fillRect(0, Math.round(y + rh) - 1, V.hw, 1);
-      ctx.fillStyle = fullRow(r) ? '#fff' : selRows(r) ? C.headSelText : C.headText; ctx.fillText(String(r + 1), V.hw / 2, y + rh / 2 + 0.5);
+      if (selRows(r)) { ctx.fillStyle = fullRow(r) ? C.selLine : C.headSel; ctx.fillRect(L, y, HW, rh); ctx.fillStyle = C.selLine; ctx.fillRect(V.hw - 2, y, 2, rh); }
+      ctx.fillStyle = C.headLine; ctx.fillRect(L, Math.round(y + rh) - 1, HW, 1);
+      ctx.fillStyle = fullRow(r) ? '#fff' : selRows(r) ? C.headSelText : C.headText; ctx.fillText(String(r + 1), L + HW / 2, y + rh / 2 + 0.5);
     }
     ctx.restore();
   }
-  ctx.fillStyle = C.headLine; ctx.fillRect(0, V.hh - 1, W, 1); ctx.fillRect(V.hw - 1, 0, 1, H);
+  ctx.fillStyle = C.headLine; ctx.fillRect(L, V.hh - 1, W - L, 1); ctx.fillRect(V.hw - 1, T, 1, H - T);
   // γωνία
-  ctx.fillStyle = C.head; ctx.fillRect(0, 0, V.hw - 1, V.hh - 1);
+  ctx.fillStyle = C.head; ctx.fillRect(L, T, HW - 1, HH - 1);
   ctx.fillStyle = '#b5bcc4'; ctx.beginPath(); ctx.moveTo(V.hw - 5, V.hh - 5); ctx.lineTo(V.hw - 5, V.hh - 14 * Math.min(1, z)); ctx.lineTo(V.hw - 14 * Math.min(1, z), V.hh - 5); ctx.closePath(); ctx.fill();
+  ctx.textAlign = 'left';
+}
+
+/* ---------- διάρθρωση (ομαδοποίηση γραμμών/στηλών) ---------- */
+function drawOutline(ps) {
+  outlineBtns = []; if (!V.ow && !V.oh) return;
+  const sh = sheet(); const g = geom(); const z = S.zoom; const ol = outlineLevels(); const step = Math.round(14 * Math.min(1.3, Math.max(0.8, z))); const bs = Math.max(9, step - 4);
+  const below = sh.props.summaryBelow !== false; const right = sh.props.summaryRight !== false;
+  ctx.fillStyle = C.head; if (V.ow) ctx.fillRect(0, 0, V.ow, H); if (V.oh) ctx.fillRect(0, 0, W, V.oh);
+  ctx.font = `${Math.max(8, 9.5 * Math.min(1.2, z)).toFixed(1)}px "Segoe UI", Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const button = (x, y, label, act) => { ctx.fillStyle = '#fff'; ctx.fillRect(x, y, bs, bs); ctx.strokeStyle = '#8a9099'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, bs - 1, bs - 1); ctx.fillStyle = '#333';
+    if (label === '+' || label === '−') { const m = Math.round(bs / 2); ctx.fillRect(x + 2.5, y + m - 0.5, bs - 5, 1); if (label === '+') ctx.fillRect(x + m - 0.5, y + 2.5, 1, bs - 5); } else ctx.fillText(label, x + bs / 2, y + bs / 2 + 0.5);
+    outlineBtns.push({ x, y, w: bs, h: bs, act }); };
+  // κουμπιά επιπέδων
+  if (V.ow) for (let k = 1; k <= ol.r + 1; k++) button(2 + (k - 1) * step, V.oh + Math.max(1, (V.hh - V.oh - bs) / 2), String(k), { type: 'level', axis: 'row', level: k });
+  if (V.oh) for (let k = 1; k <= ol.c + 1; k++) button(V.ow + Math.max(1, (V.hw - V.ow - bs) / 2), 2 + (k - 1) * step, String(k), { type: 'level', axis: 'col', level: k });
+  ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 1;
+  // γραμμές: για κάθε επίπεδο, συνεχόμενα τμήματα με level ≥ L
+  const groups = (axis) => { const m = axis === 'row' ? sh.rows : sh.cols; const out = []; const keys = [...m.entries()].filter(([, o]) => o.level).map(([i]) => i).sort((a, b) => a - b); const lv = (i) => m.get(i)?.level || 0;
+    for (let L = 1; L <= 7; L++) { let start = null; let prev = null; for (const i of keys) { if (lv(i) >= L) { if (start == null || i !== prev + 1) { if (start != null) out.push({ L, a: start, b: prev }); start = i; } prev = i; } } if (start != null) out.push({ L, a: start, b: prev }); }
+    return out; };
+  if (V.ow) for (const p of ps.filter((q) => q.x === V.hw)) {
+    ctx.save(); ctx.beginPath(); ctx.rect(0, p.y, V.ow, p.h); ctx.clip();
+    for (const gr of groups('row')) {
+      if (gr.b < p.r0 - 1 || gr.a > p.r1 + 1) continue; const x = 2 + (gr.L - 1) * step + bs / 2;
+      const sum = below ? gr.b + 1 : gr.a - 1; const collapsed = !!sh.rows.get(sum)?.collapsed || g.rows.hidden(gr.a) && g.rows.hidden(gr.b);
+      const y1 = rowY(p, gr.a); const y2 = rowY(p, gr.b) + g.rows.size(gr.b) * z;
+      if (!collapsed && y2 > y1) { ctx.beginPath(); ctx.moveTo(x + 0.5, below ? y1 + 2 : y2 - 2); ctx.lineTo(x + 0.5, below ? y2 : y1); ctx.lineTo(x + 4.5, below ? y2 : y1); ctx.stroke(); }
+      if (sum >= 0 && sum < MAX_ROWS && !g.rows.hidden(sum)) { const ys = rowY(p, sum); const rh = g.rows.size(sum) * z; button(x - bs / 2, ys + (rh - bs) / 2, collapsed ? '+' : '−', { type: 'toggle', axis: 'row', a: gr.a, b: gr.b, level: gr.L, collapsed }); }
+    }
+    ctx.restore();
+  }
+  if (V.oh) for (const p of ps.filter((q) => q.y === V.hh)) {
+    ctx.save(); ctx.beginPath(); ctx.rect(p.x, 0, p.w, V.oh); ctx.clip();
+    for (const gr of groups('col')) {
+      if (gr.b < p.c0 - 1 || gr.a > p.c1 + 1) continue; const y = 2 + (gr.L - 1) * step + bs / 2;
+      const sum = right ? gr.b + 1 : gr.a - 1; const collapsed = !!sh.cols.get(sum)?.collapsed || g.cols.hidden(gr.a) && g.cols.hidden(gr.b);
+      const x1 = colX(p, gr.a); const x2 = colX(p, gr.b) + g.cols.size(gr.b) * z;
+      if (!collapsed && x2 > x1) { ctx.beginPath(); ctx.moveTo(right ? x1 + 2 : x2 - 2, y + 0.5); ctx.lineTo(right ? x2 : x1, y + 0.5); ctx.lineTo(right ? x2 : x1, y + 4.5); ctx.stroke(); }
+      if (sum >= 0 && sum < MAX_COLS && !g.cols.hidden(sum)) { const xs = colX(p, sum); const cw = g.cols.size(sum) * z; button(xs + (cw - bs) / 2, y - bs / 2, collapsed ? '+' : '−', { type: 'toggle', axis: 'col', a: gr.a, b: gr.b, level: gr.L, collapsed }); }
+    }
+    ctx.restore();
+  }
+  ctx.fillStyle = C.headLine; if (V.ow) ctx.fillRect(V.ow - 1, V.oh, 1, H); if (V.oh) ctx.fillRect(V.ow, V.oh - 1, W, 1);
   ctx.textAlign = 'left';
 }
 
@@ -381,6 +434,8 @@ function drawHeaders(ps) {
 export function hit(x, y) {
   const g = geom(); const z = S.zoom; const ps = panes();
   const inX = (p) => x >= p.x && x < p.x + p.w; const inY = (p) => y >= p.y && y < p.y + p.h;
+  const ob = outlineBtns.find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h); if (ob) return { zone: 'outline', act: ob.act };
+  if (x < V.ow || y < V.oh) return { zone: 'gutter' };
   if (x < V.hw && y < V.hh) return { zone: 'corner' };
   if (y < V.hh) { const p = ps.find(inX) || ps[0]; return { zone: 'colhead', c: g.cols.index((x - p.x + p.baseX) / z), r: 0, p }; }
   if (x < V.hw) { const p = ps.find(inY) || ps[0]; return { zone: 'rowhead', r: g.rows.index((y - p.y + p.baseY) / z), c: 0, p }; }

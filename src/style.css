@@ -615,3 +615,7 @@ label.rad { flex-direction: row !important; align-items: center; gap: 6px; }
 .pl-num input { width: 62px; height: 24px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface-2); color: var(--text); padding: 0 4px; }
 .tab.contextual.img { color: #0e7490; } .tab.contextual.img::before, .tab.contextual.img.active::after { background: #06b6d4; }
 :root.dark .tab.contextual.img { color: #67e8f9; }
+.st-cols { display: flex; flex-direction: column; max-height: 150px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
+.sc-wrap { display: flex; gap: 10px; } .sc-wrap .sc-list { flex: 1; min-height: 160px; }
+.sc-info { min-height: 40px; margin-top: 6px; }
+.sv-res { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }

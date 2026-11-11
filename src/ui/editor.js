@@ -24,6 +24,7 @@ export function startEdit({ replace = false, text = null, origin = 'cell', caret
   if (S.doc?.readOnly) { S.doc.onBlocked?.('edit'); return; }
   const r = S.sel.r; const c = S.sel.c; const sh = sheet();
   if (S.wb.sheets[S.si].props.protection?.on && cellLocked(S.wb, sheet(), r, c)) { toast('Το κελί που προσπαθείτε να αλλάξετε βρίσκεται σε προστατευμένο φύλλο. Για αλλαγές, καταργήστε την προστασία (Αναθεώρηση → Κατάργηση προστασίας φύλλου).', 4500); return; }
+  if (sh.cell(r, c)?.dt) { toast('Δεν είναι δυνατή η αλλαγή τμήματος ενός πίνακα δεδομένων.'); return; }
   if (pivotAt(S.wb, S.si, r, c)) { toast('Δεν μπορείτε να αλλάξετε αυτό το τμήμα ενός συγκεντρωτικού πίνακα.'); return; }
   const initial = text != null ? text : replace ? '' : S.wb.getInput(S.si, r, c);
   S.editing = { r, c, si: S.si, origin, mode: replace ? 'enter' : 'edit', orig: S.wb.getInput(S.si, r, c), point: null };

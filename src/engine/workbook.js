@@ -167,6 +167,7 @@ export class Workbook {
   getInput(si, r, c) {
     const cell = this.sheets[si]?.cell(r, c); if (!cell) return '';
     if (cell.f != null) return '=' + cell.f;
+    if (cell.dt) { const t = this.sheets[si].props.dataTables?.find((x) => x.id === cell.dt); if (t) return `{=TABLE(${t.row || ''},${t.col || ''})}`; }
     const v = cell.v; if (v == null) return ''; if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE'; if (isErr(v)) return v.code;
     return (cell.q ? "'" : '') + String(v);
   }

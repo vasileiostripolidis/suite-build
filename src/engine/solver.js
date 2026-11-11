@@ -95,6 +95,7 @@ export function solveModel(model) {
   const { n, x0 } = model; const ints = [...new Set([...(model.ints || []), ...(model.bins || [])])];
   const evalAll = (x) => { const o = model.objective(x); const cs = model.constraints.map((k) => ({ l: k.lhs(x), r: k.rhs(x), op: k.op })); return { o, cs }; };
   const method = model.method || 'auto';
+  if (method === 'evo') return evolutionary(model, evalAll, ints);
   // γραμμικότητα: συντελεστές από διαφορές και έλεγχος σε τυχαία σημεία
   const base = evalAll(x0); if (typeof base.o !== 'number' || !Number.isFinite(base.o)) return { status: 'error', message: 'Το κελί στόχου δεν περιέχει αριθμητική τιμή.' };
   const grads = []; for (let j = 0; j < n; j++) { const x = [...x0]; x[j] += 1; grads.push(evalAll(x)); }
@@ -158,4 +159,37 @@ function bfgs(F, x0, project, maxIter) {
     const conv = Math.abs(fx - fn) < 1e-12 * (1 + Math.abs(fx)); x = xn; fx = fn; g = gn; if (conv) break;
   }
   return x;
+}
+
+/**
+ * Εξελικτική μέθοδος (όπως το «Evolutionary» του Excel): γενετικός αλγόριθμος με όρια από τους περιορισμούς
+ * (μεταβλητή ≤/≥ σταθερά) ή, όπου λείπουν, γύρω από τις αρχικές τιμές. Για μη ομαλά προβλήματα (IF, VLOOKUP, ABS…).
+ */
+export function evolutionary(model, evalAll, ints = [], { pop = 60, gens = 400, seed = 12345 } = {}) {
+  const { n, x0 } = model; let st = seed >>> 0; const rnd = () => { st = (st * 1664525 + 1013904223) >>> 0; return st / 4294967296; };
+  const gauss = () => { let u = 0; let v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const lo = x0.map((v) => (model.nonneg ? 0 : v - 10 * Math.max(1, Math.abs(v)))); const hi = x0.map((v) => v + 10 * Math.max(1, Math.abs(v)));
+  for (const b of model.bounds || []) { if (b.lo != null) lo[b.j] = Math.max(lo[b.j], b.lo); if (b.hi != null) hi[b.j] = Math.min(hi[b.j], b.hi); }
+  for (const j of model.bins || []) { lo[j] = 0; hi[j] = 1; }
+  const isInt = new Set(ints); const fix = (x) => x.map((v, j) => { let y = Math.min(hi[j], Math.max(lo[j], v)); if (isInt.has(j)) y = Math.round(y); return y; });
+  const sign = model.sense === 'min' ? 1 : model.sense === 'max' ? -1 : 0;
+  const viol = (e) => { let v = 0; for (const c of e.cs) for (let t = 0; t < c.l.length; t++) { const d = c.l[t] - c.r[t]; if (c.op === '<=' && d > 1e-9) v += d; else if (c.op === '>=' && d < -1e-9) v -= d; else if (c.op === '=' && Math.abs(d) > 1e-9) v += Math.abs(d); } return v; };
+  const score = (x) => { const e = evalAll(x); if (typeof e.o !== 'number' || !Number.isFinite(e.o)) return { f: Infinity, v: Infinity, x }; const f = model.sense === 'value' ? Math.abs(e.o - model.target) : sign * e.o; return { f, v: viol(e), x }; };
+  const better = (a, b) => (a.v < 1e-7 && b.v < 1e-7 ? a.f < b.f : a.v < b.v); // πρώτα εφικτότητα, μετά στόχος
+  let P = [score(fix([...x0]))]; while (P.length < pop) P.push(score(fix(x0.map((_, j) => lo[j] + rnd() * (hi[j] - lo[j])))));
+  let best = P.reduce((a, b) => (better(b, a) ? b : a)); let stall = 0;
+  for (let g = 0; g < gens && stall < 80; g++) {
+    const sigma = 0.15 * Math.pow(0.995, g); const next = [best];
+    const pick = () => { const a = P[Math.floor(rnd() * P.length)]; const b = P[Math.floor(rnd() * P.length)]; return better(a, b) ? a : b; };
+    while (next.length < pop) {
+      const a = pick(); const b = pick(); const w = rnd();
+      const child = a.x.map((v, j) => { let y = rnd() < 0.5 ? v * w + b.x[j] * (1 - w) : (rnd() < 0.5 ? v : b.x[j]); if (rnd() < 0.3) y += gauss() * sigma * (hi[j] - lo[j] || 1); return y; });
+      next.push(score(fix(child)));
+    }
+    P = next; const nb = P.reduce((a, b) => (better(b, a) ? b : a)); if (better(nb, best) && (best.v - nb.v > 1e-9 || best.f - nb.f > 1e-9 * (1 + Math.abs(best.f)))) { best = nb; stall = 0; } else stall++;
+  }
+  // τοπική βελτίωση (συντεταγμένες) γύρω από τη λύση
+  let step = 0.01; for (let k = 0; k < 60 && step > 1e-6; k++) { let imp = false; for (let j = 0; j < n; j++) for (const d of [1, -1]) { const x = [...best.x]; x[j] += d * step * (hi[j] - lo[j] || 1); const c = score(fix(x)); if (better(c, best)) { best = c; imp = true; } } if (!imp) step /= 2; }
+  const ok = best.v < 1e-6;
+  return { status: ok ? 'optimal' : 'infeasible', x: best.x, linear: false, evo: true, local: true, message: ok ? null : 'Η εξελικτική μέθοδος δεν βρήκε εφικτή λύση.' };
 }
