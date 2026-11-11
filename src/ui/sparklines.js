@@ -1,4 +1,5 @@
 // Γραφήματα σε κελιά (sparklines): γραμμή, στήλη, κέρδος/ζημία.
+import { denied } from './guard.js';
 import { S, sheet, lastRange, toast, commands } from './state.js';
 import { render, onPaneDraw } from './grid.js';
 import { dialog } from './dialogs.js';
@@ -10,6 +11,7 @@ const NAMES = { line: 'Γραμμή', column: 'Στήλη', stacked: 'Κέρδο
 const parseRef = (t) => { const m = /^=?(?:'((?:[^']|'')+)'|([^!]+))!(.+)$/.exec(String(t).trim()); let si = S.si; let ref = String(t).trim().replace(/^=/, ''); if (m) { si = S.wb.sheetIndex((m[1] || m[2]).replace(/''/g, "'")); ref = m[3]; } const g = parseRange(ref.replace(/\$/g, '').toUpperCase()); return si >= 0 && g ? { si, g } : null; };
 
 export async function sparklineDialog(type) {
+  if (denied('objects')) return;
   const g0 = lastRange(); const sh = sheet();
   // αν η επιλογή περιέχει αριθμούς, είναι τα δεδομένα· η θέση προτείνεται δίπλα
   const hasData = (() => { for (let r = g0.r1; r <= g0.r2; r++) for (let c = g0.c1; c <= g0.c2; c++) if (typeof S.wb.getValue(S.si, r, c) === 'number') return true; return false; })();

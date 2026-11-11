@@ -61,6 +61,12 @@ fn system_font(name: String) -> Result<Response, String> {
     Err("Δεν βρέθηκε".into())
 }
 
+/// Όνομα χρήστη των Windows (προεπιλεγμένος συντάκτης σχολίων).
+#[tauri::command]
+fn user_name() -> String {
+    std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default()
+}
+
 /// Το πρώτο όρισμα της γραμμής εντολών που είναι υπαρκτό αρχείο.
 fn file_arg<I: IntoIterator<Item = String>>(args: I) -> Option<String> {
     args.into_iter().skip(1).find(|a| !a.starts_with('-') && std::path::Path::new(a).is_file())
@@ -86,7 +92,9 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, system_font])
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, system_font, user_name])
         .run(tauri::generate_context!())
         .expect("σφάλμα κατά την εκκίνηση του XLS");
 }

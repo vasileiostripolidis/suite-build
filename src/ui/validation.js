@@ -1,4 +1,5 @@
 // Επικύρωση δεδομένων: παράθυρο ρυθμίσεων, έλεγχος κατά την καταχώριση, αναπτυσσόμενες λίστες, μήνυμα εισαγωγής, κύκλωση μη έγκυρων.
+import { isProtected } from './guard.js';
 import { S, $, sheet, lastRange, toast, on, emit, commands } from './state.js';
 import { render, onPaneDraw, cellRect } from './grid.js';
 import { startEdit } from './editor.js';
@@ -36,6 +37,7 @@ function formulaToInput(f, type) {
 
 /* ---------- παράθυρο ---------- */
 export async function validationDialog() {
+  if (isProtected() && (toast('Η επικύρωση δεδομένων δεν αλλάζει σε προστατευμένο φύλλο.'), true)) return;
   const sh = sheet(); const cur = ruleAt(sh, S.sel.r, S.sel.c);
   // αν η επιλογή έχει διαφορετικούς κανόνες, ρωτάμε όπως το Excel
   const differs = sh.validations.some((v) => v !== cur && v.ranges.some((g) => S.sel.ranges.some((s) => !(g.r2 < s.r1 || g.r1 > s.r2 || g.c2 < s.c1 || g.c1 > s.c2))));

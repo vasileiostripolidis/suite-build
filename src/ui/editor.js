@@ -9,6 +9,7 @@ import { tokenize, parse, ParseError } from '../engine/parser.js';
 import { listRefs, cycleAbs, offsetRefs } from '../engine/refedit.js';
 import { FN, CATS } from './fninfo.js';
 import { pivotAt } from '../core/pivot.js';
+import { cellLocked } from '../core/protect.js';
 
 const COLORS = ['#3b6fd8', '#d6453d', '#8c4fc4', '#1e9b5a', '#d98a1c', '#c2397a', '#2a9fae'];
 let inp; let fx; let ac; let tip;
@@ -21,7 +22,7 @@ const input = () => (S.editing?.origin === 'fx' ? fx : inp);
 export function startEdit({ replace = false, text = null, origin = 'cell', caret = null } = {}) {
   if (S.editing) return;
   const r = S.sel.r; const c = S.sel.c; const sh = sheet();
-  if (isLocked(r, c)) { toast('Το κελί είναι κλειδωμένο (προστασία φύλλου).'); return; }
+  if (S.wb.sheets[S.si].props.protection?.on && cellLocked(S.wb, sheet(), r, c)) { toast('Το κελί που προσπαθείτε να αλλάξετε βρίσκεται σε προστατευμένο φύλλο. Για αλλαγές, καταργήστε την προστασία (Αναθεώρηση → Κατάργηση προστασίας φύλλου).', 4500); return; }
   if (pivotAt(S.wb, S.si, r, c)) { toast('Δεν μπορείτε να αλλάξετε αυτό το τμήμα ενός συγκεντρωτικού πίνακα.'); return; }
   const initial = text != null ? text : replace ? '' : S.wb.getInput(S.si, r, c);
   S.editing = { r, c, si: S.si, origin, mode: replace ? 'enter' : 'edit', orig: S.wb.getInput(S.si, r, c), point: null };

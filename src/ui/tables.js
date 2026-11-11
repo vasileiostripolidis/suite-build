@@ -1,5 +1,6 @@
 // Πίνακες (Μορφοποίηση ως πίνακα / Εισαγωγή → Πίνακας): στυλ, επιλογές, γραμμή συνόλων, αυτόματη επέκταση,
 // υπολογιζόμενες στήλες, καρτέλα «Σχεδίαση πίνακα».
+import { denied } from './guard.js';
 import { S, $, $$, sheet, lastRange, toast, on, emit, commands } from './state.js';
 import { currentRegion, dataChanged, selectRange } from './sel.js';
 import { render, invalidateGeom, setUnderLayer, onPaneDraw } from './grid.js';
@@ -78,6 +79,7 @@ export function validTableName(n, self) {
   return null;
 }
 export async function createTable(style = 'TableStyleMedium2') {
+  if (denied('formatCells')) return;
   if (tableAt(S.si, S.sel.r, S.sel.c)) { const t = tableAt(S.si, S.sel.r, S.sel.c); S.doc.change('Στυλ πίνακα', () => { S.doc.capturePart(S.si, 'tables'); S.wb.tables.find((x) => x.name === t.name).style = style; }, snapSel()); return done(); }
   const g0 = lastRange(); const multi = g0.r2 > g0.r1 || g0.c2 > g0.c1;
   let g = multi ? { ...g0 } : currentRegion(S.sel.r, S.sel.c);

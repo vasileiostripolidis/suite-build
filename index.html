@@ -32,7 +32,9 @@
     <button class="tab" data-tab="pageLayout">Διάταξη σελίδας</button>
     <button class="tab" data-tab="formulas">Τύποι</button>
     <button class="tab" data-tab="data">Δεδομένα</button>
+    <button class="tab" data-tab="review">Αναθεώρηση</button>
     <button class="tab" data-tab="view">Προβολή</button>
+    <button class="tab" data-tab="developer">Προγραμματιστής</button>
     <button class="tab ctx" data-tab="tableDesign" hidden>Σχεδίαση πίνακα</button>
     <button class="tab ctx" data-tab="chartDesign" hidden>Γράφημα</button>
     <button class="tab ctx" data-tab="pivotAnalyze" hidden>Ανάλυση συγκεντρωτικού πίνακα</button>
@@ -253,6 +255,51 @@
           <button class="btn" data-cmd="calcNow" title="Υπολογισμός τώρα (F9)"><i data-lucide="calculator"></i> Υπολογισμός τώρα</button>
         </div>
         <div class="glabel">Υπολογισμός</div>
+      </div>
+    </div>
+    <!-- Αναθεώρηση -->
+    <div class="panel" data-panel="review" hidden>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="newComment" title="Νέο σχόλιο (Ctrl+Shift+F2)"><i data-lucide="message-square-plus"></i><span>Νέο<br />σχόλιο</span></button>
+          <div class="col">
+            <button class="btn" data-cmd="deleteComment"><i data-lucide="message-square-x"></i> Διαγραφή</button>
+            <button class="btn" data-cmd="prevComment"><i data-lucide="chevron-up"></i> Προηγούμενο</button>
+            <button class="btn" data-cmd="nextComment"><i data-lucide="chevron-down"></i> Επόμενο</button>
+          </div>
+          <button class="big" id="revShowAll" data-cmd="showAllComments"><i data-lucide="messages-square"></i><span>Εμφάνιση<br />σχολίων</span></button>
+        </div>
+        <div class="glabel">Σχόλια</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <button class="btn" data-cmd="newNote" title="Νέα σημείωση (Shift+F2)"><i data-lucide="sticky-note"></i> Νέα σημείωση</button>
+          <button class="btn" data-cmd="toggleNote"><i data-lucide="eye"></i> Εμφάνιση/απόκρυψη σημείωσης</button>
+          <button class="btn" data-cmd="convertNotes"><i data-lucide="messages-square"></i> Μετατροπή σε σχόλια</button>
+        </div>
+        <div class="glabel">Σημειώσεις</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" id="revProtSheet" data-cmd="protectSheet"><i data-lucide="lock"></i><span>Προστασία<br />φύλλου</span></button>
+          <button class="big" id="revProtBook" data-cmd="protectWorkbook"><i data-lucide="book-lock"></i><span>Προστασία<br />βιβλίου</span></button>
+          <div class="col">
+            <button class="btn" data-cmd="toggleLock"><i data-lucide="lock-open"></i> Κλείδωμα κελιού</button>
+            <button class="btn" data-cmd="encryptFile"><i data-lucide="key-round"></i> Κρυπτογράφηση με κωδικό</button>
+          </div>
+        </div>
+        <div class="glabel">Προστασία</div>
+      </div>
+    </div>
+    <!-- Προγραμματιστής -->
+    <div class="panel" data-panel="developer" hidden>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="vbaEditor" title="Visual Basic (Alt+F11)"><i data-lucide="square-code"></i><span>Visual<br />Basic</span></button>
+          <button class="big" data-cmd="macros" title="Μακροεντολές (Alt+F8)"><i data-lucide="list-video"></i><span>Μακρο-<br />εντολές</span></button>
+          <button class="big" data-cmd="macroSecurity"><i data-lucide="shield-alert"></i><span>Ασφάλεια<br />μακροεντολών</span></button>
+        </div>
+        <div class="glabel">Κώδικας</div>
       </div>
     </div>
     <!-- Προβολή -->
@@ -486,6 +533,7 @@
   </footer>
   <footer class="statusbar">
     <span id="stMode">Έτοιμο</span>
+    <span id="stProt"></span>
     <span class="grow"></span>
     <span id="stAgg"></span>
     <span class="zoom">

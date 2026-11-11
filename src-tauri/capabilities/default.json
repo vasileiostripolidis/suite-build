@@ -19,6 +19,8 @@
     "dialog:allow-message",
     "core:window:allow-destroy",
     "core:event:allow-listen",
-    "core:window:allow-set-focus"
+    "core:window:allow-set-focus",
+    "updater:default",
+    "process:allow-restart"
   ]
 }

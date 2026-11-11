@@ -1,5 +1,6 @@
 // Αναλυτές (slicers): πλαίσια με κουμπιά που φιλτράρουν συγκεντρωτικό πίνακα ή πίνακα (Excel table).
 // Μοντέλο (sh.slicers): { id, caption, kind:'pivot'|'table', pivot: id συγκεντρωτικού | table: όνομα πίνακα, field, anchor:{r,c,dx,dy}, w, h, cols, multi }
+import { denied } from './guard.js';
 import { S, $, sheet, toast, on, commands } from './state.js';
 import { render, onAfterDraw, cellRect, hit, view } from './grid.js';
 import { dialog } from './dialogs.js';
@@ -135,6 +136,7 @@ async function settings() {
   if (r) update('Ρυθμίσεις αναλυτή', (y) => { y.caption = r.cap.trim() || undefined; y.cols = Math.max(1, Math.min(20, +r.cols || 1)); y.multi = r.multi || undefined; });
 }
 export async function insertSlicer() {
+  if (denied('objects')) return;
   const pv = pivotAt(S.wb, S.si, S.sel.r, S.sel.c);
   const t = pv ? null : S.wb.tables.find((x) => x.sheet === S.si && S.sel.r >= x.r1 && S.sel.r <= x.r2 && S.sel.c >= x.c1 && S.sel.c <= x.c2);
   if (!pv && !t) { toast('Επιλέξτε ένα κελί μέσα σε συγκεντρωτικό πίνακα ή πίνακα για να εισαγάγετε αναλυτή.'); return; }

@@ -30,6 +30,11 @@ import './ui/whatif.js';
 import { initChartTab } from './ui/charts.js';
 import { initPivotTab } from './ui/pivots.js';
 import { initPageLayoutTab, printPage } from './ui/pagelayout.js';
+import './ui/comments.js';
+import './ui/review.js';
+import './ui/macros.js';
+import { scheduleUpdates, checkForUpdates, getUpdateSettings, setUpdateSettings } from './ui/updates.js';
+import { version as APP_VERSION } from '../package.json';
 import './ui/slicers.js';
 import './ui/sparklines.js';
 import { CFEngine } from './engine/cf.js';
@@ -209,12 +214,20 @@ function openBackstage(start = 'open') {
       const lossy = S.wb.props.lossy || [];
       body.innerHTML = `<h2>Πληροφορίες</h2><div class="bs-card"><h3>${escH($('#docName').textContent)}</h3>${S.file?.path ? `Θέση: ${escH(S.file.path)}<br>` : S.file ? `Αρχείο: ${escH(S.file.name)}<br>` : 'Δεν έχει αποθηκευτεί ακόμα σε αρχείο.<br>'}Φύλλα: ${S.wb.sheets.length} · Κελιά με περιεχόμενο: ${S.wb.sheets.reduce((s, x) => s + x.cells.size, 0).toLocaleString('el-GR')}</div>
         ${lossy.length ? `<div class="bs-card"><h3>Στοιχεία που δεν υποστηρίζονται ακόμα</h3><ul style="margin:0;padding-left:18px">${lossy.map((x) => `<li>${escH(x)}</li>`).join('')}</ul>Αν αποθηκεύσεις πάνω στο αρχικό αρχείο, αυτά θα χαθούν· γι' αυτό σου ζητείται επιβεβαίωση.</div>` : ''}
+        <div class="bs-card"><h3>Προστασία βιβλίου εργασίας</h3>${F.filePassword() ? '🔒 Απαιτείται κωδικός πρόσβασης για το άνοιγμα αυτού του βιβλίου.<br>' : ''}${S.wb.props.protection?.structure ? '🔒 Η δομή του βιβλίου είναι προστατευμένη.<br>' : ''}${S.wb.sheets.some((x) => x.props.protection?.on) ? `🔒 Προστατευμένα φύλλα: ${S.wb.sheets.filter((x) => x.props.protection?.on).map((x) => escH(x.name)).join(', ')}<br>` : ''}<br><button class="pbtn" data-act="encrypt">Κρυπτογράφηση με κωδικό πρόσβασης…</button> <button class="pbtn" data-act="protSheet">Προστασία τρέχοντος φύλλου…</button> <button class="pbtn" data-act="protBook">Προστασία δομής βιβλίου…</button></div>
         <div class="bs-card"><h3>Ανάκτηση</h3>Η εργασία σου κρατείται αυτόματα σε αυτόν τον υπολογιστή και επανέρχεται αν το XLS κλείσει απρόσμενα.</div>`;
     } else if (k === 'print' || k === 'pdf') { printPage(body, k); return;
-    } else if (k === 'about') body.innerHTML = `<h2>Σχετικά</h2><div class="bs-card"><img src="/logo.png" width="64" style="float:right"><h3>XLS</h3>Υπολογιστικό φύλλο χωρίς σύνδεση στο διαδίκτυο.<br>Μηχανή υπολογισμού με ${new Set(S.wb.functions.values()).size} συναρτήσεις.</div>`;
+    } else if (k === 'options') {
+      const u = getUpdateSettings(); let user = ''; try { user = localStorage.getItem('xls.user') || ''; } catch { /* */ }
+      body.innerHTML = `<h2>Επιλογές</h2><div class="bs-card"><h3>Γενικά</h3><label class="fld">Όνομα χρήστη (για σχόλια και σημειώσεις)<input id="optUser" value="${escH(user)}" placeholder="${escH(S.osUser || 'Χρήστης')}" style="width:280px"></label></div>
+        <div class="bs-card"><h3>Κέντρο αξιοπιστίας</h3>Οι μακροεντολές είναι απενεργοποιημένες από προεπιλογή και εκτελούνται χωρίς πρόσβαση στο σύστημα.<br><br><button class="pbtn" data-act="macroSec">Ρυθμίσεις μακροεντολών…</button></div>
+        <div class="bs-card"><h3>Ενημερώσεις</h3>Έκδοση ${APP_VERSION}<br><br><label class="fld">Έλεγχος για ενημερώσεις<select id="optFreq">${[['launch', 'Σε κάθε εκκίνηση'], ['daily', 'Καθημερινά'], ['weekly', 'Κάθε εβδομάδα'], ['monthly', 'Κάθε μήνα'], ['manual', 'Ποτέ (μόνο χειροκίνητα)']].map(([v, l]) => `<option value="${v}"${u.freq === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label><label class="rad"><input type="checkbox" id="optAuto"${u.auto ? ' checked' : ''}> Αυτόματη λήψη των ενημερώσεων</label><br><button class="pbtn" data-act="checkUpd">Έλεγχος τώρα</button></div>`;
+      body.querySelector('#optUser').onchange = (e) => { try { localStorage.setItem('xls.user', e.target.value.trim()); } catch { /* */ } };
+      body.querySelector('#optFreq').onchange = (e) => setUpdateSettings({ freq: e.target.value }); body.querySelector('#optAuto').onchange = (e) => setUpdateSettings({ auto: e.target.checked });
+    } else if (k === 'about') body.innerHTML = `<h2>Σχετικά</h2><div class="bs-card"><img src="/logo.png" width="64" style="float:right"><h3>XLS ${APP_VERSION}</h3>Υπολογιστικό φύλλο χωρίς σύνδεση στο διαδίκτυο.<br>Μηχανή υπολογισμού με ${new Set(S.wb.functions.values()).size} συναρτήσεις.</div>`;
     icons(body);
   };
-  bs.innerHTML = `<div class="bs-nav"><button data-k="back"><i data-lucide="arrow-left"></i> Επιστροφή</button><div class="bs-sep"></div><button data-k="new"><i data-lucide="file-plus"></i> Νέο</button><button data-k="open"><i data-lucide="folder-open"></i> Άνοιγμα</button><button data-k="info"><i data-lucide="info"></i> Πληροφορίες</button><div class="bs-sep"></div><button data-k="save"><i data-lucide="save"></i> Αποθήκευση</button><button data-k="saveas"><i data-lucide="save-all"></i> Αποθήκευση ως</button><button data-k="print"><i data-lucide="printer"></i> Εκτύπωση</button><button data-k="pdf"><i data-lucide="file-down"></i> Εξαγωγή σε PDF</button><div class="bs-sep"></div><button data-k="about"><i data-lucide="badge-info"></i> Σχετικά</button></div><div class="bs-body"></div>`;
+  bs.innerHTML = `<div class="bs-nav"><button data-k="back"><i data-lucide="arrow-left"></i> Επιστροφή</button><div class="bs-sep"></div><button data-k="new"><i data-lucide="file-plus"></i> Νέο</button><button data-k="open"><i data-lucide="folder-open"></i> Άνοιγμα</button><button data-k="info"><i data-lucide="info"></i> Πληροφορίες</button><div class="bs-sep"></div><button data-k="save"><i data-lucide="save"></i> Αποθήκευση</button><button data-k="saveas"><i data-lucide="save-all"></i> Αποθήκευση ως</button><button data-k="print"><i data-lucide="printer"></i> Εκτύπωση</button><button data-k="pdf"><i data-lucide="file-down"></i> Εξαγωγή σε PDF</button><div class="bs-sep"></div><button data-k="options"><i data-lucide="settings"></i> Επιλογές</button><button data-k="about"><i data-lucide="badge-info"></i> Σχετικά</button></div><div class="bs-body"></div>`;
   icons(bs); page(start);
   bs.querySelector('.bs-nav').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k;
@@ -227,6 +240,11 @@ function openBackstage(start = 'open') {
     const b = e.target.closest('[data-act],[data-path]'); if (!b) return;
     if (b.dataset.path) { if (!(await F.confirmDiscard())) return; closeBackstage(); return F.openPath(b.dataset.path); }
     if (b.dataset.act === 'browse') { closeBackstage(); return F.openDialog(); }
+    if (b.dataset.act === 'macroSec') return commands.macroSecurity();
+    if (b.dataset.act === 'checkUpd') return checkForUpdates(true);
+    if (b.dataset.act === 'encrypt') return commands.encryptFile();
+    if (b.dataset.act === 'protSheet') { closeBackstage(); return commands.protectSheet(); }
+    if (b.dataset.act === 'protBook') { closeBackstage(); return commands.protectWorkbook(); }
     if (b.dataset.act === 'saveas') { const f = bs.querySelector('input[name="bsFmt"]:checked')?.value; closeBackstage(); return F.saveAs(f); }
   });
 }
@@ -266,8 +284,8 @@ async function boot() {
   const saved = await loadSaved();
   let wb; if (saved?.sheets?.length) { try { wb = workbookFromJSON(saved); if (saved.title) $('#docName').textContent = saved.title; S.file = saved.file || null; S.dirty = !!saved.dirty; } catch (e) { console.warn('ανάκτηση', e); wb = null; } }
   attach(wb || newWorkbook());
-  icons(); initGrid(); initEditor(); initMouse(); initKeys(); initSheets(); initRibbon(); initWindow(); initFileKeys(); initTableTab(); initChartTab(); initPivotTab(); initPageLayoutTab();
-  F.initFiles({ attach: (w, title) => replaceBook(w, title), after: () => {}, title: refreshTitle, rename: (t) => { $('#docName').textContent = t; refreshTitle(); scheduleSave(); } });
+  icons(); initGrid(); initEditor(); initMouse(); initKeys(); initSheets(); initRibbon(); initWindow(); initFileKeys(); initTableTab(); initChartTab(); initPivotTab(); initPageLayoutTab(); scheduleUpdates(); if (window.__TAURI_INTERNALS__) import('@tauri-apps/api/core').then(({ invoke }) => invoke('user_name')).then((n) => { S.osUser = n || ''; }).catch(() => {});
+  F.initFiles({ attach: (w, title) => replaceBook(w, title), after: () => emit('fileOpened'), title: refreshTitle, rename: (t) => { $('#docName').textContent = t; refreshTitle(); scheduleSave(); } });
   boot2(); refreshTitle();
   if (saved?.sheets?.length && S.dirty) toast('Η εργασία σου επανήλθε από την αυτόματη ανάκτηση.', 3500);
   window.__xls = { S, commands, activateSheet, selectCell, startEdit, closeMenus, MAX_ROWS, MAX_COLS, cellRect, view, files: F };

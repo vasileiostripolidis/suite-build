@@ -60,7 +60,7 @@ const bs = await p.evaluate(() => [...document.querySelectorAll('.bs-nav button'
 ok('Αρχείο: Νέο / Άνοιγμα / Αποθήκευση / Αποθήκευση ως', ['Νέο', 'Άνοιγμα', 'Αποθήκευση', 'Αποθήκευση ως'].every((x) => bs.includes(x)), bs.join(', '));
 await p.evaluate(() => [...document.querySelectorAll('.bs-nav button')].find((b) => b.dataset.k === 'saveas').click()); await wait(150);
 const fmts = await p.evaluate(() => document.querySelectorAll('input[name=bsFmt]').length);
-ok('σελίδα μορφών αποθήκευσης', fmts === 5, String(fmts));
+ok('σελίδα μορφών αποθήκευσης', fmts === 6, String(fmts));
 await p.evaluate(() => document.querySelector('input[name=bsFmt][value=ods]').click()); await p.evaluate(() => document.querySelector('[data-act=saveas]').click()); await wait(300);
 await p.evaluate(() => document.querySelector('dialog[open] button.primary').click()); await wait(1200);
 ok('λήψη .ods', readdirSync(DL).includes('greek.ods'), readdirSync(DL).join());

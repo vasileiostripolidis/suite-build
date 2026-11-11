@@ -1,4 +1,6 @@
 // Καρτέλες φύλλων: εναλλαγή, προσθήκη, μετονομασία (διπλό κλικ), διαγραφή, μετακίνηση με σύρσιμο, απόκρυψη.
+
+import { structureDenied } from './guard.js';
 import { S, $, commands, toast, emit } from './state.js';
 import { showMenu } from './menus.js';
 import { selectCell, setSelection } from './sel.js';
@@ -24,11 +26,13 @@ export function activateSheet(si) {
   renderTabs(); emit('sheetChanged'); render();
 }
 export function addSheet() {
+  if (structureDenied()) return;
   const name = S.wb.nextSheetName();
   S.doc.structural('Νέο φύλλο', () => S.wb.addSheet(name, S.si + 1));
   S.si = -1; activateSheet(S.wb.sheetIndex(name)); renderTabs();
 }
 export async function deleteSheet(si = S.si) {
+  if (structureDenied()) return;
   if (S.wb.sheets.filter((s) => !s.hidden).length <= 1) return toast('Ένα βιβλίο εργασίας πρέπει να περιέχει τουλάχιστον ένα ορατό φύλλο.');
   const sh = S.wb.sheets[si];
   if (sh.cells.size) { const { dialog } = await import('./dialogs.js'); const ok = await dialog({ title: 'Διαγραφή φύλλου', body: `<div style="color:var(--text)">Το φύλλο «${esc(sh.name)}» θα διαγραφεί. Μπορείς να το επαναφέρεις με Αναίρεση (Ctrl+Z).</div>`, ok: 'Διαγραφή' }); if (!ok) return; }
@@ -36,6 +40,7 @@ export async function deleteSheet(si = S.si) {
   S.si = -1; activateSheet(Math.min(si, S.wb.sheets.length - 1)); renderTabs();
 }
 export function renameSheet(si = S.si) {
+  if (structureDenied()) return;
   const btn = $(`#sheetTabs [data-si="${si}"]`); if (!btn) return;
   const old = S.wb.sheets[si].name; btn.innerHTML = `<input value="${esc(old)}" maxlength="31">`; const inp = btn.querySelector('input'); inp.focus(); inp.select();
   let done = false;
@@ -48,6 +53,7 @@ export function renameSheet(si = S.si) {
   inp.addEventListener('blur', () => finish(true)); inp.addEventListener('mousedown', (e) => e.stopPropagation());
 }
 function moveSheet(from, to) {
+  if (structureDenied()) return;
   if (from === to) return; const name = S.wb.sheets[S.si].name;
   S.doc.structural('Μετακίνηση φύλλου', () => S.wb.moveSheet(from, to > from ? to - 1 : to));
   S.si = S.wb.sheetIndex(name); renderTabs();
@@ -62,8 +68,8 @@ export function initSheets() {
     showMenu(e.clientX, e.clientY - 10, [
       { label: 'Εισαγωγή φύλλου', icon: 'file-plus', fn: addSheet }, { label: 'Διαγραφή', icon: 'trash-2', fn: () => deleteSheet(si) }, { label: 'Μετονομασία', icon: 'pencil', fn: () => renameSheet(si) },
       { label: 'Δημιουργία αντιγράφου', icon: 'copy', fn: () => copySheet(si) }, '-',
-      { header: 'Χρώμα καρτέλας' }, { palette: true, none: 'Χωρίς χρώμα', onPick: (c) => { S.doc.structural('Χρώμα καρτέλας', () => { S.wb.sheets[si].props.tabColor = c || undefined; }); renderTabs(); } }, '-',
-      { label: 'Απόκρυψη', icon: 'eye-off', fn: () => hideSheet(si) }, ...hidden.map(([s, i]) => ({ label: `Επανεμφάνιση: ${esc(s.name)}`, icon: 'eye', fn: () => { S.doc.structural('Επανεμφάνιση φύλλου', () => { S.wb.sheets[i].hidden = false; }); renderTabs(); } })),
+      { header: 'Χρώμα καρτέλας' }, { palette: true, none: 'Χωρίς χρώμα', onPick: (c) => { if (structureDenied()) return; S.doc.structural('Χρώμα καρτέλας', () => { S.wb.sheets[si].props.tabColor = c || undefined; }); renderTabs(); } }, '-',
+      { label: 'Απόκρυψη', icon: 'eye-off', fn: () => hideSheet(si) }, ...hidden.map(([s, i]) => ({ label: `Επανεμφάνιση: ${esc(s.name)}`, icon: 'eye', fn: () => { if (structureDenied()) return; S.doc.structural('Επανεμφάνιση φύλλου', () => { S.wb.sheets[i].hidden = false; }); renderTabs(); } })),
     ]);
   });
   // σύρσιμο για αλλαγή σειράς
@@ -76,7 +82,7 @@ export function initSheets() {
   renderTabs();
 }
 function step(d) { let i = S.si; do { i += d; } while (i >= 0 && i < S.wb.sheets.length && S.wb.sheets[i].hidden); if (i >= 0 && i < S.wb.sheets.length) activateSheet(i); }
-function hideSheet(si) { if (S.wb.sheets.filter((s) => !s.hidden).length <= 1) return toast('Πρέπει να μείνει τουλάχιστον ένα ορατό φύλλο.'); S.doc.structural('Απόκρυψη φύλλου', () => { S.wb.sheets[si].hidden = true; }); step(1); if (S.wb.sheets[S.si].hidden) step(-1); renderTabs(); }
+function hideSheet(si) { if (structureDenied()) return; if (S.wb.sheets.filter((s) => !s.hidden).length <= 1) return toast('Πρέπει να μείνει τουλάχιστον ένα ορατό φύλλο.'); S.doc.structural('Απόκρυψη φύλλου', () => { S.wb.sheets[si].hidden = true; }); step(1); if (S.wb.sheets[S.si].hidden) step(-1); renderTabs(); }
 async function copySheet(si) {
   const { sheetToJSON, loadSheet } = await import('../core/serialize.js');
   const src = S.wb.sheets[si]; let n = 2; let name; do { name = `${src.name} (${n++})`; } while (S.wb.sheetIndex(name) >= 0);

@@ -12,6 +12,7 @@ const stem = (n) => baseName(n).replace(/\.[^.]+$/, '');
 /** Μορφές αποθήκευσης. Η .xls διαβάζεται μόνο (όπως και στο Excel, η σύγχρονη μορφή είναι η .xlsx). */
 export const SAVE_FORMATS = [
   { id: 'xlsx', ext: 'xlsx', label: 'Βιβλίο εργασίας Excel (.xlsx)' },
+  { id: 'xlsm', ext: 'xlsm', label: 'Βιβλίο εργασίας Excel με δυνατότητα μακροεντολών (.xlsm)' },
   { id: 'ods', ext: 'ods', label: 'Υπολογιστικό φύλλο OpenDocument (.ods)' },
   { id: 'csv', ext: 'csv', label: 'CSV UTF-8, διαχωρισμός με κόμμα (.csv)', sep: ',' },
   { id: 'csv-semi', ext: 'csv', label: 'CSV UTF-8, διαχωρισμός με ελληνικό ερωτηματικό «;» (.csv)', sep: ';', decimalComma: true },
@@ -46,7 +47,7 @@ export async function parseFile(bytes, name) {
   if (isZip) {
     const txt = new TextDecoder().decode(bytes.subarray(30, 120));
     if (ext === 'ods' || /mimetypeapplication\/vnd\.oasis/.test(txt)) { const { readODS } = await import('../io/ods.js'); return { ...readODS(bytes), format: 'ods' }; }
-    const { readXLSX } = await import('../io/xlsx.js'); return { ...readXLSX(bytes), format: 'xlsx' };
+    const { readXLSX } = await import('../io/xlsx.js'); const r = readXLSX(bytes); return { ...r, format: r.wb.vba && ext !== 'xlsx' ? 'xlsm' : 'xlsx' };
   }
   if (isCfb) { const { readXLS } = await import('../io/xls.js'); return { ...readXLS(bytes), format: 'xls' }; }
   if (['xlsx', 'xlsm', 'xls', 'ods'].includes(ext)) throw new Error('Το αρχείο είναι κατεστραμμένο ή δεν είναι υπολογιστικό φύλλο.');
@@ -57,7 +58,7 @@ export async function parseFile(bytes, name) {
 /** βιβλίο → bytes στη μορφή που ζητήθηκε */
 export async function serialize(wb, fmtId, si) {
   const f = SAVE_FORMATS.find((x) => x.id === fmtId) || SAVE_FORMATS[0];
-  if (f.id === 'xlsx') { const { writeXLSX } = await import('../io/xlsx.js'); return writeXLSX(wb, { title: stem(S.file?.name || '') }); }
+  if (f.id === 'xlsx' || f.id === 'xlsm') { const { writeXLSX } = await import('../io/xlsx.js'); return writeXLSX(wb, { title: stem(S.file?.name || ''), macros: f.id === 'xlsm' }); }
   if (f.id === 'ods') { const { writeODS } = await import('../io/ods.js'); return writeODS(wb); }
   const { writeCSV } = await import('../io/csv.js'); return writeCSV(wb, si, { sep: f.sep, decimalComma: !!f.decimalComma });
 }
@@ -124,11 +125,28 @@ export async function openPath(path, { startup } = {}) {
   let bytes; try { bytes = await readPath(path); } catch (e) { removeRecent(path); toast(String(e.message || e)); return false; }
   return openBytes(bytes, baseName(path), path, { startup });
 }
+/* ---------- κωδικός αρχείου (μόνο στη μνήμη, δεν αποθηκεύεται πουθενά) ---------- */
+const passwords = new WeakMap();
+export const filePassword = () => (S.wb ? passwords.get(S.wb) || null : null);
+export function setFilePassword(pw) { if (S.wb) { if (pw) passwords.set(S.wb, pw); else passwords.delete(S.wb); } }
+/** Αρχείο με κωδικό: ζητά τον κωδικό (με επανάληψη) και επιστρέφει { bytes, password } ή null. */
+async function unlock(bytes, name) {
+  const E = await import('../io/encrypt.js'); if (!E.isEncrypted(bytes)) return { bytes, password: null };
+  let msg = '';
+  for (;;) {
+    const r = await dialog({ title: 'Κωδικός πρόσβασης', body: `<p style="max-width:380px">Το «${esc(name)}» προστατεύεται με κωδικό.</p>${msg ? `<p style="color:#c00">${msg}</p>` : ''}<label>Κωδικός πρόσβασης:<input type="password" name="pw" autocomplete="off" style="width:260px"></label>` });
+    if (!r) return null;
+    try { await new Promise((res) => setTimeout(res, 20)); return { bytes: E.decryptOffice(bytes, r.pw), password: r.pw }; }
+    catch (e) { if (e.password) { msg = 'Ο κωδικός πρόσβασης δεν είναι σωστός. Το Excel/XLS κάνει διάκριση πεζών-κεφαλαίων.'; continue; } throw e; }
+  }
+}
 export async function openBytes(bytes, name, path) {
   const busy = toastBusy(`Άνοιγμα «${name}»…`);
   try {
     await new Promise((r) => setTimeout(r, 30)); // να εμφανιστεί η ένδειξη πριν από μεγάλα αρχεία
+    const un = await unlock(bytes, name); if (!un) { busy(); return false; } bytes = un.bytes;
     const { wb, warnings = [], format, info } = await parseFile(bytes, name);
+    if (un.password) passwords.set(wb, un.password);
     if (!wb.props.lossy && warnings.length) wb.props.lossy = warnings.filter((w) => !/σύστημα ημερομηνιών|κρατήθηκαν οι τιμές/.test(w));
     const readOnlyFmt = format === 'xls';
     S.file = { path, name, format: readOnlyFmt ? null : format, sourceFormat: format };
@@ -194,6 +212,10 @@ async function writeAs(path, fmtId, dlName) {
       if (r === 'as') { saving = false; return saveAs(fmtId); }
       S.lossyOk = true;
     }
+    if (fmtId === 'xlsx' && S.wb.vba?.modules?.some((m) => /^\s*(Public\s+|Private\s+)?(Sub|Function)\s/im.test(m.code || '')) && !S.vbaWarned) {
+      const r = await choice({ title: 'Μακροεντολές', body: 'Οι παρακάτω δυνατότητες δεν μπορούν να αποθηκευτούν σε βιβλίο εργασίας χωρίς μακροεντολές: <b>έργο VBA</b>.<br>Για να διατηρηθούν, επιλέξτε τον τύπο «Βιβλίο εργασίας Excel με δυνατότητα μακροεντολών (.xlsm)».', buttons: [['xlsm', 'Αποθήκευση ως .xlsm', true], ['ok', 'Συνέχεια χωρίς μακροεντολές'], ['cancel', 'Άκυρο']] });
+      if (r === 'cancel') return false; if (r === 'xlsm') { saving = false; return saveAs('xlsm'); } S.vbaWarned = true;
+    }
     const multi = S.wb.sheets.filter((s) => !s.hidden).length > 1;
     if (f.sep && multi && !S.csvWarned) {
       const r = await choice({ title: 'Αποθήκευση ως κείμενο', body: `Η μορφή ${f.id === 'tsv' ? 'TSV' : 'CSV'} κρατά <b>μόνο το ενεργό φύλλο</b> («${esc(S.wb.sheets[S.si].name)}»), χωρίς μορφοποίηση και χωρίς τύπους (αποθηκεύονται οι τιμές).`, buttons: [['ok', 'Αποθήκευση', true], ['cancel', 'Άκυρο']] });
@@ -205,7 +227,10 @@ async function writeAs(path, fmtId, dlName) {
       if (r !== 'ok') return false; S.odsWarned = true;
     }
     S.wb.active = S.si;
-    const bytes = await serialize(S.wb, fmtId, S.si);
+    let bytes = await serialize(S.wb, fmtId, S.si);
+    const pw = filePassword();
+    if (pw && (fmtId === 'xlsx' || fmtId === 'xlsm')) { const E = await import('../io/encrypt.js'); bytes = E.encryptOffice(bytes, pw); }
+    else if (pw) toast('Ο κωδικός πρόσβασης εφαρμόζεται μόνο σε αρχεία .xlsx· το αρχείο αποθηκεύτηκε χωρίς κωδικό.', 4000);
     const name = path ? baseName(path) : dlName;
     if (path) await writePath(path, bytes); else download(bytes, name);
     S.file = { path, name, format: fmtId, sourceFormat: fmtId };

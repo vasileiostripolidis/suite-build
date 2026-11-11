@@ -1,5 +1,6 @@
 // Συγκεντρωτικοί πίνακες στη διεπαφή: εισαγωγή, παράθυρο «Πεδία», φίλτρα στοιχείων, καρτέλες «Ανάλυση» και «Σχεδίαση»,
 // ρυθμίσεις πεδίων τιμών, ομαδοποίηση, ανανέωση, λεπτομέρειες (διπλό κλικ).
+import { denied } from './guard.js';
 import { S, $, $$, sheet, lastRange, toast, on, emit, commands } from './state.js';
 import { render, invalidateGeom, onPaneDraw, displayText } from './grid.js';
 import { styleAt, cssFont } from '../core/styles.js';
@@ -53,6 +54,7 @@ async function confirmOverwrite(n) {
  * mutate(pvClone) αλλάζει τον ορισμό. Επιστρέφει true αν εφαρμόστηκε.
  */
 export async function commit(label, id, mutate, { si = S.si, silent = false } = {}) {
+  if (denied('pivotTables', si)) return false;
   const sh = S.wb.sheets[si]; const cur = (sh.pivots || []).find((p) => p.id === id); if (!cur) return false;
   const next = clone(cur); mutate?.(next);
   const res = computePivot(S.wb, next); if (res.error) { if (!silent) toast(res.error); return false; }
@@ -86,6 +88,7 @@ function parseLoc(text) {
   return si >= 0 && a ? { si, r: a.r, c: a.c } : null;
 }
 export async function insertPivotDialog() {
+  if (denied('pivotTables')) return;
   const src0 = defaultSource();
   const r = await dialog({
     title: 'Συγκεντρωτικός πίνακας από πίνακα ή περιοχή', width: '470px',

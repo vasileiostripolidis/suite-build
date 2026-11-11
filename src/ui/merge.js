@@ -1,4 +1,5 @@
 // Συγχώνευση κελιών: «Συγχώνευση και στοίχιση στο κέντρο», «Συγχώνευση κατά μήκος», «Συγχώνευση κελιών», «Κατάργηση συγχώνευσης».
+import { denied } from './guard.js';
 import { S, sheet, toast, emit } from './state.js';
 import { setSelection } from './sel.js';
 import { render, invalidateGeom } from './grid.js';
@@ -13,6 +14,7 @@ const overlaps = (a, b) => !(a.r2 < b.r1 || a.r1 > b.r2 || a.c2 < b.c1 || a.c1 >
 
 /** mode: 'center' | 'across' | 'cells' | 'unmerge' */
 export async function mergeCommand(mode) {
+  if (denied('formatCells')) return;
   const sh = sheet(); const si = S.si;
   if (mode === 'unmerge') {
     const before = sh.merges.length;

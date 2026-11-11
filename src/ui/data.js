@@ -1,4 +1,5 @@
 // Καρτέλα «Δεδομένα»: ταξινόμηση, αυτόματο φίλτρο, κατάργηση διπλοτύπων, κείμενο σε στήλες.
+import { denied, isProtected } from './guard.js';
 import { S, $, sheet, lastRange, toast, emit } from './state.js';
 import { currentRegion, selectRange, dataChanged } from './sel.js';
 import { render, invalidateGeom, displayText, onPaneDraw, geom } from './grid.js';
@@ -43,6 +44,7 @@ const colLabel = (g, header, c) => { const v = header ? S.wb.getValue(S.si, g.r1
 /* ---------- ταξινόμηση ---------- */
 function hasMerges(g) { return sheet().merges.some((m) => !(m.r2 < g.r1 || m.r1 > g.r2 || m.c2 < g.c1 || m.c1 > g.c2) && (m.r2 > m.r1)); }
 export function sortBy(keys, region, opts = {}) {
+  if (denied('sort')) return;
   if (!region) { toast('Επίλεξε ένα κελί μέσα στα δεδομένα που θέλεις να ταξινομήσεις.'); return; }
   if (hasMerges(region.g)) { toast('Για να γίνει αυτό, όλα τα συγχωνευμένα κελιά πρέπει να έχουν το ίδιο μέγεθος. Κατάργησε τις συγχωνεύσεις και δοκίμασε ξανά.', 5000); return; }
   const before = snapSel();
@@ -57,6 +59,7 @@ export function sortBy(keys, region, opts = {}) {
 export function quickSort(desc) { const reg = dataRegion(); if (!reg) return sortBy([], null); sortBy([{ index: S.sel.c, desc }], reg); }
 
 export async function sortDialog() {
+  if (denied('sort')) return;
   const reg = dataRegion(); if (!reg) { toast('Επίλεξε ένα κελί μέσα στα δεδομένα που θέλεις να ταξινομήσεις.'); return; }
   let header = reg.header; let byCols = false; let caseS = false;
   let levels = [{ index: byCols ? S.sel.r : S.sel.c, by: 'value', desc: false }];
@@ -110,6 +113,7 @@ export async function sortDialog() {
 const tableAf = (t) => ({ r1: t.r1, c1: t.c1, r2: t.totals ? t.r2 - 1 : t.r2, c2: t.c2, cols: t.filterCols || {} });
 /** Ενεργοποίηση/απενεργοποίηση φίλτρου (Ctrl+Shift+L). */
 export function toggleFilter() {
+  if (denied('autoFilter')) return;
   const sh = sheet(); const t = tableAt(S.si, S.sel.r, S.sel.c);
   if (t) { S.doc.change('Φίλτρο', () => { S.doc.capturePart(S.si, 'tables'); const tt = S.wb.tables.find((x) => x.name === t.name); tt.filter = tt.filter === false; if (!tt.filter) { tt.filterCols = {}; unfilterRows(S.doc, S.wb, S.si, tt.r1, tt.r2); } }, snapSel()); return done(); }
   if (sh.props.autoFilter) { S.doc.change('Κατάργηση φίλτρου', () => { S.doc.capturePart(S.si, 'props'); const af = sh.props.autoFilter; unfilterRows(S.doc, S.wb, S.si, af.r1, af.r2); delete sh.props.autoFilter; status(null); }, snapSel()); return done(); }
@@ -121,6 +125,7 @@ export function toggleFilter() {
 /** Επέκταση του εύρους του φίλτρου προς τα κάτω μέχρι την τελευταία συνεχόμενη γραμμή (όπως το Excel στην «Εκ νέου εφαρμογή»). */
 function extendDown(af) { let r = af.r2; const filled = (rr) => { for (let c = af.c1; c <= af.c2; c++) if (S.wb.getValue(S.si, rr, c) != null) return true; return false; }; while (r + 1 < MAX_ROWS && filled(r + 1)) r++; return r; }
 export function setColumnFilter(target, c, crit) {
+  if (denied('autoFilter')) return;
   const sh = sheet();
   S.doc.change('Φίλτρο', () => {
     if (target.table) { S.doc.capturePart(S.si, 'tables'); const t = S.wb.tables.find((x) => x.name === target.table.name); t.filterCols = { ...(t.filterCols || {}) }; if (crit) t.filterCols[c] = crit; else delete t.filterCols[c]; applyFilter(S.doc, S.wb, S.si, tableAf(t), fmtText); return; }
@@ -239,6 +244,7 @@ async function customFilterDialog(name, kind, list, cur) {
 
 /* ---------- κατάργηση διπλοτύπων ---------- */
 export async function removeDupesDialog() {
+  if (isProtected() && (toast('Δεν επιτρέπεται σε προστατευμένο φύλλο.'), true)) return;
   const reg = dataRegion(); if (!reg) { toast('Επίλεξε ένα κελί μέσα στα δεδομένα.'); return; }
   const g = reg.g; let header = reg.header;
   const cols = Array.from({ length: g.c2 - g.c1 + 1 }, (_, i) => g.c1 + i);
@@ -250,6 +256,7 @@ export async function removeDupesDialog() {
 
 /* ---------- κείμενο σε στήλες ---------- */
 export async function textToColumns() {
+  if (isProtected() && (toast('Δεν επιτρέπεται σε προστατευμένο φύλλο.'), true)) return;
   const g0 = lastRange(); if (g0.c2 !== g0.c1) { toast('Η μετατροπή κειμένου σε στήλες λειτουργεί σε μία στήλη τη φορά.'); return; }
   const sh = sheet(); let r2 = g0.r2; if (r2 - g0.r1 >= MAX_ROWS - 1) { const u = sh.usedRange(); r2 = u ? u.r2 : g0.r1; }
   const rows = []; for (let r = g0.r1; r <= r2; r++) { const v = S.wb.getValue(S.si, r, g0.c1); rows.push(v == null ? '' : String(v)); }

@@ -27,6 +27,7 @@ export function onKeyDown(e) {
   if (k === 'PageDown' || k === 'PageUp') { e.preventDefault(); if (ctrl) commands[k === 'PageDown' ? 'nextSheet' : 'prevSheet'](); else page(k === 'PageDown' ? 1 : -1, sh); return; }
   if (k === 'Home') { e.preventDefault(); if (ctrl) { if (sh) extendTo(0, 0); else selectCell(0, 0); } else if (sh) extendTo(S.sel.er, 0); else selectCell(S.sel.r, 0); return; }
   if (k === 'End' && ctrl) { e.preventDefault(); const l = lastCell(); if (sh) extendTo(l.r, l.c); else selectCell(l.r, l.c); return; }
+  if (k === 'F2' && e.shiftKey) { e.preventDefault(); if (ctrl) commands.newComment(); else commands.editNote(); return; }
   if (k === 'F2') { e.preventDefault(); startEdit(); return; }
   if (k === 'Delete') { e.preventDefault(); clear('contents'); return; }
   if (k === 'Backspace') { e.preventDefault(); startEdit({ replace: true }); return; }

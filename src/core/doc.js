@@ -43,8 +43,8 @@ export class Doc {
 
   /** Καταγραφή ενός τμήματος του φύλλου (merges, cf, validations, props…) πριν αλλάξει. */
   capturePart(si, prop) { if (!this.rec) return; const k = si + ':' + prop; if (!this.rec.parts.has(k)) this.rec.parts.set(k, { si, prop, before: this.partGet(si, prop) }); }
-  partGet(si, prop) { const sh = this.wb.sheets[si]; const v = prop === 'tables' ? this.wb.tables : sh?.[prop]; return JSON.stringify(v ?? null); }
-  partSet(si, prop, json) { const v = JSON.parse(json); if (prop === 'tables') this.wb.tables = v || []; else if (this.wb.sheets[si]) this.wb.sheets[si][prop] = v ?? (prop === 'props' ? {} : []); }
+  partGet(si, prop) { const sh = this.wb.sheets[si]; let v = prop === 'tables' ? this.wb.tables : prop === 'wbprops' ? this.wb.props : sh?.[prop]; if (v instanceof Map) v = { __map: [...v] }; return JSON.stringify(v ?? null); }
+  partSet(si, prop, json) { let v = JSON.parse(json); if (v && v.__map) v = new Map(v.__map); if (prop === 'tables') this.wb.tables = v || []; else if (prop === 'wbprops') this.wb.props = v || {}; else if (this.wb.sheets[si]) this.wb.sheets[si][prop] = v ?? (prop === 'props' ? {} : []); }
   /** Αλλαγή τμήματος φύλλου με αναίρεση: fn(τρέχουσα τιμή) μπορεί να την τροποποιήσει. */
   part(label, si, prop, fn, sel) { return this.change(label, () => { this.capturePart(si, prop); return fn(); }, sel); }
 

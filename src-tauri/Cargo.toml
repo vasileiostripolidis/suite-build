@@ -1,6 +1,6 @@
 [package]
 name = "xls"
-version = "0.8.0"
+version = "0.9.0"
 description = "XLS — υπολογιστικό φύλλο χωρίς σύνδεση"
 edition = "2021"
 
@@ -15,6 +15,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

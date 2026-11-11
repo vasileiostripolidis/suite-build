@@ -1,4 +1,5 @@
 // Γραφήματα στο φύλλο: εισαγωγή, μετακίνηση/αλλαγή μεγέθους, επιλογή, καρτέλα «Γράφημα», επιλογή δεδομένων.
+import { denied } from './guard.js';
 import { S, $, $$, sheet, lastRange, toast, on, emit, commands } from './state.js';
 import { render, onAfterDraw, cellRect, hit, view, geom } from './grid.js';
 import { currentRegion } from './sel.js';
@@ -97,7 +98,7 @@ document.addEventListener('paste', (e) => { if (!clip || S.editing) return; cons
 function copyChart() { const ch = selected(); if (!ch) return; const marker = `​[γράφημα ${ch.id}]`; clip = { json: JSON.stringify(ch), marker }; navigator.clipboard?.writeText(marker).catch(() => {}); toast('Το γράφημα αντιγράφηκε· επίλεξε ένα κελί και πάτησε Ctrl+V.', 2000); }
 
 /* ---------- αλλαγές με αναίρεση ---------- */
-export function update(label, fn) { const id = S.chartSel; S.doc.part(label, S.si, 'charts', () => { const ch = sheet().charts.find((c) => c.id === id); if (ch) fn(ch); }, snapSel()); ver++; render(); refreshTab(); }
+export function update(label, fn) { if (denied('objects')) { render(); return; } const id = S.chartSel; S.doc.part(label, S.si, 'charts', () => { const ch = sheet().charts.find((c) => c.id === id); if (ch) fn(ch); }, snapSel()); ver++; render(); refreshTab(); }
 function addChart(ch) { S.doc.part('Εισαγωγή γραφήματος', S.si, 'charts', () => { sheet().charts = [...sheet().charts, ch]; }, snapSel()); S.chartSel = ch.id; ver++; render(); refreshTab(); }
 export function deleteChart() { const id = S.chartSel; if (!id) return; S.doc.part('Διαγραφή γραφήματος', S.si, 'charts', () => { sheet().charts = sheet().charts.filter((c) => c.id !== id); }, snapSel()); S.chartSel = null; render(); refreshTab(); $('#cellInput').focus(); }
 
@@ -110,6 +111,7 @@ function sourceRange() {
   return any ? g : null;
 }
 export function insertChart(type) {
+  if (denied('objects')) return;
   const g = sourceRange(); if (!g) { toast('Επίλεξε τα δεδομένα για το γράφημα (π.χ. μια περιοχή με κεφαλίδες και αριθμούς).'); return; }
   if ((g.r2 - g.r1 + 1) * (g.c2 - g.c1 + 1) > 200000) { toast('Η περιοχή είναι πολύ μεγάλη για γράφημα.'); return; }
   const base = fromRange(S.wb, S.si, g, type);
