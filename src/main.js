@@ -36,6 +36,8 @@ import './ui/comments.js';
 import './ui/review.js';
 import './ui/proofing.js';
 import './ui/track.js';
+import './ui/powerquery.js';
+import './ui/datamodel.js';
 import './ui/macros.js';
 import { scheduleUpdates, checkForUpdates, getUpdateSettings, setUpdateSettings } from './ui/updates.js';
 import { version as APP_VERSION } from '../package.json';

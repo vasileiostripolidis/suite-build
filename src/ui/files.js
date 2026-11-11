@@ -114,6 +114,16 @@ function choice({ title, body, buttons }) {
 }
 
 /* ---------- Άνοιγμα ---------- */
+/** Επιλογή αρχείου για εισαγωγή (χωρίς άνοιγμα ως βιβλίο): { name, path, bytes } ή null. */
+export async function pickFile(exts, label = 'Αρχεία') {
+  if (isDesktop) {
+    const { dlg } = await tauri(); const path = await dlg.open({ multiple: false, filters: [{ name: label, extensions: exts }, { name: 'Όλα τα αρχεία', extensions: ['*'] }] });
+    if (!path) return null; return { name: baseName(path), path, bytes: await readPath(path) };
+  }
+  return new Promise((resolve) => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = exts.map((e) => '.' + e).join(','); inp.onchange = async () => { const f = inp.files[0]; resolve(f ? { name: f.name, path: null, bytes: new Uint8Array(await f.arrayBuffer()) } : null); }; inp.addEventListener('cancel', () => resolve(null)); inp.click(); });
+}
+/** Ανάγνωση αρχείου από διαδρομή (μόνο στην εφαρμογή). */
+export async function readFilePath(path) { return isDesktop && path ? readPath(path) : null; }
 export async function openDialog() {
   if (!(await confirmDiscard())) return;
   if (isDesktop) {
@@ -182,7 +192,7 @@ function showNotes(name, notes) {
 /* ---------- Αποθήκευση ---------- */
 let saving = false;
 export async function save() {
-  if (!S.file?.format || (isDesktop && !S.file.path)) return saveAs();
+  if (!S.file?.format || !S.file.path) return saveAs(); // στον browser δεν υπάρχει διαδρομή: «Αποθήκευση ως» (λήψη)
   return writeAs(S.file.path, S.file.format);
 }
 /** Αυτόματη αποθήκευση στο αρχείο (μόνο αν δεν χρειάζεται καμία ερώτηση προς τον χρήστη). */
@@ -240,7 +250,7 @@ async function writeAs(path, fmtId, dlName, quiet = false) {
       const r = await choice({ title: 'Αποθήκευση ως κείμενο', body: `Η μορφή ${f.id === 'tsv' ? 'TSV' : 'CSV'} κρατά <b>μόνο το ενεργό φύλλο</b> («${esc(S.wb.sheets[S.si].name)}»), χωρίς μορφοποίηση και χωρίς τύπους (αποθηκεύονται οι τιμές).`, buttons: [['ok', 'Αποθήκευση', true], ['cancel', 'Άκυρο']] });
       if (r !== 'ok') return false; S.csvWarned = true;
     }
-    const odsLost = f.id === 'ods' ? [S.wb.sheets.some((s) => s.cf?.length) && 'η μορφοποίηση υπό όρους', S.wb.sheets.some((s) => s.validations?.length) && 'οι κανόνες επικύρωσης δεδομένων', S.wb.tables.length && 'οι πίνακες (τα δεδομένα και οι τύποι διατηρούνται, με κανονικές αναφορές κελιών)', S.wb.sheets.some((s) => s.props.autoFilter) && 'τα αυτόματα φίλτρα', S.wb.sheets.some((s) => s.sparklines?.length) && 'τα γραφήματα sparkline', S.wb.sheets.some((s) => s.pivots?.some((p) => p.calcFields?.length || p.groups && Object.keys(p.groups).length || p.values?.some((v) => v.show && v.show !== 'normal'))) && 'οι ομαδοποιήσεις, τα υπολογιζόμενα πεδία και οι «εμφάνιση τιμών ως» των συγκεντρωτικών πινάκων', S.wb.sheets.some((s) => s.slicers?.length) && 'οι αναλυτές και τα χρονολόγια', S.wb.sheets.some((s) => s.shapes?.length) && 'οι εικόνες, τα σχήματα και τα στοιχεία ελέγχου'].filter(Boolean) : [];
+    const odsLost = f.id === 'ods' ? [S.wb.sheets.some((s) => s.cf?.length) && 'η μορφοποίηση υπό όρους', S.wb.sheets.some((s) => s.validations?.length) && 'οι κανόνες επικύρωσης δεδομένων', S.wb.tables.length && 'οι πίνακες (τα δεδομένα και οι τύποι διατηρούνται, με κανονικές αναφορές κελιών)', S.wb.sheets.some((s) => s.props.autoFilter) && 'τα αυτόματα φίλτρα', S.wb.sheets.some((s) => s.sparklines?.length) && 'τα γραφήματα sparkline', S.wb.sheets.some((s) => s.pivots?.some((p) => p.calcFields?.length || p.groups && Object.keys(p.groups).length || p.values?.some((v) => v.show && v.show !== 'normal'))) && 'οι ομαδοποιήσεις, τα υπολογιζόμενα πεδία και οι «εμφάνιση τιμών ως» των συγκεντρωτικών πινάκων', S.wb.sheets.some((s) => s.slicers?.length) && 'οι αναλυτές και τα χρονολόγια', S.wb.sheets.some((s) => s.shapes?.length) && 'οι εικόνες, τα σχήματα και τα στοιχεία ελέγχου', (S.wb.queries?.length || S.wb.model?.tables?.length) && 'τα ερωτήματα (Power Query) και το μοντέλο δεδομένων (μένουν τα δεδομένα)'].filter(Boolean) : [];
     if (odsLost.length && !S.odsWarned) {
       const r = await choice({ title: 'Αποθήκευση ως .ods', body: `Σε αρχεία .ods <b>δεν αποθηκεύονται ακόμα</b>: ${odsLost.join(', ')}. Σε .xlsx αποθηκεύονται κανονικά.`, buttons: [['ok', 'Αποθήκευση', true], ['cancel', 'Άκυρο']] });
       if (r !== 'ok') return false; S.odsWarned = true;

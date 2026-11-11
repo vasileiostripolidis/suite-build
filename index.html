@@ -366,6 +366,13 @@
     <div class="panel" data-panel="data" hidden>
       <div class="group">
         <div class="row big-row">
+          <button class="big" data-cmd="pqFromCsv" title="Εισαγωγή από αρχείο κειμένου ή CSV με μετασχηματισμούς (Power Query)"><i data-lucide="file-text"></i><span>Από κείμενο/<br />CSV</span></button>
+          <button class="big" data-cmd="pqFromTable" title="Ερώτημα από τον επιλεγμένο πίνακα ή περιοχή"><i data-lucide="table"></i><span>Από πίνακα/<br />περιοχή</span></button>
+        </div>
+        <div class="glabel">Λήψη και μετασχηματισμός δεδομένων</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
           <div class="col">
             <button class="btn" data-cmd="sortAsc" title="Ταξινόμηση από το μικρότερο στο μεγαλύτερο"><i data-lucide="arrow-down-a-z"></i> Α→Ω</button>
             <button class="btn" data-cmd="sortDesc" title="Ταξινόμηση από το μεγαλύτερο στο μικρότερο"><i data-lucide="arrow-down-z-a"></i> Ω→Α</button>
@@ -411,9 +418,17 @@
       </div>
       <div class="group">
         <div class="row big-row">
-          <button class="big" data-cmd="pivotRefreshAll" title="Ανανέωση όλων των συγκεντρωτικών πινάκων (Ctrl+Alt+F5)"><i data-lucide="refresh-ccw"></i><span>Ανανέωση<br />όλων</span></button>
+          <button class="big" data-cmd="refreshAllData" title="Ανανέωση όλων των ερωτημάτων και των συγκεντρωτικών πινάκων (Ctrl+Alt+F5)"><i data-lucide="refresh-ccw"></i><span>Ανανέωση<br />όλων</span></button>
+          <button class="big" data-cmd="pqManage" title="Ερωτήματα και συνδέσεις του βιβλίου"><i data-lucide="database"></i><span>Ερωτήματα και<br />συνδέσεις</span></button>
         </div>
         <div class="glabel">Ερωτήματα και συνδέσεις</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="dataModel" title="Πίνακες, σχέσεις και μέτρα του μοντέλου δεδομένων (Power Pivot)"><i data-lucide="network"></i><span>Μοντέλο<br />δεδομένων</span></button>
+          <button class="big" data-cmd="modelPivot" title="Συγκεντρωτικός πίνακας από το μοντέλο δεδομένων"><i data-lucide="table-properties"></i><span>Συγκεντρωτικός<br />από μοντέλο</span></button>
+        </div>
+        <div class="glabel">Μοντέλο δεδομένων</div>
       </div>
     </div>
     <!-- Προβολή -->

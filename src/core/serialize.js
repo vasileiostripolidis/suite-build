@@ -15,7 +15,7 @@ export function sheetToJSON(sh) {
 /** Αντίγραφο των ιδιοτήτων βιβλίου (ώστε τα στιγμιότυπα αναίρεσης να μη μοιράζονται αντικείμενα). */
 const cloneProps = (p) => { try { return structuredClone(p); } catch { return JSON.parse(JSON.stringify(p || {})); } };
 export function workbookToJSON(wb) {
-  return { v: 1, sheets: wb.sheets.map(sheetToJSON), names: [...wb.names.values()].map((n) => ({ name: n.name, formula: n.formula, sheet: n.sheet, comment: n.comment })), tables: wb.tables, styles: cloneProps(wb.styles), props: cloneProps(wb.props), active: wb.active ?? 0, media: wb.media };
+  return { v: 1, sheets: wb.sheets.map(sheetToJSON), names: [...wb.names.values()].map((n) => ({ name: n.name, formula: n.formula, sheet: n.sheet, comment: n.comment })), tables: cloneProps(wb.tables), styles: cloneProps(wb.styles), props: cloneProps(wb.props), active: wb.active ?? 0, media: wb.media, queries: cloneProps(wb.queries || []), model: cloneProps(wb.model || null) };
 }
 export function loadSheet(sh, j) {
   sh.name = j.name; sh.hidden = !!j.hidden; sh.cells = new Map(); sh.spill = new Map(); sh.spills = new Map();
@@ -27,7 +27,7 @@ export function workbookFromJSON(j, wb = new Workbook()) {
   for (const s of j.sheets) { const sh = wb.addSheet(s.name); loadSheet(sh, s); }
   wb.styles = j.styles?.length ? j.styles : [{}]; wb._styleIndex = null; wb.tables = j.tables || []; wb.props = { ...wb.props, ...(j.props || {}) };
   for (const n of j.names || []) wb.names.set((n.sheet == null ? '' : n.sheet + '!') + n.name.toLowerCase(), { ...n, ast: safeParse(n.formula) });
-  wb.active = j.active || 0; wb.media = j.media || {};
+  wb.active = j.active || 0; wb.media = j.media || {}; wb.queries = j.queries || []; if (j.model) wb.model = j.model; else delete wb.model;
   wb.reindexAll(); wb.recalcAll();
   return wb;
 }

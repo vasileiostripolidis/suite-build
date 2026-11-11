@@ -25,3 +25,9 @@ LANG=C.UTF-8 LC_ALL=C.UTF-8 node tests/ui/files.mjs tests/fixtures /tmp/dl tests
 ```
 LANG=C.UTF-8 node tests/ui/phase13.mjs
 ```
+
+Φάση 14 (Power Query, μοντέλο δεδομένων):
+
+```
+LANG=C.UTF-8 node tests/ui/phase14.mjs
+```

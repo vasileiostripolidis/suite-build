@@ -21,7 +21,7 @@ ok('απόθεση .xls ανοίγει το βιβλίο', s.sheets.join() === '
 const v = await p.evaluate(() => { const { S } = window.__xls; return [S.wb.getValue(0, 4, 3), S.si]; });
 ok('τιμές τύπων', v[0] === 77.75 && v[1] === 0, JSON.stringify(v));
 const notes = await p.evaluate(() => document.getElementById('fileNotes')?.textContent || '');
-ok('ενημέρωση για .xls → .xlsx', /αποθήκευση γίνεται στη σύγχρονη μορφή \.xlsx/.test(notes), notes.slice(0, 120));
+ok('ενημέρωση για λειτουργία συμβατότητας .xls', /Λειτουργία συμβατότητας/.test(notes), notes.slice(0, 120));
 // 2. συγχωνευμένο κελί: το κείμενο κεντράρεται/εμφανίζεται σε όλο το εύρος και επιλέγεται ως ένα
 await p.evaluate(() => window.__xls.selectCell(11, 0)); await wait(150);
 const mr = await p.evaluate(() => window.__xls.cellRect(11, 0)); const single = await p.evaluate(() => window.__xls.cellRect(11, 1));
@@ -30,12 +30,12 @@ await p.screenshot({ path: DL + '/../merge.png' });
 // 3. αλλαγή → ένδειξη τροποποίησης
 await p.evaluate(() => window.__xls.selectCell(20, 0)); await p.keyboard.type('νέο'); await p.keyboard.press('Enter'); await wait(200);
 s = await state(); ok('ένδειξη αλλαγών', s.dirty && /•/.test(s.title) && /Τροποποιήθηκε/.test(s.st), `${s.title} | ${s.st}`);
-// 4. Ctrl+S σε .xls → αποθήκευση ως (.xlsx) → λήψη
+// 4. Ctrl+S σε .xls → «Αποθήκευση ως» (προεπιλογή .xls, λειτουργία συμβατότητας) → επιλογή .xlsx → λήψη
 await p.keyboard.down('Control'); await p.keyboard.press('s'); await p.keyboard.up('Control'); await wait(300);
 const dlgTitle = await p.evaluate(() => document.querySelector('dialog[open] .dlg-h')?.textContent);
 const fmtSel = await p.evaluate(() => document.querySelector('dialog[open] select[name=fmt]')?.value);
-ok('Ctrl+S σε .xls ανοίγει «Αποθήκευση ως» με .xlsx', dlgTitle === 'Αποθήκευση ως' && fmtSel === 'xlsx', `${dlgTitle} ${fmtSel}`);
-await p.evaluate(() => document.querySelector('dialog[open] button.primary').click()); await wait(1200);
+ok('Ctrl+S σε .xls ανοίγει «Αποθήκευση ως» με .xls', dlgTitle === 'Αποθήκευση ως' && fmtSel === 'xls', `${dlgTitle} ${fmtSel}`);
+await p.evaluate(() => { const d = document.querySelector('dialog[open]'); d.querySelector('select[name=fmt]').value = 'xlsx'; d.querySelector('button.primary').click(); }); await wait(1200);
 const files = readdirSync(DL).filter((f) => !f.endsWith('.png'));
 ok('λήψη αρχείου .xlsx', files.includes('δείγμα.xlsx'), files.join());
 s = await state(); ok('μετά την αποθήκευση: καθαρό', !s.dirty && s.file?.format === 'xlsx', JSON.stringify(s.file));
@@ -60,7 +60,7 @@ const bs = await p.evaluate(() => [...document.querySelectorAll('.bs-nav button'
 ok('Αρχείο: Νέο / Άνοιγμα / Αποθήκευση / Αποθήκευση ως', ['Νέο', 'Άνοιγμα', 'Αποθήκευση', 'Αποθήκευση ως'].every((x) => bs.includes(x)), bs.join(', '));
 await p.evaluate(() => [...document.querySelectorAll('.bs-nav button')].find((b) => b.dataset.k === 'saveas').click()); await wait(150);
 const fmts = await p.evaluate(() => document.querySelectorAll('input[name=bsFmt]').length);
-ok('σελίδα μορφών αποθήκευσης', fmts === 6, String(fmts));
+ok('σελίδα μορφών αποθήκευσης', fmts === 9, String(fmts));
 await p.evaluate(() => document.querySelector('input[name=bsFmt][value=ods]').click()); await p.evaluate(() => document.querySelector('[data-act=saveas]').click()); await wait(300);
 await p.evaluate(() => document.querySelector('dialog[open] button.primary').click()); await wait(1200);
 ok('λήψη .ods', readdirSync(DL).includes('greek.ods'), readdirSync(DL).join());

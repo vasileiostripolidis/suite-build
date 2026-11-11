@@ -144,6 +144,14 @@ export function readXLSX(bytes) {
   { const vr = Object.values(wbRels).find((r) => /vbaProject$/.test(r.type)); const bin = vr && files[vr.target];
     if (bin) { try { const r = extractVba(bin); wb.vba = { modules: r.modules.map((m) => ({ name: m.name, type: m.type, code: m.code })), enabled: false }; } catch (e) { console.warn('vba', e); warnings.add('Το έργο VBA του αρχείου δεν διαβάστηκε· οι μακροεντολές δεν είναι διαθέσιμες.'); } }
     const cn = kid(wbXml, 'workbookPr')?.a.codeName; if (cn) wb.props.codeName = cn; }
+  // ερωτήματα, μοντέλο δεδομένων και συγκεντρωτικοί από το μοντέλο (customXml του XLS)
+  for (const r of Object.values(wbRels)) {
+    if (!/\/customXml$/.test(r.type)) continue; const x = get(r.target); if (!x || !/urn:xls:data:1/.test(x)) continue;
+    try { const j = JSON.parse(x.replace(/^[\s\S]*?<!\[CDATA\[/, '').replace(/\]\]>\s*<\/xls:data>\s*$/, '').replace(/\]\]\]\]><!\[CDATA\[>/g, ']]>'));
+      if (Array.isArray(j.queries) && j.queries.length) wb.queries = j.queries; if (j.model) wb.model = j.model;
+      for (const m of j.modelPivots || []) { const sh = wb.sheets[m.sheet]; if (sh && m.pv) (sh.pivots ||= []).push(m.pv); }
+    } catch (e) { warnings.add('Τα ερωτήματα/μοντέλο δεδομένων του αρχείου δεν διαβάστηκαν.'); console.warn(e); }
+  }
   // αναλυτές (αποθηκευμένοι από το XLS ως προσαρμοσμένη ιδιότητα)
   { const cp = Object.values(root).find((r) => /custom-properties$/.test(r.type)); const cx = cp && get(cp.target); if (cx) for (const pr of kids(parseXML(cx), 'property')) { if (pr.a.name === 'XLS.slicers') readSlicersJSON(wb, text(pr)); if (pr.a.name === 'XLS.track') { try { const t = JSON.parse(text(pr)); if (t && Array.isArray(t.revs)) wb.props.track = t; } catch { /* */ } } if (pr.a.name === 'XLS.pivotCharts') { try { for (const x of JSON.parse(text(pr))) { const ch = wb.sheets[x.sheet]?.charts?.[x.i]; const p = wb.sheets.flatMap((q) => q.pivots || []).find((q) => q.name === x.pivot); if (ch && p) { ch.pivot = p.id; ch.series = ch.series.map((z) => ({ color: z.color, trend: z.trend })); } } } catch { /* */ } } } }
   wb.reindexAll(); wb.recalcAll();
@@ -427,6 +435,15 @@ export function writeXLSX(wb, { title, creator = 'XLS', omitCache = false, macro
   pp.wbCaches.forEach((c, i) => wbRels.push({ id: `rIdP${i + 1}`, type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotCacheDefinition', target: c.target }));
   { put('xl/theme/theme1.xml', themeXml(themeOf(wb))); wbRels.push({ id: 'rIdTheme', type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme', target: 'theme/theme1.xml' }); ctypes.push(['/xl/theme/theme1.xml', 'application/vnd.openxmlformats-officedocument.theme+xml']); }
   wbRels.push(...slp.wbRels);
+  { const modelPivots = []; wb.sheets.forEach((sh, si) => { for (const pv of sh.pivots || []) if (/^=?ΜΟΝΤΕΛΟ/i.test(String(pv.source || ''))) modelPivots.push({ sheet: si, pv }); });
+    if (wb.queries?.length || wb.model || modelPivots.length) {
+      const json = JSON.stringify({ queries: wb.queries || [], model: wb.model || null, modelPivots }).replace(/\]\]>/g, ']]]]><![CDATA[>');
+      put('customXml/item1.xml', XML_HEAD + `<xls:data xmlns:xls="urn:xls:data:1"><![CDATA[${json}]]></xls:data>`);
+      put('customXml/itemProps1.xml', XML_HEAD + '<ds:datastoreItem ds:itemID="{5B1E3C2A-7D4F-4E8B-9C61-0A2F3B4C5D6E}" xmlns:ds="http://schemas.openxmlformats.org/officeDocument/2006/customXml"><ds:schemaRefs><ds:schemaRef ds:uri="urn:xls:data:1"/></ds:schemaRefs></ds:datastoreItem>');
+      put('customXml/_rels/item1.xml.rels', relsXML([{ id: 'rId1', type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXmlProps', target: 'itemProps1.xml' }]));
+      ctypes.push(['/customXml/itemProps1.xml', 'application/vnd.openxmlformats-officedocument.customXmlProperties+xml']);
+      wbRels.push({ id: 'rIdXlsData', type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml', target: '../customXml/item1.xml' });
+    } }
   put('xl/_rels/workbook.xml.rels', relsXML(wbRels));
   const slc0 = slicersJSON(wb); const props = [slc0 && ['XLS.slicers', slc0], pivotCharts.length && ['XLS.pivotCharts', JSON.stringify(pivotCharts)], wb.props.track?.on && ['XLS.track', JSON.stringify(wb.props.track)]].filter(Boolean); const slc = props.length > 0;
   if (slc) put('docProps/custom.xml', XML_HEAD + `<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">${props.map(([n, v], i) => `<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="${i + 2}" name="${n}"><vt:lpwstr>${esc(v)}</vt:lpwstr></property>`).join('')}</Properties>`);

@@ -66,6 +66,7 @@ export function writePivotParts(wb, { fmtIdOf } = {}) {
   wb.sheets.forEach((sh, si) => {
     for (const pv of sh.pivots || []) {
       const src = readSource(wb, pv.source); const res = src && computePivot(wb, pv);
+      if (src?.model) { warnings.push(`Ο συγκεντρωτικός πίνακας «${pv.name}» χρησιμοποιεί το μοντέλο δεδομένων· στο Excel εμφανίζεται με τις τιμές του (στο XLS παραμένει πλήρης).`); continue; }
       if (!src || !res || res.error) { warnings.push(`Ο συγκεντρωτικός πίνακας «${pv.name}» δεν αποθηκεύτηκε ως συγκεντρωτικός (μη έγκυρη προέλευση)· μένουν οι τιμές.`); continue; }
       n++; const cacheId = n; const sf = new Set(allSlicers.filter((x) => x.pivot === pv.id).map((x) => x.field)); const sInfo = { cacheId, name: pv.name, tabId: si + 1, items: new Map() };
       // προέλευση

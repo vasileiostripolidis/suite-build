@@ -12,6 +12,7 @@ import { parse } from '../engine/parser.js';
 import { isRef, isErr, compare, fromSerial, ERR_BY_CODE } from '../engine/values.js';
 import { key, MAX_COLS } from '../engine/address.js';
 import { intern } from './styles.js';
+import { isModelSource, modelSource, modelBase, measureMap, evalMeasure } from './model.js';
 
 export const FNS = {
   sum: 'Άθροισμα', count: 'Πλήθος', average: 'Μέσος όρος', max: 'Μέγιστο', min: 'Ελάχιστο', product: 'Γινόμενο',
@@ -43,6 +44,7 @@ export function sourceRange(wb, source) {
 }
 /** Δεδομένα προέλευσης: { fields, recs, g, dates:Set(πεδία με ημερομηνίες) } */
 export function readSource(wb, source) {
+  if (isModelSource(source)) return modelSource(wb, modelBase(source));
   const g = sourceRange(wb, source); if (!g || g.r2 <= g.r1 && g.c2 < g.c1) return null;
   const fields = [];
   for (let c = g.c1; c <= g.c2; c++) { let n = wb.getValue(g.si, g.r1, c); n = n == null || n === '' ? `Στήλη${c - g.c1 + 1}` : String(isErr(n) ? n.code : n).trim(); const base = n; let k = 2; while (fields.some((f) => f.toLowerCase() === n.toLowerCase())) n = base + k++; fields.push(n); }
@@ -130,7 +132,8 @@ export function computePivot(wb, pv) {
   const fi = (f) => src.fields.indexOf(f);
   const rows = (pv.rows || []).filter((f) => fi(f) >= 0); const cols = (pv.cols || []).filter((f) => fi(f) >= 0);
   const calcs = new Map((pv.calcFields || []).map((c) => [c.name, { ...c, refs: calcRefs(c.formula, src.fields) }]));
-  const vals = (pv.values || []).filter((v) => fi(v.field) >= 0 || calcs.has(v.field));
+  const measures = src.model ? measureMap(wb) : new Map(); const mctx = { fields: src.fields, measures };
+  const vals = (pv.values || []).filter((v) => fi(v.field) >= 0 || calcs.has(v.field) || measures.has(String(v.field).toLowerCase()));
   const o = { layout: 'compact', subtotals: true, grandRows: true, grandCols: true, rowHeaders: true, colHeaders: true, ...(pv.opts || {}) };
   const compact = o.layout !== 'tabular';
   const groupers = {}; for (const f of src.fields) groupers[f] = grouper(pv.groups?.[f]);
@@ -153,12 +156,12 @@ export function computePivot(wb, pv) {
       const rk = rp.slice(0, i).map((x) => x.k).join('\u0001');
       for (let j = 0; j <= cp.length; j++) {
         const ck = cp.slice(0, j).map((x) => x.k).join('\u0001'); const id = rk + '\u0002' + ck;
-        let a = acc.get(id); if (!a) acc.set(id, (a = vals.map((v) => (calcs.has(v.field) ? { calc: calcs.get(v.field), subs: calcs.get(v.field).refs.map(newAcc) } : newAcc()))));
-        vals.forEach((v, q) => { if (a[q].calc) a[q].calc.refs.forEach((f, ri) => addAcc(a[q].subs[ri], rec[fi(f)])); else addAcc(a[q], rec[fi(v.field)]); });
+        let a = acc.get(id); if (!a) acc.set(id, (a = vals.map((v) => (fi(v.field) < 0 && measures.has(String(v.field).toLowerCase()) ? { mrecs: [] } : calcs.has(v.field) ? { calc: calcs.get(v.field), subs: calcs.get(v.field).refs.map(newAcc) } : newAcc()))));
+        vals.forEach((v, q) => { if (a[q].mrecs) a[q].mrecs.push(rec); else if (a[q].calc) a[q].calc.refs.forEach((f, ri) => addAcc(a[q].subs[ri], rec[fi(f)])); else addAcc(a[q], rec[fi(v.field)]); });
       }
     }
   }
-  const value = (rpath, cpath, q) => { const a = acc.get(rpath.join('\u0001') + '\u0002' + cpath.join('\u0001')); if (!a) return null; if (a[q].calc) return evalCalc(wb, a[q].calc, a[q].subs.map((x) => x.sum)); return finish(a[q], vals[q].fn || 'sum'); };
+  const value = (rpath, cpath, q) => { const a = acc.get(rpath.join('\u0001') + '\u0002' + cpath.join('\u0001')); if (!a) return null; if (a[q].mrecs) { try { return evalMeasure(measures.get(String(vals[q].field).toLowerCase()), a[q].mrecs, mctx); } catch { return ERR_BY_CODE['#VALUE!']; } } if (a[q].calc) return evalCalc(wb, a[q].calc, a[q].subs.map((x) => x.sum)); return finish(a[q], vals[q].fn || 'sum'); };
   const children = (axis, path, field) => { const m = nodes[axis].get(path.join('\u0001')); if (!m) return []; const arr = [...m.values()].sort((a, b) => sortCmp(a.s, b.s)); return pv.sort?.[field] === 'desc' ? arr.reverse() : arr; };
 
   // γραμμές: [{ t:'item'|'group'|'sub'|'grand', path:[κλειδιά], items:[στοιχεία], d }]

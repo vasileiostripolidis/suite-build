@@ -1,5 +1,6 @@
 // Συγκεντρωτικοί πίνακες στη διεπαφή: εισαγωγή, παράθυρο «Πεδία», φίλτρα στοιχείων, καρτέλες «Ανάλυση» και «Σχεδίαση»,
 // ρυθμίσεις πεδίων τιμών, ομαδοποίηση, ανανέωση, λεπτομέρειες (διπλό κλικ).
+import { isModelSource } from '../core/model.js';
 import { denied } from './guard.js';
 import { S, $, $$, sheet, lastRange, toast, on, emit, commands } from './state.js';
 import { render, invalidateGeom, onPaneDraw, displayText } from './grid.js';
@@ -120,6 +121,14 @@ export async function insertPivotDialog() {
   paneOpen = true; done();
 }
 
+/** Νέος συγκεντρωτικός σε νέο φύλλο από δοσμένη προέλευση (π.χ. «=ΜΟΝΤΕΛΟ:Πωλήσεις»). */
+export function newPivotOnSheet(source) {
+  const pv = { id: newId(), name: nextPivotName(S.wb), source, at: { r: 2, c: 0 }, rows: [], cols: [], values: [], filters: [], opts: { style: 'light16' } };
+  const name = S.wb.nextSheetName();
+  S.doc.structural('Συγκεντρωτικός πίνακας', () => { S.wb.addSheet(name, S.si); const si = S.wb.sheetIndex(name); const sh = S.wb.sheets[si]; writePivot(S.doc, S.wb, si, pv, computePivot(S.wb, pv)); sh.pivots = [pv]; }, snapSel());
+  S.si = -1; commands.activateSheet(S.wb.sheetIndex(name)); selectCell(pv.at.r, pv.at.c); paneOpen = true; done(); return pv;
+}
+const measureOf = (pv, f) => (isModelSource(pv.source) ? (S.wb.model?.measures || []).find((m) => m.name === f) : null);
 /* ---------- πεδία: λογική περιοχών ---------- */
 const AREAS = [['filters', 'Φίλτρα', 'filter'], ['cols', 'Στήλες', 'columns-3'], ['rows', 'Γραμμές', 'rows-3'], ['values', 'Τιμές', 'sigma']];
 const areaList = (pv, a) => (a === 'filters' ? (pv.filters || []).map((f) => f.field) : a === 'values' ? (pv.values || []).map((v) => v.field) : pv[a] || []);
@@ -131,7 +140,7 @@ export function placeField(pv, field, to, idx, from) {
   let moving = null;
   if (from?.area === 'values') { moving = pv.values[from.i]; if (to !== 'values') pv.values.splice(from.i, 1); }
   if (to === 'values') {
-    const src = readSource(S.wb, pv.source); const v = moving || { field, fn: src && isNumeric(src, field) ? 'sum' : 'count' };
+    const src = readSource(S.wb, pv.source); const ms = measureOf(pv, field); const v = moving || (ms ? { field, name: field, ...(ms.numFmt ? { numFmt: ms.numFmt } : {}) } : { field, fn: src && isNumeric(src, field) ? 'sum' : 'count' });
     if (from?.area === 'values') pv.values.splice(from.i, 1);
     else if (from) detach(pv, field);
     pv.values = pv.values || []; pv.values.splice(idx ?? pv.values.length, 0, v); return;
@@ -159,7 +168,7 @@ function ensurePane() {
   pane.querySelector('.pv-q').addEventListener('input', (e) => { query = e.target.value.toLowerCase(); drawPane(true); });
   pane.addEventListener('change', (e) => {
     const cb = e.target.closest('input[data-f]'); if (!cb) return; const pv = current(); if (!pv) return; const f = cb.dataset.f;
-    if (cb.checked) commit('Προσθήκη πεδίου', pv.id, (p) => { const src = readSource(S.wb, p.source); const calc = (p.calcFields || []).some((c) => c.name === f); placeField(p, f, calc || (src && isNumeric(src, f)) ? 'values' : 'rows', null, null); });
+    if (cb.checked) commit('Προσθήκη πεδίου', pv.id, (p) => { const src = readSource(S.wb, p.source); const calc = (p.calcFields || []).some((c) => c.name === f) || !!measureOf(p, f); placeField(p, f, calc || (src && isNumeric(src, f)) ? 'values' : 'rows', null, null); });
     else commit('Κατάργηση πεδίου', pv.id, (p) => { detach(p, f); p.values = (p.values || []).filter((v) => v.field !== f); });
   });
   pane.addEventListener('mousedown', startDrag);
@@ -172,7 +181,7 @@ function drawPane(force) {
   if (!show) { paneFor = null; return; }
   const key = JSON.stringify(pv) + '|' + query + '|' + S.wb.sheets.length; if (!force && paneFor === key) return; paneFor = key;
   const src = readSource(S.wb, pv.source);
-  const fields = src ? [...src.fields, ...(pv.calcFields || []).map((c) => c.name)] : [];
+  const fields = src ? [...src.fields, ...(pv.calcFields || []).map((c) => c.name), ...(isModelSource(pv.source) ? (S.wb.model?.measures || []).map((m) => m.name) : [])] : [];
   P.querySelector('.pv-fields').innerHTML = fields.filter((f) => !query || f.toLowerCase().includes(query)).map((f) => `<div class="pv-field" data-field="${esc(f)}"><label><input type="checkbox" data-f="${esc(f)}"${inUse(pv, f) ? ' checked' : ''}> ${esc(f)}</label>${(pv.hidden?.[f]?.length || (pv.filters || []).some((x) => x.field === f && x.values)) ? '<i data-lucide="filter" class="pv-fi"></i>' : ''}</div>`).join('') || '<div class="fc-note">Η προέλευση δεδομένων δεν βρέθηκε.</div>';
   for (const [a] of AREAS) {
     const list = a === 'values' ? (pv.values || []).map((v) => valueLabel(v)) : areaList(pv, a);
@@ -331,7 +340,7 @@ export function drillDown(r, c) {
   S.doc.structural('Εμφάνιση λεπτομερειών', () => {
     S.wb.addSheet(name, S.si); const si = S.wb.sheetIndex(name);
     src.fields.forEach((f, j) => S.wb.setCell(si, 0, j, { v: f, s: 0 }));
-    recs.forEach((rec, i) => rec.forEach((v, j) => { if (v != null && v !== '') S.wb.setCell(si, i + 1, j, { v: isErr(v) ? v : v, s: S.wb.sheets[src.g.si].cells.get((src.g.r1 + 1) * MAX_COLS + src.g.c1 + j)?.s || 0 }); }));
+    recs.forEach((rec, i) => rec.forEach((v, j) => { if (v != null && v !== '') S.wb.setCell(si, i + 1, j, { v: isErr(v) ? v : v, s: src.g ? S.wb.sheets[src.g.si].cells.get((src.g.r1 + 1) * MAX_COLS + src.g.c1 + j)?.s || 0 : 0 }); }));
     S.wb.tables.push({ name: uniqueTableName(), sheet: si, r1: 0, c1: 0, r2: Math.max(1, recs.length), c2: src.fields.length - 1, header: true, columns: src.fields.map((n) => ({ name: n })), style: 'TableStyleMedium2', rowStripes: true, filter: true });
   });
   S.si = -1; commands.activateSheet(S.wb.sheetIndex(name)); done();

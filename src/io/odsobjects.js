@@ -84,7 +84,7 @@ export function dataPilotsXml(wb, { readSource, itemLabel }) {
   const out = [];
   wb.sheets.forEach((sh, si) => {
     for (const pv of sh.pivots || []) {
-      const src = readSource(wb, pv.source); if (!src || !pv.out) continue; const g = src.g; const ssh = wb.sheets[g.si]?.name; if (!ssh) continue;
+      const src = readSource(wb, pv.source); if (!src || !src.g || !pv.out) continue; const g = src.g; const ssh = wb.sheets[g.si]?.name; if (!ssh) continue;
       const srcAddr = `${qs(ssh)}.${colName(g.c1)}${g.r1 + 1}:${qs(ssh)}.${colName(g.c2)}${g.r2 + 1}`;
       const tgt = `${qs(sh.name)}.${colName(pv.out.c1)}${pv.out.r1 + 1}:${qs(sh.name)}.${colName(pv.out.c2)}${pv.out.r2 + 1}`;
       const members = (f) => { const hidden = pv.hidden?.[f] || []; return hidden.length ? `<table:data-pilot-level table:show-empty="false"><table:data-pilot-members>${hidden.map((h) => tag('table:data-pilot-member', { 'table:name': String(itemLabel(h)), 'table:display': 'false' })).join('')}</table:data-pilot-members></table:data-pilot-level>` : '<table:data-pilot-level table:show-empty="false"/>'; };

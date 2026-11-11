@@ -59,6 +59,10 @@ export class Workbook {
   addSheet(name = this.nextSheetName(), at = this.sheets.length) {
     if (this.sheetIndex(name) >= 0) throw new Error(`Υπάρχει ήδη φύλλο «${name}»`);
     const s = new Sheet(name); this.sheets.splice(at, 0, s);
+    if (at < this.sheets.length - 1) { // οι δείκτες φύλλων πινάκων και τοπικών ονομάτων μετατοπίζονται
+      this.tables = this.tables.map((t) => (t.sheet >= at ? { ...t, sheet: t.sheet + 1 } : t));
+      if ([...this.names.values()].some((n) => n.sheet != null && n.sheet >= at)) { const m = new Map(); for (const n of this.names.values()) { const x = n.sheet != null && n.sheet >= at ? { ...n, sheet: n.sheet + 1 } : n; m.set((x.sheet == null ? '' : x.sheet + '!') + x.name.toLowerCase(), x); } this.names = m; }
+    }
     if (at < this.sheets.length - 1) this.reindexAll();
     this.emit({ type: 'sheets' }); return s;
   }

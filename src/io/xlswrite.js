@@ -50,6 +50,7 @@ export function xlsLosses(wb) {
   if (any((sh) => sh.spill?.size)) L.push('Οι δυναμικοί πίνακες (χύσιμο) αποθηκεύονται ως τιμές');
   if (wb.vba?.modules?.length) L.push('Μακροεντολές VBA');
   if (wb.props.track?.on) L.push('Το ιστορικό της παρακολούθησης αλλαγών');
+  if (wb.queries?.length || wb.model?.tables?.length) L.push('Ερωτήματα (Power Query) και μοντέλο δεδομένων (μένουν τα δεδομένα)');
   return L;
 }
 
