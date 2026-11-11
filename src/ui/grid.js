@@ -65,7 +65,9 @@ export function render() { if (!raf) raf = requestAnimationFrame(() => { raf = 0
 export function renderNow() { if (raf) { cancelAnimationFrame(raf); raf = 0; } draw(); }
 
 /* ---------- επεκτάσεις σχεδίασης: κουμπιά μέσα στο πλέγμα, στρώσεις στυλ, επικαλύψεις ---------- */
-let buttons = []; let underFn = null; const paneHooks = [];
+let buttons = []; let underFn = null; const paneHooks = []; const afterHooks = [];
+/** Κλήση μετά από κάθε σχεδίαση (π.χ. για τη θέση των γραφημάτων). */
+export function onAfterDraw(fn) { afterHooks.push(fn); }
 /** Στρώση στυλ «κάτω» από τη μορφή του κελιού (π.χ. στυλ πίνακα): fn(si, r, c) → στυλ ή null. */
 export function setUnderLayer(fn) { underFn = fn; }
 /** Σχεδίαση επιπλέον στοιχείων σε κάθε τμήμα: fn(api) με { ctx, p, z, rectIn, addButton, sheet }. */
@@ -89,6 +91,7 @@ function draw() {
   ctx.fillStyle = '#9aa3ad';
   if (V.fr) ctx.fillRect(V.hw, V.hh + V.fh - 0.5, W - V.hw, 1);
   if (V.fc) ctx.fillRect(V.hw + V.fw - 0.5, V.hh, 1, H - V.hh);
+  for (const fn of afterHooks) fn();
 }
 
 function drawPane(p) {

@@ -199,7 +199,7 @@ async function writeAs(path, fmtId, dlName) {
       const r = await choice({ title: 'Αποθήκευση ως κείμενο', body: `Η μορφή ${f.id === 'tsv' ? 'TSV' : 'CSV'} κρατά <b>μόνο το ενεργό φύλλο</b> («${esc(S.wb.sheets[S.si].name)}»), χωρίς μορφοποίηση και χωρίς τύπους (αποθηκεύονται οι τιμές).`, buttons: [['ok', 'Αποθήκευση', true], ['cancel', 'Άκυρο']] });
       if (r !== 'ok') return false; S.csvWarned = true;
     }
-    const odsLost = f.id === 'ods' ? [S.wb.sheets.some((s) => s.cf?.length) && 'η μορφοποίηση υπό όρους', S.wb.sheets.some((s) => s.validations?.length) && 'οι κανόνες επικύρωσης δεδομένων', S.wb.tables.length && 'οι πίνακες (τα δεδομένα και οι τύποι διατηρούνται, με κανονικές αναφορές κελιών)', S.wb.sheets.some((s) => s.props.autoFilter) && 'τα αυτόματα φίλτρα'].filter(Boolean) : [];
+    const odsLost = f.id === 'ods' ? [S.wb.sheets.some((s) => s.cf?.length) && 'η μορφοποίηση υπό όρους', S.wb.sheets.some((s) => s.validations?.length) && 'οι κανόνες επικύρωσης δεδομένων', S.wb.tables.length && 'οι πίνακες (τα δεδομένα και οι τύποι διατηρούνται, με κανονικές αναφορές κελιών)', S.wb.sheets.some((s) => s.props.autoFilter) && 'τα αυτόματα φίλτρα', S.wb.sheets.some((s) => s.charts?.length || s.sparklines?.length) && 'τα γραφήματα'].filter(Boolean) : [];
     if (odsLost.length && !S.odsWarned) {
       const r = await choice({ title: 'Αποθήκευση ως .ods', body: `Σε αρχεία .ods <b>δεν αποθηκεύονται ακόμα</b>: ${odsLost.join(', ')}. Σε .xlsx αποθηκεύονται κανονικά.`, buttons: [['ok', 'Αποθήκευση', true], ['cancel', 'Άκυρο']] });
       if (r !== 'ok') return false; S.odsWarned = true;

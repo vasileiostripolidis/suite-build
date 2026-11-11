@@ -33,6 +33,7 @@
     <button class="tab" data-tab="data">Δεδομένα</button>
     <button class="tab" data-tab="view">Προβολή</button>
     <button class="tab ctx" data-tab="tableDesign" hidden>Σχεδίαση πίνακα</button>
+    <button class="tab ctx" data-tab="chartDesign" hidden>Γράφημα</button>
   </nav>
 
   <section class="ribbon" id="ribbon">
@@ -147,6 +148,32 @@
           <button class="big" data-cmd="createTable" title="Πίνακας (Ctrl+T)"><i data-lucide="table-2"></i><span>Πίνακας</span></button>
         </div>
         <div class="glabel">Πίνακες</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="insertChartDialog" title="Προτεινόμενα γραφήματα"><i data-lucide="bar-chart-big"></i><span>Γραφήματα</span></button>
+          <div class="col">
+            <div class="row">
+              <button class="btn" data-menu="chColMenu" title="Στήλες ή ράβδοι"><i data-lucide="bar-chart-3"></i><i data-lucide="chevron-down" class="dd"></i></button>
+              <button class="btn" data-menu="chLineMenu" title="Γραμμή ή περιοχή"><i data-lucide="line-chart"></i><i data-lucide="chevron-down" class="dd"></i></button>
+              <button class="btn" data-menu="chPieMenu" title="Πίτα ή ντόνατ"><i data-lucide="pie-chart"></i><i data-lucide="chevron-down" class="dd"></i></button>
+            </div>
+            <div class="row">
+              <button class="btn" data-menu="chXYMenu" title="Διασπορά, φυσαλίδες, ραντάρ"><i data-lucide="scatter-chart"></i><i data-lucide="chevron-down" class="dd"></i></button>
+              <button class="btn" data-cmd="insertCombo" title="Συνδυασμός: στήλες και γραμμή"><i data-lucide="bar-chart-big"></i></button>
+            </div>
+          </div>
+        </div>
+        <div class="glabel">Γραφήματα</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <button class="btn" data-cmd="sparkLine"><i data-lucide="activity"></i> Γραμμή</button>
+          <button class="btn" data-cmd="sparkColumn"><i data-lucide="bar-chart"></i> Στήλη</button>
+          <button class="btn" data-cmd="sparkWinLoss"><i data-lucide="git-commit-horizontal"></i> Κέρδος/Ζημία</button>
+          <button class="btn" data-cmd="sparkClear" title="Απαλοιφή γραφημάτων σε κελιά από την επιλογή"><i data-lucide="eraser"></i> Απαλοιφή</button>
+        </div>
+        <div class="glabel">Γραφήματα σε κελιά</div>
       </div>
     </div>
     <!-- Τύποι -->
@@ -269,6 +296,35 @@
       <div class="group">
         <div class="row big-row"><button class="big" data-menu="tableStylesMenu"><i data-lucide="palette"></i><span>Στυλ<br />πίνακα</span></button></div>
         <div class="glabel">Στυλ πίνακα</div>
+      </div>
+    </div>
+    <!-- Γράφημα (εμφανίζεται όταν είναι επιλεγμένο γράφημα) -->
+    <div class="panel" data-panel="chartDesign" hidden>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="chartType"><i data-lucide="bar-chart-3"></i><span>Αλλαγή τύπου<br />γραφήματος</span></button>
+          <button class="big" data-cmd="chartData"><i data-lucide="table"></i><span>Επιλογή<br />δεδομένων</span></button>
+          <button class="big" data-cmd="chartSwitch"><i data-lucide="arrow-left-right"></i><span>Εναλλαγή<br />γραμμής/στήλης</span></button>
+        </div>
+        <div class="glabel">Τύπος και δεδομένα</div>
+      </div>
+      <div class="group">
+        <div class="ch-opts">
+          <label>Τίτλος: <input id="chTitle" spellcheck="false" placeholder="(χωρίς τίτλο)" /></label>
+          <label>Υπόμνημα: <select id="chLegend"><option value="none">Κανένα</option><option value="right">Δεξιά</option><option value="top">Επάνω</option><option value="left">Αριστερά</option><option value="bottom">Κάτω</option></select></label>
+          <label><input type="checkbox" id="chLabels" /> Ετικέτες δεδομένων</label>
+          <label><input type="checkbox" id="chGrid" /> Γραμμές πλέγματος</label>
+          <label>Άξονας Χ: <input id="chXTitle" placeholder="τίτλος άξονα" /></label>
+          <label>Άξονας Υ: <input id="chYTitle" placeholder="τίτλος άξονα" /></label>
+        </div>
+        <div class="glabel">Στοιχεία γραφήματος</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <label class="tbl-name">Χρώματα: <select id="chPalette"><option value="office">Office</option><option value="green">Πράσινα</option><option value="warm">Θερμά</option><option value="mono">Μπλε μονόχρωμα</option><option value="gray">Γκρι</option></select></label>
+          <button class="btn" data-cmd="chartDelete"><i data-lucide="trash-2"></i> Διαγραφή γραφήματος</button>
+        </div>
+        <div class="glabel">Στυλ</div>
       </div>
     </div>
   </section>

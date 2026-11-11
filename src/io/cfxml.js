@@ -74,7 +74,7 @@ export function cfExtXml(sh) {
     const id = `{${(0x10000000 + i).toString(16).toUpperCase()}-0000-4000-8000-${String(i).padStart(12, '0')}}`;
     x += `<x14:conditionalFormatting xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"><x14:cfRule type="iconSet" priority="${i + 1}" id="${id}"><x14:iconSet iconSet="${r.iconSet}"${r.reverse ? ' reverse="1"' : ''}${r.showValue === false ? ' showValue="0"' : ''} custom="0">${r.cfvo.map((c) => `<x14:cfvo type="${c.type}"${c.gte === false ? ' gte="0"' : ''}><xm:f>${esc(String(c.val ?? 0))}</xm:f></x14:cfvo>`).join('')}</x14:iconSet></x14:cfRule><xm:sqref>${r.ranges.map(sq).join(' ')}</xm:sqref></x14:conditionalFormatting>`;
   });
-  return n ? `<extLst><ext uri="{78C0D931-6437-407d-A8EE-F0AAD7539E65}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:conditionalFormattings>${x}</x14:conditionalFormattings></ext></extLst>` : '';
+  return n ? `<ext uri="{78C0D931-6437-407d-A8EE-F0AAD7539E65}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:conditionalFormattings>${x}</x14:conditionalFormattings></ext>` : '';
 }
 /** Στυλ → <dxf> */
 export function dxfXml(st, colorAttr, fmtId) {

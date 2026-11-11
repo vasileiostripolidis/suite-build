@@ -27,12 +27,14 @@ import './ui/validation.js';
 import * as DATA from './ui/data.js';
 import { initTableTab, refreshTab as refreshTableTab } from './ui/tables.js';
 import './ui/whatif.js';
+import { initChartTab } from './ui/charts.js';
+import './ui/sparklines.js';
 import { CFEngine } from './engine/cf.js';
 
 /* ---------- βιβλίο ---------- */
 function newWorkbook() { const wb = new Workbook(); wb.addSheet('Φύλλο1'); return wb; }
 function attach(wb) {
-  S.wb = wb; S.doc = new Doc(wb); S.perSheet = new Map(); S.lossyOk = false; S.csvWarned = false; S.odsWarned = false;
+  S.wb = wb; S.doc = new Doc(wb); S.perSheet = new Map(); S.chartSel = null; S.lossyOk = false; S.csvWarned = false; S.odsWarned = false;
   S.si = Math.min(wb.active || 0, wb.sheets.length - 1); if (wb.sheets[S.si]?.hidden) S.si = Math.max(0, wb.sheets.findIndex((x) => !x.hidden));
   S.cf = new CFEngine(wb);
   wb.on((e) => { S.cf.invalidate(); if (e.type === 'sheets') renderTabs(); dataChanged(); render(); });
@@ -129,6 +131,7 @@ Object.assign(commands, {
   sortAsc: () => DATA.quickSort(false), sortDesc: () => DATA.quickSort(true), sortDialog: DATA.sortDialog,
   toggleFilter: DATA.toggleFilter, clearFilters: DATA.clearFilters, reapplyFilter: DATA.reapplyFilter,
   removeDuplicates: DATA.removeDupesDialog, textToColumns: DATA.textToColumns,
+  insertCombo: () => commands.insertChart('combo'),
   find: () => openFind('find'), replace: () => openFind('replace'), cfNewRule: () => cfNewRule(), cfManager: () => cfManager(),
   open: () => F.openDialog(), save: () => F.save(), saveAs: () => F.saveAs(),
   refreshAll: () => { dataChanged(); renderTabs(); render(); refreshFormulaBar(); },
@@ -258,7 +261,7 @@ async function boot() {
   const saved = await loadSaved();
   let wb; if (saved?.sheets?.length) { try { wb = workbookFromJSON(saved); if (saved.title) $('#docName').textContent = saved.title; S.file = saved.file || null; S.dirty = !!saved.dirty; } catch (e) { console.warn('ανάκτηση', e); wb = null; } }
   attach(wb || newWorkbook());
-  icons(); initGrid(); initEditor(); initMouse(); initKeys(); initSheets(); initRibbon(); initWindow(); initFileKeys(); initTableTab();
+  icons(); initGrid(); initEditor(); initMouse(); initKeys(); initSheets(); initRibbon(); initWindow(); initFileKeys(); initTableTab(); initChartTab();
   F.initFiles({ attach: (w, title) => replaceBook(w, title), after: () => {}, title: refreshTitle, rename: (t) => { $('#docName').textContent = t; refreshTitle(); scheduleSave(); } });
   boot2(); refreshTitle();
   if (saved?.sheets?.length && S.dirty) toast('Η εργασία σου επανήλθε από την αυτόματη ανάκτηση.', 3500);
