@@ -1,15 +1,9 @@
 // Μενού περιβάλλοντος και αναπτυσσόμενα μενού της κορδέλας.
 import { S, $, commands } from './state.js';
 import { icons } from './icons.js';
+import { themePalette, themeOf, STANDARD_COLORS } from '../core/themes.js';
 
-const PALETTE = [
-  '#ffffff', '#000000', '#e7e6e6', '#44546a', '#4472c4', '#ed7d31', '#a5a5a5', '#ffc000', '#5b9bd5', '#70ad47',
-  '#f2f2f2', '#7f7f7f', '#d0cece', '#d6dce4', '#d9e2f3', '#fbe5d5', '#ededed', '#fff2cc', '#deebf6', '#e2efd9',
-  '#d8d8d8', '#595959', '#aeabab', '#adb9ca', '#b4c6e7', '#f7cbac', '#dbdbdb', '#fee599', '#bdd7ee', '#c5e0b3',
-  '#bfbfbf', '#3f3f3f', '#757070', '#8496b0', '#8eaadb', '#f4b183', '#c9c9c9', '#ffd965', '#9cc3e5', '#a8d08d',
-  '#a5a5a5', '#262626', '#3a3838', '#323f4f', '#2f5496', '#c55a11', '#7b7b7b', '#bf9000', '#2e75b5', '#538135',
-  '#c00000', '#ff0000', '#ffc000', '#ffff00', '#92d050', '#00b050', '#00b0f0', '#0070c0', '#002060', '#7030a0',
-];
+const PALETTE = () => [...themePalette(themeOf(S.wb)), ...STANDARD_COLORS];
 let open = null; let sub = null;
 export function closeMenus() { closeSub(); if (open) { open.remove(); open = null; } }
 function closeSub() { if (sub) { sub.remove(); sub = null; } }
@@ -25,7 +19,7 @@ export function showMenu(x, y, items, { anchor, child } = {}) {
     if (it.header) { m.insertAdjacentHTML('beforeend', `<div class="menu-h">${it.header}</div>`); continue; }
     if (it.palette) {
       const p = document.createElement('div'); p.className = 'palette';
-      for (const c of PALETTE) { const s = document.createElement('span'); s.style.background = c; s.title = c; s.addEventListener('mousedown', (e) => { e.preventDefault(); closeMenus(); it.onPick(c); $('#cellInput').focus(); }); p.appendChild(s); }
+      for (const c of PALETTE()) { const s = document.createElement('span'); s.style.background = c; s.title = c; s.addEventListener('mousedown', (e) => { e.preventDefault(); closeMenus(); it.onPick(c); $('#cellInput').focus(); }); p.appendChild(s); }
       m.appendChild(p);
       if (it.none) { const b = document.createElement('button'); b.textContent = it.none; b.addEventListener('mousedown', (e) => { e.preventDefault(); closeMenus(); it.onPick(null); }); m.appendChild(b); }
       const more = document.createElement('button'); more.textContent = 'Περισσότερα χρώματα…'; more.addEventListener('mousedown', (e) => { e.preventDefault(); const inp = document.createElement('input'); inp.type = 'color'; inp.addEventListener('change', () => it.onPick(inp.value)); closeMenus(); inp.click(); }); m.appendChild(more);

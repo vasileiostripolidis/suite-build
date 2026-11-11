@@ -13,15 +13,19 @@ const stem = (n) => baseName(n).replace(/\.[^.]+$/, '');
 export const SAVE_FORMATS = [
   { id: 'xlsx', ext: 'xlsx', label: 'Βιβλίο εργασίας Excel (.xlsx)' },
   { id: 'xlsm', ext: 'xlsm', label: 'Βιβλίο εργασίας Excel με δυνατότητα μακροεντολών (.xlsm)' },
+  { id: 'xls', ext: 'xls', label: 'Βιβλίο εργασίας Excel 97–2003 (.xls)' },
+  { id: 'xltx', ext: 'xltx', label: 'Πρότυπο Excel (.xltx)' },
+  { id: 'xltm', ext: 'xltm', label: 'Πρότυπο Excel με δυνατότητα μακροεντολών (.xltm)' },
   { id: 'ods', ext: 'ods', label: 'Υπολογιστικό φύλλο OpenDocument (.ods)' },
   { id: 'csv', ext: 'csv', label: 'CSV UTF-8, διαχωρισμός με κόμμα (.csv)', sep: ',' },
   { id: 'csv-semi', ext: 'csv', label: 'CSV UTF-8, διαχωρισμός με ελληνικό ερωτηματικό «;» (.csv)', sep: ';', decimalComma: true },
   { id: 'tsv', ext: 'tsv', label: 'Κείμενο με στηλοθέτες (.tsv)', sep: '\t' },
 ];
-const OPEN_EXT = ['xlsx', 'xlsm', 'xls', 'ods', 'csv', 'tsv', 'txt'];
+const OPEN_EXT = ['xlsx', 'xlsm', 'xltx', 'xltm', 'xls', 'ods', 'csv', 'tsv', 'txt'];
 const OPEN_FILTERS = [
   { name: 'Όλα τα υπολογιστικά φύλλα', extensions: OPEN_EXT },
   { name: 'Βιβλίο εργασίας Excel (.xlsx)', extensions: ['xlsx', 'xlsm'] },
+  { name: 'Πρότυπο Excel (.xltx, .xltm)', extensions: ['xltx', 'xltm'] },
   { name: 'Βιβλίο εργασίας Excel 97–2003 (.xls)', extensions: ['xls'] },
   { name: 'OpenDocument (.ods)', extensions: ['ods'] },
   { name: 'Κείμενο (.csv, .tsv, .txt)', extensions: ['csv', 'tsv', 'txt'] },
@@ -47,10 +51,10 @@ export async function parseFile(bytes, name) {
   if (isZip) {
     const txt = new TextDecoder().decode(bytes.subarray(30, 120));
     if (ext === 'ods' || /mimetypeapplication\/vnd\.oasis/.test(txt)) { const { readODS } = await import('../io/ods.js'); return { ...readODS(bytes), format: 'ods' }; }
-    const { readXLSX } = await import('../io/xlsx.js'); const r = readXLSX(bytes); return { ...r, format: r.wb.vba && ext !== 'xlsx' ? 'xlsm' : 'xlsx' };
+    const { readXLSX } = await import('../io/xlsx.js'); const r = readXLSX(bytes); const macro = !!r.wb.vba && ext !== 'xlsx' && ext !== 'xltx'; return { ...r, format: r.template || /^xlt/.test(ext) ? (macro ? 'xltm' : 'xltx') : macro ? 'xlsm' : 'xlsx' };
   }
   if (isCfb) { const { readXLS } = await import('../io/xls.js'); return { ...readXLS(bytes), format: 'xls' }; }
-  if (['xlsx', 'xlsm', 'xls', 'ods'].includes(ext)) throw new Error('Το αρχείο είναι κατεστραμμένο ή δεν είναι υπολογιστικό φύλλο.');
+  if (['xlsx', 'xlsm', 'xltx', 'xltm', 'xls', 'ods'].includes(ext)) throw new Error('Το αρχείο είναι κατεστραμμένο ή δεν είναι υπολογιστικό φύλλο.');
   const { readCSV } = await import('../io/csv.js');
   const r = readCSV(bytes, { name: stem(name).slice(0, 31) || 'Φύλλο1', sep: ext === 'tsv' ? '\t' : undefined });
   return { wb: r.wb, warnings: [], info: r.info, format: ext === 'tsv' ? 'tsv' : r.info.sep === ';' ? 'csv-semi' : r.info.sep === '\t' ? 'tsv' : 'csv' };
@@ -58,7 +62,8 @@ export async function parseFile(bytes, name) {
 /** βιβλίο → bytes στη μορφή που ζητήθηκε */
 export async function serialize(wb, fmtId, si) {
   const f = SAVE_FORMATS.find((x) => x.id === fmtId) || SAVE_FORMATS[0];
-  if (f.id === 'xlsx' || f.id === 'xlsm') { const { writeXLSX } = await import('../io/xlsx.js'); return writeXLSX(wb, { title: stem(S.file?.name || ''), macros: f.id === 'xlsm' }); }
+  if (['xlsx', 'xlsm', 'xltx', 'xltm'].includes(f.id)) { const { writeXLSX } = await import('../io/xlsx.js'); return writeXLSX(wb, { title: stem(S.file?.name || ''), macros: f.id === 'xlsm' || f.id === 'xltm', template: f.id[2] === 't' }); }
+  if (f.id === 'xls') { const { writeXLS } = await import('../io/xlswrite.js'); return writeXLS(wb); }
   if (f.id === 'ods') { const { writeODS } = await import('../io/ods.js'); return writeODS(wb); }
   const { writeCSV } = await import('../io/csv.js'); return writeCSV(wb, si, { sep: f.sep, decimalComma: !!f.decimalComma });
 }
@@ -148,15 +153,14 @@ export async function openBytes(bytes, name, path) {
     const { wb, warnings = [], format, info } = await parseFile(bytes, name);
     if (un.password) passwords.set(wb, un.password);
     if (!wb.props.lossy && warnings.length) wb.props.lossy = warnings.filter((w) => !/σύστημα ημερομηνιών|κρατήθηκαν οι τιμές/.test(w));
-    const readOnlyFmt = format === 'xls';
-    S.file = { path, name, format: readOnlyFmt ? null : format, sourceFormat: format };
+    S.file = { path, name, format, sourceFormat: format };
     hooks.attach(wb, stem(name)); markClean();
     if (path) addRecent(path);
     busy();
     hooks.after?.();
     const notes = [...warnings];
     if (info) notes.unshift(`Κωδικοποίηση ${info.encoding}, διαχωριστικό «${info.sep === '\t' ? 'στηλοθέτης' : info.sep}»${info.decimalComma ? ', δεκαδικά με κόμμα' : ''}.`);
-    if (readOnlyFmt) notes.push('Τα αρχεία .xls ανοίγουν κανονικά· η αποθήκευση γίνεται στη σύγχρονη μορφή .xlsx.');
+    if (format === 'xls') notes.push('Λειτουργία συμβατότητας: το αρχείο είναι σε μορφή Excel 97–2003 (.xls). Για όλες τις δυνατότητες αποθήκευσέ το ως .xlsx (Αρχείο → Αποθήκευση ως).');
     if (notes.length) showNotes(name, notes);
     return true;
   } catch (e) {
@@ -219,16 +223,24 @@ async function writeAs(path, fmtId, dlName, quiet = false) {
       if (r === 'as') { saving = false; return saveAs(fmtId); }
       S.lossyOk = true;
     }
-    if (fmtId === 'xlsx' && S.wb.vba?.modules?.some((m) => /^\s*(Public\s+|Private\s+)?(Sub|Function)\s/im.test(m.code || '')) && !S.vbaWarned) {
+    if ((fmtId === 'xlsx' || fmtId === 'xltx') && S.wb.vba?.modules?.some((m) => /^\s*(Public\s+|Private\s+)?(Sub|Function)\s/im.test(m.code || '')) && !S.vbaWarned) {
       const r = await choice({ title: 'Μακροεντολές', body: 'Οι παρακάτω δυνατότητες δεν μπορούν να αποθηκευτούν σε βιβλίο εργασίας χωρίς μακροεντολές: <b>έργο VBA</b>.<br>Για να διατηρηθούν, επιλέξτε τον τύπο «Βιβλίο εργασίας Excel με δυνατότητα μακροεντολών (.xlsm)».', buttons: [['xlsm', 'Αποθήκευση ως .xlsm', true], ['ok', 'Συνέχεια χωρίς μακροεντολές'], ['cancel', 'Άκυρο']] });
       if (r === 'cancel') return false; if (r === 'xlsm') { saving = false; return saveAs('xlsm'); } S.vbaWarned = true;
+    }
+    if (fmtId === 'xls' && !S.xlsWarned) {
+      const { xlsLosses } = await import('../io/xlswrite.js'); const lost = xlsLosses(S.wb);
+      if (lost.length) {
+        const r = await choice({ title: 'Έλεγχος συμβατότητας', body: `Τα παρακάτω στοιχεία <b>δεν υποστηρίζονται</b> από τις παλαιότερες εκδόσεις του Excel (.xls) και θα χαθούν ή θα αλλάξουν:<ul>${lost.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`, buttons: [['ok', 'Συνέχεια'], ['xlsx', 'Αποθήκευση ως .xlsx'], ['cancel', 'Άκυρο']] });
+        if (r === 'cancel' || !r) return false; if (r === 'xlsx') { saving = false; return saveAs('xlsx'); }
+      }
+      S.xlsWarned = true;
     }
     const multi = S.wb.sheets.filter((s) => !s.hidden).length > 1;
     if (f.sep && multi && !S.csvWarned) {
       const r = await choice({ title: 'Αποθήκευση ως κείμενο', body: `Η μορφή ${f.id === 'tsv' ? 'TSV' : 'CSV'} κρατά <b>μόνο το ενεργό φύλλο</b> («${esc(S.wb.sheets[S.si].name)}»), χωρίς μορφοποίηση και χωρίς τύπους (αποθηκεύονται οι τιμές).`, buttons: [['ok', 'Αποθήκευση', true], ['cancel', 'Άκυρο']] });
       if (r !== 'ok') return false; S.csvWarned = true;
     }
-    const odsLost = f.id === 'ods' ? [S.wb.sheets.some((s) => s.cf?.length) && 'η μορφοποίηση υπό όρους', S.wb.sheets.some((s) => s.validations?.length) && 'οι κανόνες επικύρωσης δεδομένων', S.wb.tables.length && 'οι πίνακες (τα δεδομένα και οι τύποι διατηρούνται, με κανονικές αναφορές κελιών)', S.wb.sheets.some((s) => s.props.autoFilter) && 'τα αυτόματα φίλτρα', S.wb.sheets.some((s) => s.charts?.length || s.sparklines?.length) && 'τα γραφήματα', S.wb.sheets.some((s) => s.pivots?.length) && 'οι συγκεντρωτικοί πίνακες (μένουν οι τιμές τους)', S.wb.sheets.some((s) => s.slicers?.length) && 'οι αναλυτές', S.wb.sheets.some((s) => s.shapes?.length) && 'οι εικόνες, τα σχήματα και τα στοιχεία ελέγχου'].filter(Boolean) : [];
+    const odsLost = f.id === 'ods' ? [S.wb.sheets.some((s) => s.cf?.length) && 'η μορφοποίηση υπό όρους', S.wb.sheets.some((s) => s.validations?.length) && 'οι κανόνες επικύρωσης δεδομένων', S.wb.tables.length && 'οι πίνακες (τα δεδομένα και οι τύποι διατηρούνται, με κανονικές αναφορές κελιών)', S.wb.sheets.some((s) => s.props.autoFilter) && 'τα αυτόματα φίλτρα', S.wb.sheets.some((s) => s.sparklines?.length) && 'τα γραφήματα sparkline', S.wb.sheets.some((s) => s.pivots?.some((p) => p.calcFields?.length || p.groups && Object.keys(p.groups).length || p.values?.some((v) => v.show && v.show !== 'normal'))) && 'οι ομαδοποιήσεις, τα υπολογιζόμενα πεδία και οι «εμφάνιση τιμών ως» των συγκεντρωτικών πινάκων', S.wb.sheets.some((s) => s.slicers?.length) && 'οι αναλυτές και τα χρονολόγια', S.wb.sheets.some((s) => s.shapes?.length) && 'οι εικόνες, τα σχήματα και τα στοιχεία ελέγχου'].filter(Boolean) : [];
     if (odsLost.length && !S.odsWarned) {
       const r = await choice({ title: 'Αποθήκευση ως .ods', body: `Σε αρχεία .ods <b>δεν αποθηκεύονται ακόμα</b>: ${odsLost.join(', ')}. Σε .xlsx αποθηκεύονται κανονικά.`, buttons: [['ok', 'Αποθήκευση', true], ['cancel', 'Άκυρο']] });
       if (r !== 'ok') return false; S.odsWarned = true;
@@ -240,6 +252,7 @@ async function writeAs(path, fmtId, dlName, quiet = false) {
     else if (pw) toast('Ο κωδικός πρόσβασης εφαρμόζεται μόνο σε αρχεία .xlsx· το αρχείο αποθηκεύτηκε χωρίς κωδικό.', 4000);
     const name = path ? baseName(path) : dlName;
     if (path) await writePath(path, bytes); else download(bytes, name);
+    if (fmtId === 'xltx' || fmtId === 'xltm') { const P = await import('./personal.js'); await P.addTemplate(stem(name), bytes, fmtId === 'xltm'); }
     S.file = { path, name, format: fmtId, sourceFormat: fmtId };
     if (path) addRecent(path);
     hooks.rename?.(stem(name)); markClean();

@@ -34,6 +34,8 @@ import { initPivotTab } from './ui/pivots.js';
 import { initPageLayoutTab, printPage } from './ui/pagelayout.js';
 import './ui/comments.js';
 import './ui/review.js';
+import './ui/proofing.js';
+import './ui/track.js';
 import './ui/macros.js';
 import { scheduleUpdates, checkForUpdates, getUpdateSettings, setUpdateSettings } from './ui/updates.js';
 import { version as APP_VERSION } from '../package.json';
@@ -42,12 +44,16 @@ import './ui/sparklines.js';
 import { CFEngine } from './engine/cf.js';
 import { initSuite, applyMode, refreshUser, openUrl } from './ui/suite.js';
 import { TEMPLATES } from './ui/templates.js';
+import { syncDefaultFont } from './core/themes.js';
+import { DEFAULT_FONT } from './core/styles.js';
+import './ui/themes.js';
+import { listTemplates, getTemplate, removeTemplate } from './ui/personal.js';
 import { initShapesTab, preloadMedia } from './ui/shapes.js';
 
 /* ---------- βιβλίο ---------- */
 function newWorkbook() { const wb = new Workbook(); wb.addSheet('Φύλλο1'); return wb; }
 function attach(wb) {
-  S.wb = wb; S.doc = new Doc(wb); S.shapeSel = null; preloadMedia(wb); S.perSheet = new Map(); S.chartSel = null; S.lossyOk = false; S.csvWarned = false; S.odsWarned = false;
+  S.wb = wb; syncDefaultFont(wb); S.doc = new Doc(wb); S.shapeSel = null; preloadMedia(wb); S.perSheet = new Map(); S.chartSel = null; S.lossyOk = false; S.csvWarned = false; S.odsWarned = false;
   S.si = Math.min(wb.active || 0, wb.sheets.length - 1); if (wb.sheets[S.si]?.hidden) S.si = Math.max(0, wb.sheets.findIndex((x) => !x.hidden));
   S.cf = new CFEngine(wb);
   wb.on((e) => { S.cf.invalidate(); if (e.type === 'sheets') renderTabs(); dataChanged(); render(); });
@@ -93,7 +99,7 @@ function refreshRibbon() {
   tog('bold', f.b); tog('italic', f.i); tog('underline', f.u); tog('strike', f.s); tog('wrap', al.wrap);
   tog('hLeft', al.h === 'left'); tog('hCenter', al.h === 'center'); tog('hRight', al.h === 'right');
   tog('mergeCenter', selectionMerged()); tog('vTop', al.v === 'top'); tog('vMiddle', al.v === 'center'); tog('vBottom', !al.v || al.v === 'bottom');
-  const fn = $('#fontName'); const name = f.name || 'Calibri'; if (![...fn.options].some((o) => o.value === name)) fn.add(new Option(name, name)); fn.value = name;
+  const fn = $('#fontName'); const name = f.name || DEFAULT_FONT.name; if (![...fn.options].some((o) => o.value === name)) fn.add(new Option(name, name)); fn.value = name;
   const fs = $('#fontSize'); const size = String(f.size || 11); if (![...fs.options].some((o) => o.value === size)) fs.add(new Option(size, size)); fs.value = size;
   const nf = $('#numFmt'); const fmt = st.numFmt || 'General'; const opt = [...nf.options].find((o) => o.value === fmt); nf.value = opt ? fmt : '__custom'; if (!opt) nf.options[nf.options.length - 1].textContent = 'Προσαρμοσμένη';
 }
@@ -175,7 +181,7 @@ function initRibbon() {
   $('#fontSize').innerHTML = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72].map((s) => `<option>${s}</option>`).join('');
   const NF = [['General', 'Γενική'], ['0.00', 'Αριθμός'], ['#,##0.00 €', 'Νόμισμα'], ['_-* #,##0.00 €_-;-* #,##0.00 €_-;_-* "-"?? €_-;_-@_-', 'Λογιστική'], ['d/m/yyyy', 'Σύντομη ημερομηνία'], ['dddd, d mmmm yyyy', 'Πλήρης ημερομηνία'], ['h:mm:ss', 'Ώρα'], ['0.00%', 'Ποσοστό'], ['# ?/?', 'Κλάσμα'], ['0.00E+00', 'Επιστημονική'], ['@', 'Κείμενο'], ['__custom', 'Προσαρμοσμένη']];
   $('#numFmt').innerHTML = NF.map(([v, l]) => `<option value='${v}'>${l}</option>`).join('');
-  $('#fontName').addEventListener('change', (e) => { A.applyStyle({ font: { name: e.target.value === 'Calibri' ? null : e.target.value } }); $('#cellInput').focus(); });
+  $('#fontName').addEventListener('change', (e) => { A.applyStyle({ font: { name: e.target.value === DEFAULT_FONT.name ? null : e.target.value } }); $('#cellInput').focus(); });
   $('#fontSize').addEventListener('change', (e) => { A.fontSize(0, +e.target.value); $('#cellInput').focus(); });
   $('#numFmt').addEventListener('change', (e) => { if (e.target.value !== '__custom') A.setNumFmt(e.target.value); $('#cellInput').focus(); });
   // προβολή
@@ -201,6 +207,11 @@ function initRibbon() {
 const sheetRefName = () => { const n = sheet().name; return /^[A-Za-z_Ͱ-Ͽ][\w.Ͱ-Ͽ]*$/.test(n) && !/^[A-Za-z]{1,3}\d+$/.test(n) ? n : `'${n.replace(/'/g, "''")}'`; };
 
 /* ---------- Αρχείο (backstage) ---------- */
+async function personalSection(el) {
+  if (!el) return; const list = await listTemplates();
+  el.innerHTML = list.length ? `<h2>Προσωπικά πρότυπα</h2><div class="bs-cards">${list.map((t) => `<button class="tpl-card" data-ptpl="${escH(t.name)}" title="${escH(t.name)}"><div class="thumb open"><i data-lucide="${t.macro ? 'file-code' : 'file-spreadsheet'}"></i></div><b>${escH(t.name)}</b><small>${new Date(t.date).toLocaleDateString('el-GR')}</small><span class="ptpl-del" data-ptpl-del="${escH(t.name)}" title="Κατάργηση από τα προσωπικά πρότυπα">×</span></button>`).join('')}</div>` : '';
+  icons(el);
+}
 const escH = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function openBackstage(start = 'home') {
   const bs = $('#backstage'); bs.hidden = false;
@@ -213,21 +224,23 @@ function openBackstage(start = 'home') {
       const h = new Date().getHours(); const greet = h >= 5 && h < 12 ? 'Καλημέρα' : h >= 12 && h < 19 ? 'Καλό απόγευμα' : 'Καλησπέρα';
       body.innerHTML = `<div class="bs-home-head"><h1>${greet}</h1><label class="bs-search"><i data-lucide="search"></i><input id="bsSearch" type="search" placeholder="Αναζήτηση σε πρόσφατα βιβλία και πρότυπα" /></label></div>
         <div class="bs-cards" id="bsCards"><button class="tpl-card" data-act="blank"><div class="thumb"><div class="tg-grid">${'<i></i>'.repeat(52)}</div></div><b>Κενό βιβλίο εργασίας</b></button>${TEMPLATES.map((t) => tplCard(t)).join('')}<button class="tpl-card" data-act="browse"><div class="thumb open"><i data-lucide="folder-open"></i></div><b>Άνοιγμα αρχείου</b></button></div>
-        <h2>Πρόσφατα</h2><ul class="recent" id="bsRecent">${recentHtml()}</ul>`;
+        <div id="bsPersonal"></div><h2>Πρόσφατα</h2><ul class="recent" id="bsRecent">${recentHtml()}</ul>`;
+      personalSection(body.querySelector('#bsPersonal'));
       body.querySelector('#bsSearch').addEventListener('input', (e) => { const q = e.target.value.trim().toLowerCase(); body.querySelectorAll('#bsCards [data-tpl]').forEach((c) => { c.hidden = !!q && !c.textContent.toLowerCase().includes(q) && !c.title.toLowerCase().includes(q); }); $('#bsRecent').innerHTML = recentHtml(q); icons($('#bsRecent')); });
     } else if (k === 'new') {
       body.innerHTML = `<h1>Νέο</h1><div class="bs-cards"><button class="tpl-card" data-act="blank"><div class="thumb"><div class="tg-grid">${'<i></i>'.repeat(52)}</div></div><b>Κενό βιβλίο εργασίας</b><small>Ctrl+N</small></button>${TEMPLATES.map((t) => tplCard(t, true)).join('')}</div>`;
+      body.insertAdjacentHTML('beforeend', '<div id="bsPersonal"></div>'); personalSection(body.querySelector('#bsPersonal'));
     } else if (k === 'feedback') {
       body.innerHTML = `<h1>Σχόλια</h1><div class="bs-box"><h3>Πες μας τη γνώμη σου</h3>Βρήκες πρόβλημα ή θέλεις κάποια δυνατότητα; Γράψ' το στη σελίδα του XLS στο GitHub. Βοηθά να αναφέρεις την έκδοση (${APP_VERSION}) και, αν γίνεται, τα βήματα που οδηγούν στο πρόβλημα.<br><br><button class="pbtn primary" data-act="issue">Αναφορά προβλήματος ή πρόταση…</button></div>`;
     } else if (k === 'open') {
       const rec = F.isDesktop ? F.recent() : [];
       void rec; body.innerHTML = `<h1>Άνοιγμα</h1><button class="bs-big" data-act="browse"><i data-lucide="folder-open"></i> Αναζήτηση…</button>
         <h2>Πρόσφατα</h2><ul class="recent">${recentHtml()}</ul><br>
-        <div class="bs-box">Ανοίγουν αρχεία <b>.xlsx, .xlsm, .xls, .ods, .csv, .tsv, .txt</b>. Μπορείς επίσης να σύρεις ένα αρχείο πάνω στο παράθυρο.</div>`;
+        <div class="bs-box">Ανοίγουν αρχεία <b>.xlsx, .xlsm, .xltx, .xltm, .xls, .ods, .csv, .tsv, .txt</b>. Μπορείς επίσης να σύρεις ένα αρχείο πάνω στο παράθυρο.</div>`;
     } else if (k === 'saveas') {
       const cur = S.file?.format || 'xlsx';
       body.innerHTML = `<h1>Αποθήκευση ως</h1><div class="bs-box"><div class="bs-fmts">${F.SAVE_FORMATS.map((f) => `<label><input type="radio" name="bsFmt" value="${f.id}"${f.id === cur ? ' checked' : ''}> ${f.label}</label>`).join('')}</div><br><button class="pbtn primary" data-act="saveas">${F.isDesktop ? 'Αποθήκευση ως…' : 'Λήψη…'}</button></div>
-        <div class="bs-box">Οι μορφές CSV/TSV κρατούν μόνο το ενεργό φύλλο, χωρίς μορφοποίηση. Τα αρχεία .xls (Excel 97–2003) ανοίγουν, αλλά αποθηκεύονται ως .xlsx.</div>`;
+        <div class="bs-box">Οι μορφές CSV/TSV κρατούν μόνο το ενεργό φύλλο, χωρίς μορφοποίηση. Η μορφή .xls (Excel 97–2003) έχει όρια (65.536 γραμμές × 256 στήλες) και δεν κρατά γραφήματα, συγκεντρωτικούς πίνακες κ.ά.· πριν την αποθήκευση γίνεται έλεγχος συμβατότητας. Τα πρότυπα (.xltx/.xltm) εμφανίζονται και στο Αρχείο → Νέο → Προσωπικά.</div>`;
     } else if (k === 'info') {
       const lossy = S.wb.props.lossy || [];
       body.innerHTML = `<h1>Πληροφορίες</h1><div class="bs-box"><h3>${escH($('#docName').textContent)}</h3>${S.file?.path ? `Θέση: ${escH(S.file.path)}<br>` : S.file ? `Αρχείο: ${escH(S.file.name)}<br>` : 'Δεν έχει αποθηκευτεί ακόμα σε αρχείο.<br>'}Φύλλα: ${S.wb.sheets.length} · Κελιά με περιεχόμενο: ${S.wb.sheets.reduce((s, x) => s + x.cells.size, 0).toLocaleString('el-GR')}</div>
@@ -256,8 +269,10 @@ function openBackstage(start = 'home') {
     page(k);
   });
   bs.querySelector('.bs-body').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-act],[data-path],[data-tpl]'); if (!b) return;
+    const b = e.target.closest('[data-ptpl-del],[data-act],[data-path],[data-tpl],[data-ptpl]'); if (!b) return;
     if (b.dataset.tpl) { const t = TEMPLATES.find((x) => x.id === b.dataset.tpl); if (!t || !(await F.confirmDiscard())) return; closeBackstage(); S.file = null; replaceBook(t.build(), t.name); F.markClean(); return; }
+    if (b.dataset.ptplDel) { e.stopPropagation(); await removeTemplate(b.dataset.ptplDel); return personalSection($('#bsPersonal')); }
+    if (b.dataset.ptpl) { const t = await getTemplate(b.dataset.ptpl); if (!t || !(await F.confirmDiscard())) return; closeBackstage(); try { const { wb } = await F.parseFile(t.bytes, t.name + (t.macro ? '.xltm' : '.xltx')); S.file = null; replaceBook(wb, t.name + '1'); F.markClean(); } catch (err) { toast('Το πρότυπο δεν άνοιξε: ' + (err.message || err)); } return; }
     if (b.dataset.act === 'blank') { closeBackstage(); return commands.newBook(); }
     if (b.dataset.act === 'issue') return openUrl('https://github.com/vasileiostripolidis/xls-releases/issues/new');
     if (b.dataset.path) { if (!(await F.confirmDiscard())) return; closeBackstage(); return F.openPath(b.dataset.path); }
@@ -299,7 +314,7 @@ function initFileKeys() {
 /* ---------- εκκίνηση ---------- */
 function boot2() {
   const p = sheet().props; S.zoom = p.zoom || 1; S.showGrid = p.showGrid !== false; S.showHead = p.showHead !== false;
-  invalidateGeom(); renderTabs(); setZoom(S.zoom); syncViewChecks(); selectCell(0, 0); refreshUndo(); $('#cellInput').focus();
+  invalidateGeom(); renderTabs(); setZoom(S.zoom); syncViewChecks(); selectCell(0, 0); refreshUndo(); emit('bookReady'); $('#cellInput').focus();
 }
 async function boot() {
   setFormatLocale({ locale: 'el' });

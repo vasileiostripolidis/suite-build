@@ -34,7 +34,7 @@ test('μέρη .xlsx: cache με εγγραφές, ορισμός πίνακα, 
   assert.match(pt2, /subtotal="average"/); assert.match(pt2, /showDataAs="percentOfTotal"/); assert.match(pt2, /pivotShowAs="rankDescending"/); assert.match(pt2, /colGrandTotals="0"/); assert.match(pt2, /PivotStyleMedium9/);
   assert.match(pt2, /<colFields count="1"><field x="-2"\/><\/colFields>/);
   assert.match(s('xl/pivotCache/pivotCacheDefinition2.xml'), /<fieldGroup base="4"><rangePr autoStart="1" autoEnd="1" groupBy="months"/);
-  assert.match(s('xl/workbook.xml'), /<pivotCaches><pivotCache cacheId="1" r:id="rIdP1"\/><pivotCache cacheId="2" r:id="rIdP2"\/><\/pivotCaches><\/workbook>/);
+  assert.match(s('xl/workbook.xml'), /<pivotCaches><pivotCache cacheId="1" r:id="rIdP1"\/><pivotCache cacheId="2" r:id="rIdP2"\/><\/pivotCaches><extLst><ext uri="{BBE1A952-AA13-448e-AADC-164F8A28A991}"/);
   assert.match(s('xl/worksheets/_rels/sheet2.xml.rels'), /relationships\/pivotTable" Target="..\/pivotTables\/pivotTable1.xml"/);
   assert.match(s('[Content_Types].xml'), /pivotCacheRecords\+xml/); assert.match(s('docProps/custom.xml'), /XLS.slicers/);
 });

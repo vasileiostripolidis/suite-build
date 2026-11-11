@@ -61,12 +61,13 @@ function groupLabels(grp, vals) {
  * Επιστρέφει { files:{path:xml}, sheetRels: Map(si → [{target}]), wbCaches:[{cacheId, target}], types:[{part, type}], warnings }
  */
 export function writePivotParts(wb, { fmtIdOf } = {}) {
-  const files = {}; const sheetRels = new Map(); const wbCaches = []; const types = []; const warnings = []; let n = 0;
+  const files = {}; const sheetRels = new Map(); const wbCaches = []; const types = []; const warnings = []; let n = 0; const slicerInfo = new Map();
+  const allSlicers = wb.sheets.flatMap((s) => s.slicers || []).filter((x) => x.kind === 'pivot');
   wb.sheets.forEach((sh, si) => {
     for (const pv of sh.pivots || []) {
       const src = readSource(wb, pv.source); const res = src && computePivot(wb, pv);
       if (!src || !res || res.error) { warnings.push(`Ο συγκεντρωτικός πίνακας «${pv.name}» δεν αποθηκεύτηκε ως συγκεντρωτικός (μη έγκυρη προέλευση)· μένουν οι τιμές.`); continue; }
-      n++; const cacheId = n;
+      n++; const cacheId = n; const sf = new Set(allSlicers.filter((x) => x.pivot === pv.id).map((x) => x.field)); const sInfo = { cacheId, name: pv.name, tabId: si + 1, items: new Map() };
       // προέλευση
       const t = wb.tables.find((x) => '=' + x.name.toLowerCase() === String(pv.source).toLowerCase());
       const wsSrc = t ? tag('worksheetSource', { name: t.name }) : tag('worksheetSource', { ref: `${colName(src.g.c1)}${src.g.r1 + 1}:${colName(src.g.c2)}${src.g.r2 + 1}`, sheet: wb.sheets[src.g.si].name });
@@ -80,7 +81,7 @@ export function writePivotParts(wb, { fmtIdOf } = {}) {
           const g = groupLabels(grp, vals); groups[i] = g.labels; const items = fieldItems(src, f, null); shared[i] = items;
           return `<cacheField name="${esc(f)}" numFmtId="${isDate ? 14 : 0}">${tag('sharedItems', { ...sharedAttrs(vals, isDate), count: items.length }, items.map((it) => itemXml(it.v, isDate)).join(''))}<fieldGroup base="${i}">${tag('rangePr', { autoStart: grp.by || grp.start == null ? 1 : 0, autoEnd: grp.by || grp.end == null ? 1 : 0, ...g.range })}<groupItems count="${g.labels.length}">${g.labels.map((l) => tag('s', { v: l })).join('')}</groupItems></fieldGroup></cacheField>`;
         }
-        if (numericOnly && !axis) { shared[i] = null; return `<cacheField name="${esc(f)}" numFmtId="${isDate ? 14 : 0}">${tag('sharedItems', sharedAttrs(vals, isDate))}</cacheField>`; }
+        if (numericOnly && !axis && !sf.has(f)) { shared[i] = null; return `<cacheField name="${esc(f)}" numFmtId="${isDate ? 14 : 0}">${tag('sharedItems', sharedAttrs(vals, isDate))}</cacheField>`; }
         const items = fieldItems(src, f, null); shared[i] = items;
         return `<cacheField name="${esc(f)}" numFmtId="${isDate ? 14 : 0}">${tag('sharedItems', { ...sharedAttrs(vals, isDate), count: items.length }, items.map((it) => itemXml(it.v, isDate)).join(''))}</cacheField>`;
       });
@@ -90,7 +91,7 @@ export function writePivotParts(wb, { fmtIdOf } = {}) {
       const idx = shared.map((items) => (items ? new Map(items.map((it, k) => [it.k, k])) : null));
       const recs = src.recs.map((r) => `<r>${r.map((v, i) => (idx[i] ? `<x v="${idx[i].get(itemKey(v)) ?? 0}"/>` : itemXml(v, src.dates.has(src.fields[i])))).join('')}</r>`).join('');
       const recPath = `xl/pivotCache/pivotCacheRecords${n}.xml`; const defPath = `xl/pivotCache/pivotCacheDefinition${n}.xml`;
-      files[defPath] = XML_HEAD + `<pivotCacheDefinition xmlns="${NS}" xmlns:r="${NSR}" r:id="rId1" refreshOnLoad="1" refreshedBy="XLS" refreshedDate="${(Date.now() / 86400000 + 25569).toFixed(6)}" createdVersion="6" refreshedVersion="6" minRefreshableVersion="3" recordCount="${src.recs.length}"><cacheSource type="worksheet">${wsSrc}</cacheSource><cacheFields count="${cacheFields.length}">${cacheFields.join('')}</cacheFields></pivotCacheDefinition>`;
+      files[defPath] = XML_HEAD + `<pivotCacheDefinition xmlns="${NS}" xmlns:r="${NSR}" r:id="rId1" refreshOnLoad="1" refreshedBy="XLS" refreshedDate="${(Date.now() / 86400000 + 25569).toFixed(6)}" createdVersion="6" refreshedVersion="6" minRefreshableVersion="3" recordCount="${src.recs.length}"><cacheSource type="worksheet">${wsSrc}</cacheSource><cacheFields count="${cacheFields.length}">${cacheFields.join('')}</cacheFields>${sf.size ? `<extLst><ext uri="{725AE2AE-9491-48be-B2B4-4EB974FC3084}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:pivotCacheDefinition pivotCacheId="${cacheId}"/></ext></extLst>` : ''}</pivotCacheDefinition>`;
       files[`xl/pivotCache/_rels/pivotCacheDefinition${n}.xml.rels`] = rels([{ id: 'rId1', type: `${NSR}/pivotCacheRecords`, target: `pivotCacheRecords${n}.xml` }]);
       files[recPath] = XML_HEAD + `<pivotCacheRecords xmlns="${NS}" xmlns:r="${NSR}" count="${src.recs.length}">${recs}</pivotCacheRecords>`;
       types.push({ part: '/' + defPath, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheDefinition+xml' }, { part: '/' + recPath, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheRecords+xml' });
@@ -103,10 +104,11 @@ export function writePivotParts(wb, { fmtIdOf } = {}) {
         const axis = axisOf(f); const isData = (pv.values || []).some((v) => v.field === f);
         const a = { axis, dataField: isData ? 1 : null, compact: tabular ? 0 : null, outline: tabular ? 0 : null, showAll: 0, defaultSubtotal: axis && o.subtotals === false ? 0 : null, sortType: pv.sort?.[f] === 'desc' ? 'descending' : null };
         const labels = groups[i] || shared[i]?.map((it) => it.v);
-        if (!axis || !labels) return tag('pivotField', a);
+        if ((!axis && !sf.has(f)) || !labels) return tag('pivotField', a);
         const hidden = new Set((pv.hidden?.[f] || []).map(itemKey)); const flt = (pv.filters || []).find((x) => x.field === f); const allow = flt?.values ? new Set(flt.values.map(itemKey)) : null;
         if (allow && allow.size > 1) a.multipleItemSelectionAllowed = 1;
         const its = labels.map((l, k) => { const kk = itemKey(l); const h = hidden.has(kk) || (allow && allow.size > 1 && !allow.has(kk)); return tag('item', { h: h ? 1 : null, x: k }); });
+        if (sf.has(f)) sInfo.items.set(f, labels.map((l, k) => { const kk = itemKey(l); return { x: k, s: !(hidden.has(kk) || (allow && !allow.has(kk))) }; }));
         if (a.defaultSubtotal !== 0) its.push('<item t="default"/>');
         return tag('pivotField', a, `<items count="${its.length}">${its.join('')}</items>`);
       });
@@ -130,9 +132,10 @@ export function writePivotParts(wb, { fmtIdOf } = {}) {
       files[`xl/pivotTables/_rels/pivotTable${n}.xml.rels`] = rels([{ id: 'rId1', type: `${NSR}/pivotCacheDefinition`, target: `../pivotCache/pivotCacheDefinition${n}.xml` }]);
       types.push({ part: '/' + ptPath, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.pivotTable+xml' });
       if (!sheetRels.has(si)) sheetRels.set(si, []); sheetRels.get(si).push({ type: `${NSR}/pivotTable`, target: `../pivotTables/pivotTable${n}.xml` });
+      if (sf.size) slicerInfo.set(pv.id, sInfo);
     }
   });
-  return { files, sheetRels, wbCaches, types, warnings };
+  return { files, sheetRels, wbCaches, types, warnings, slicerInfo };
 }
 const rels = (list) => XML_HEAD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.map((r) => tag('Relationship', { Id: r.id, Type: r.type, Target: r.target })).join('')}</Relationships>`;
 

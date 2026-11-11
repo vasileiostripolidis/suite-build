@@ -8,16 +8,11 @@ import { applyStyle } from './actions.js';
 import { mergeCommand, selectionMerged } from './merge.js';
 import { render } from './grid.js';
 import { MAX_ROWS, MAX_COLS } from '../engine/address.js';
+import { themePalette, themeOf, STANDARD_COLORS } from '../core/themes.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-export const PALETTE = [
-  '#ffffff', '#000000', '#e7e6e6', '#44546a', '#4472c4', '#ed7d31', '#a5a5a5', '#ffc000', '#5b9bd5', '#70ad47',
-  '#f2f2f2', '#7f7f7f', '#d0cece', '#d6dce4', '#d9e2f3', '#fbe5d5', '#ededed', '#fff2cc', '#deebf6', '#e2efd9',
-  '#d8d8d8', '#595959', '#aeabab', '#adb9ca', '#b4c6e7', '#f7cbac', '#dbdbdb', '#fee599', '#bdd7ee', '#c5e0b3',
-  '#bfbfbf', '#3f3f3f', '#757070', '#8496b0', '#8eaadb', '#f4b183', '#c9c9c9', '#ffd965', '#9cc3e5', '#a8d08d',
-  '#a5a5a5', '#262626', '#3a3838', '#323f4f', '#2f5496', '#c55a11', '#7b7b7b', '#bf9000', '#2e75b5', '#538135',
-  '#c00000', '#ff0000', '#ffc000', '#ffff00', '#92d050', '#00b050', '#00b0f0', '#0070c0', '#002060', '#7030a0',
-];
+const palette = () => [...themePalette(themeOf(S.wb)), ...STANDARD_COLORS];
+export const PALETTE = { slice: (a, b) => palette().slice(a, b), map: (f) => palette().map(f), get length() { return 60; } };
 const FONTS = ['Calibri', 'Aptos', 'Arial', 'Arial Narrow', 'Cambria', 'Candara', 'Century Gothic', 'Consolas', 'Constantia', 'Corbel', 'Courier New', 'Franklin Gothic Medium', 'Garamond', 'Georgia', 'Palatino Linotype', 'Segoe UI', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana'];
 const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72];
 export const LINE_STYLES = ['thin', 'hair', 'dotted', 'dashDotDot', 'dashDot', 'dashed', 'medium', 'mediumDashDotDot', 'slantDashDot', 'mediumDashDot', 'mediumDashed', 'thick', 'double'];

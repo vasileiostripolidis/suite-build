@@ -8,6 +8,9 @@ import { tokenize } from '../engine/parser.js';
 import { intern } from '../core/styles.js';
 import { needsQuote } from '../engine/refedit.js';
 import { expandStructRefs } from './structref.js';
+import { chartObject, readChartObject, dataPilotsXml, readDataPilots } from './odsobjects.js';
+import { readSource, itemLabel } from '../core/pivot.js';
+import { rebuildPivots } from './pivotxml.js';
 
 /* ======================= Τύποι ======================= */
 /** OpenFormula («of:=SUM([.A1:.B2])») → Excel («SUM(A1:B2)»). */
@@ -155,10 +158,23 @@ export function readODS(bytes) {
   // ονόματα με εμβέλεια φύλλου (μέσα σε κάθε table:table)
   kids(sheet, 'table').forEach((t, si) => { for (const nr of kids(kid(t, 'named-expressions'), 'named-range')) { const f = odfToExcel('[' + nr.a['table:cell-range-address'] + ']'); wb.names.set(si + '!' + nr.a['table:name'].toLowerCase(), { name: nr.a['table:name'], formula: f, ast: safeParse(f), sheet: si, comment: '' }); } });
   for (const nr of kids(kid(sheet, 'named-expressions'), 'named-range')) { const ref = nr.a['table:cell-range-address']; if (!ref) continue; const f = odfToExcel('[' + ref.replace(/^\$/, '$') + ']'); wb.names.set(nr.a['table:name'].toLowerCase(), { name: nr.a['table:name'], formula: f.replace(/^([^!]+)!/, (m, s) => m), ast: safeParse(f), sheet: null, comment: '' }); }
-  if (Object.keys(files).some((n) => /^Object \d+\//.test(n))) warnings.add('Το αρχείο περιέχει γραφήματα· θα υποστηριχθούν στη Φάση 6.');
+  // γραφήματα (ενσωματωμένα αντικείμενα) και συγκεντρωτικοί πίνακες
+  kids(sheet, 'table').forEach((t, si) => {
+    const sh = wb.sheets[si]; if (!sh) return; const frames = kids(kid(t, 'shapes'), 'frame');
+    const cw = (c) => { const o = sh.cols.get(c); return o?.hidden ? 0 : o?.w ?? sh.props.defColW ?? 64; }; const rh = (r) => { const o = sh.rows.get(r); return o?.hidden ? 0 : o?.h ?? sh.props.defRowH ?? 20; };
+    const at = (x, y) => { let c = 0; let xx = 0; while (c < 16383 && xx + cw(c) <= x) { xx += cw(c); c++; } let r = 0; let yy = 0; while (r < 1048575 && yy + rh(r) <= y) { yy += rh(r); r++; } return { r, c, dx: Math.round(x - xx), dy: Math.round(y - yy) }; };
+    for (const fr of frames) {
+      const ob = kid(fr, 'object'); const href = ob?.a['xlink:href']; if (!href) continue; const path = href.replace(/^\.\//, '').replace(/\/$/, '') + '/content.xml'; const x = files[path]; if (!x) continue;
+      const pos = { w: lengthToPx(fr.a['svg:width']) || 480, h: lengthToPx(fr.a['svg:height']) || 288, anchor: at(lengthToPx(fr.a['svg:x']) || 0, lengthToPx(fr.a['svg:y']) || 0) };
+      let ch = null; try { ch = readChartObject(strFromU8(x), fr, pos); } catch (e) { console.warn('ods γράφημα', e); }
+      if (ch) (sh.charts ||= []).push({ id: 'x' + Math.random().toString(36).slice(2, 9), ...ch }); else warnings.add('Κάποια γραφήματα του αρχείου δεν αναγνωρίστηκαν.');
+    }
+  });
+  { const dps = readDataPilots(sheet, wb); for (const { si, pv } of dps) (wb.sheets[si].pivots ||= []).push(pv); if (dps.length) wb._odsPivots = true; }
   if (Object.keys(files).some((n) => /^Pictures\//.test(n))) warnings.add('Το αρχείο περιέχει εικόνες· δεν εμφανίζονται ακόμα.');
   if (/conditional-formats?[ >]/.test(strFromU8(content))) warnings.add('Το αρχείο περιέχει μορφοποίηση υπό όρους, που από αρχεία .ods δεν διαβάζεται ακόμα (από .xlsx διαβάζεται κανονικά).');
   wb.reindexAll(); wb.recalcAll();
+  if (wb._odsPivots) { delete wb._odsPivots; try { rebuildPivots(wb, warnings); wb.recalcAll(); } catch (e) { console.warn('ods pivots', e); } }
   return { wb, warnings: [...warnings] };
 }
 function uniq(wb, n) { let name = n; let i = 2; while (wb.sheetIndex(name) >= 0) name = `${n} (${i++})`; return name; }
@@ -211,7 +227,7 @@ function numFormat(el) {
 }
 
 /* ======================= Εγγραφή ======================= */
-const NSDECL = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/"';
+const NSDECL = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"';
 function numStyleXML(name, fmt) {
   // μορφή Excel → στυλ αριθμού ODF (συνήθεις περιπτώσεις)
   const isDate = /[dmyhs]/i.test(fmt.replace(/"[^"]*"|\[[^\]]*\]/g, ''));
@@ -245,6 +261,7 @@ export function writeODS(wb) {
   const colStyle = (w) => { const k = Math.round(w); if (!colStyles.has(k)) { const n = 'co' + (colStyles.size + 1); colStyles.set(k, n); auto.push(`<style:style style:name="${n}" style:family="table-column"><style:table-column-properties fo:break-before="auto" style:column-width="${pxToCm(k)}"/></style:style>`); } return colStyles.get(k); };
   const rowStyle = (h) => { const k = Math.round(h); if (!rowStyles.has(k)) { const n = 'ro' + (rowStyles.size + 1); rowStyles.set(k, n); auto.push(`<style:style style:name="${n}" style:family="table-row"><style:table-row-properties style:row-height="${pxToCm(k)}" fo:break-before="auto" style:use-optimal-row-height="false"/></style:style>`); } return rowStyles.get(k); };
   colStyle(64); rowStyle(20);
+  const objects = [];
   const tables = wb.sheets.map((sh, si) => {
     const u = sh.usedRange(); const lastC = Math.max(u?.c2 ?? 0, ...[...sh.cols.keys()].filter((c) => c < 1000)); const lastR = Math.max(u?.r2 ?? 0, ...[...sh.rows.keys()].filter((r) => r < 100000));
     const def = sh.props.defColW || 64; let cols = '';
@@ -274,14 +291,18 @@ export function writeODS(wb) {
       flush();
       rows += tag('table:table-row', { 'table:style-name': rowStyle(ro.h ?? sh.props.defRowH ?? 20), 'table:visibility': ro.hidden ? 'collapse' : null }, cells || '<table:table-cell/>');
     }
-    return tag('table:table', { 'table:name': sh.name, 'table:display': sh.hidden ? 'false' : null }, cols + rows);
+    // γραφήματα: ενσωματωμένα αντικείμενα
+    const X = (c) => { let x = 0; for (let i = 0; i < c; i++) { const o = sh.cols.get(i); x += o?.hidden ? 0 : o?.w ?? def; } return x; }; const Y = (r) => { let y = 0; for (let i = 0; i < r; i++) { const o = sh.rows.get(i); y += o?.hidden ? 0 : o?.h ?? sh.props.defRowH ?? 20; } return y; };
+    const frames = [];
+    for (const ch of sh.charts || []) { const name = 'Object ' + (objects.length + 1); const o = chartObject(wb, ch, name, { x: X(ch.anchor?.c || 0) + (ch.anchor?.dx || 0), y: Y(ch.anchor?.r || 0) + (ch.anchor?.dy || 0) }); if (!o) continue; objects.push({ name, content: o.content }); frames.push(o.frame); }
+    return tag('table:table', { 'table:name': sh.name, 'table:display': sh.hidden ? 'false' : null }, (frames.length ? `<table:shapes>${frames.join('')}</table:shapes>` : '') + cols + rows);
   });
   const named = [...wb.names.values()].filter((n) => /^'?[^!]+'?!\$?[A-Z]+\$?\d+(:\$?[A-Z]+\$?\d+)?$/.test(n.formula)).map((n) => { const o = excelToOdf(n.formula).replace(/^of:=\[|\]$/g, ''); return tag('table:named-range', { 'table:name': n.name, 'table:base-cell-address': o.split(':')[0], 'table:cell-range-address': o }); }).join('');
-  const content = XML_HEAD + `<office:document-content ${NSDECL} office:version="1.3"><office:automatic-styles>${auto.join('')}</office:automatic-styles><office:body><office:spreadsheet>${tables.join('')}${named ? `<table:named-expressions>${named}</table:named-expressions>` : ''}</office:spreadsheet></office:body></office:document-content>`;
+  const content = XML_HEAD + `<office:document-content ${NSDECL} office:version="1.3"><office:automatic-styles>${auto.join('')}</office:automatic-styles><office:body><office:spreadsheet>${tables.join('')}${named ? `<table:named-expressions>${named}</table:named-expressions>` : ''}${dataPilotsXml(wb, { readSource, itemLabel })}</office:spreadsheet></office:body></office:document-content>`;
   const styles = XML_HEAD + `<office:document-styles ${NSDECL} office:version="1.3"><office:styles><style:style style:name="Default" style:family="table-cell"><style:text-properties style:font-name="Calibri" fo:font-size="11pt"/></style:style></office:styles></office:document-styles>`;
-  const manifest = XML_HEAD + '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="application/vnd.oasis.opendocument.spreadsheet"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/></manifest:manifest>';
+  const manifest = XML_HEAD + `<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="application/vnd.oasis.opendocument.spreadsheet"/>${objects.map((o) => `<manifest:file-entry manifest:full-path="${o.name}/" manifest:version="1.3" manifest:media-type="application/vnd.oasis.opendocument.chart"/><manifest:file-entry manifest:full-path="${o.name}/content.xml" manifest:media-type="text/xml"/>`).join('')}<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/></manifest:manifest>`;
   const meta = XML_HEAD + `<office:document-meta ${NSDECL} office:version="1.3"><office:meta><meta:generator>XLS</meta:generator></office:meta></office:document-meta>`;
   // το «mimetype» πρώτο και χωρίς συμπίεση, όπως απαιτεί το πρότυπο
-  return zipSync({ mimetype: [strToU8('application/vnd.oasis.opendocument.spreadsheet'), { level: 0 }], 'content.xml': strToU8(content), 'styles.xml': strToU8(styles), 'meta.xml': strToU8(meta), 'META-INF/manifest.xml': strToU8(manifest) }, { level: 6 });
+  return zipSync({ mimetype: [strToU8('application/vnd.oasis.opendocument.spreadsheet'), { level: 0 }], 'content.xml': strToU8(content), 'styles.xml': strToU8(styles), 'meta.xml': strToU8(meta), 'META-INF/manifest.xml': strToU8(manifest), ...Object.fromEntries(objects.map((o) => [o.name + '/content.xml', strToU8(o.content)])) }, { level: 6 });
 }
 void keyRow; void keyCol; void colName; void text;

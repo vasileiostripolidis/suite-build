@@ -19,3 +19,9 @@ node tests/ui/charts2.mjs    # νέα γραφήματα, γραμμές τάσ�
 ```
 LANG=C.UTF-8 LC_ALL=C.UTF-8 node tests/ui/files.mjs tests/fixtures /tmp/dl tests/fixtures/greek.csv
 ```
+
+Φάση 13 (ορθογραφία στον browser, παρακολούθηση αλλαγών, θέματα, .xls/.xltx, προσωπικά πρότυπα):
+
+```
+LANG=C.UTF-8 node tests/ui/phase13.mjs
+```

@@ -635,3 +635,15 @@ label.rad { flex-direction: row !important; align-items: center; gap: 6px; }
 .tab { white-space: nowrap; flex: none; }
 .tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .tabs .mode-btn, .tabs .comments-btn, .tabs .rib-toggle { flex: none; }
+/* ορθογραφία / παρακολούθηση αλλαγών */
+.spell-dlg { width: 560px; } .spell-ctx { padding: 6px 8px; border: 1px solid var(--line, #d0d4d9); border-radius: 4px; background: var(--bg2, #f7f8fa); max-height: 70px; overflow: auto; white-space: pre-wrap; }
+.spell-ctx mark { background: none; color: #c4262e; text-decoration: underline wavy #c4262e; }
+.spell-sugg { width: 100%; } .spell-btns { flex-wrap: wrap; }
+.track-dlg { width: 560px; } .tr-desc { padding: 8px 10px; border: 1px solid var(--line, #d0d4d9); border-radius: 4px; min-height: 48px; line-height: 1.5; }
+.track-tip { position: fixed; z-index: 60; max-width: 300px; background: #fffde7; color: #222; border: 1px solid #b9a94a; border-radius: 3px; padding: 6px 8px; font-size: 12px; line-height: 1.45; box-shadow: 0 2px 6px rgba(0,0,0,.18); pointer-events: none; }
+#trackToggle.on { background: var(--sel-bg, #dfe9f6); }
+.tpl-card { position: relative; } .ptpl-del { position: absolute; top: 4px; right: 6px; width: 18px; height: 18px; line-height: 16px; text-align: center; border-radius: 50%; color: #666; font-size: 14px; display: none; }
+.tpl-card:hover .ptpl-del { display: block; } .ptpl-del:hover { background: #e5e5e5; color: #c4262e; }
+.theme-tile { width: 110px; padding: 4px; text-align: left; } .theme-tile.on { outline: 2px solid var(--accent, #1d6b41); }
+.tt-aa { font-size: 22px; line-height: 1.1; } .tt-sw { display: flex; gap: 1px; margin: 3px 0; } .tt-sw i, .tc-sw i { display: inline-block; width: 14px; height: 12px; }
+.tc-sw { display: inline-flex; gap: 1px; margin-right: 6px; vertical-align: middle; } .tf { display: inline-flex; flex-direction: column; line-height: 1.3; }

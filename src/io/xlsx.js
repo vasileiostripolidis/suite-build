@@ -22,6 +22,8 @@ import { drawingXml, chartXml, sparklineExt, readChartXml, readAnchor, readSpark
 import { resolve as resolveChart, pivotChartData } from '../charts/model.js';
 import { shapeAnchors, controlsVml, readDrawingAnchor, readControlsVml } from './shapexml.js';
 import { quoteSheet } from '../engine/address.js';
+import { THEMES, themeOf, themeXml } from '../core/themes.js';
+import { planSlicers, readSlicerCaches, readSlicerPart, slicerAnchors } from './slicerxml.js';
 
 const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = (t) => { const s = atob(t); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
@@ -100,6 +102,9 @@ export function readXLSX(bytes) {
   const calc = kid(wbXml, 'calcPr'); if (calc?.a.calcMode === 'manual') wb.props.calcMode = 'manual'; if (calc?.a.iterate === '1') { wb.props.iterate = true; wb.props.maxIter = +calc.a.iterateCount || 100; wb.props.maxChange = +calc.a.iterateDelta || 0.001; }
   // θέμα, κοινόχρηστα κείμενα, στυλ
   const themeRel = Object.values(wbRels).find((r) => /theme$/.test(r.type)); const theme = themeRel && get(themeRel.target) ? readTheme(parseXML(get(themeRel.target))) : null;
+  if (theme) { const tx = parseXML(get(themeRel.target)); const fs = find(tx, 'fontScheme'); const face = (n) => kid(kid(fs, n), 'latin')?.a.typeface || null; const major = (fs && face('majorFont')) || 'Calibri Light'; const minor = (fs && face('minorFont')) || 'Calibri';
+    const known = THEMES.find((t) => t.colors.join() === theme.join() && t.major === major && t.minor === minor);
+    if (!known || known.id !== 'office') wb.props.theme = known ? { ...known, colors: known.colors.slice() } : { id: 'custom', custom: true, name: find(tx, 'clrScheme')?.a.name || 'Προσαρμογή', colors: theme.slice(), major, minor }; }
   const ssRel = Object.values(wbRels).find((r) => /sharedStrings$/.test(r.type)); const sst = ssRel && get(ssRel.target) ? readSST(get(ssRel.target)) : [];
   const stRel = Object.values(wbRels).find((r) => /styles$/.test(r.type)); const xfMap = stRel && get(stRel.target) ? readStyles(parseXML(get(stRel.target)), theme, wb) : [0];
   // φύλλα
@@ -109,8 +114,10 @@ export function readXLSX(bytes) {
   const fmtCode = (id) => (id == null || +id === 0 ? null : nfMap.get(+id) ?? BUILTIN[+id] ?? null);
   const prRel = Object.values(wbRels).find((r) => r.type === CREL.person); const persons = readPersons(prRel && get(prRel.target));
   const pivotCaches = new Map(); for (const pc of kids(kid(wbXml, 'pivotCaches'), 'pivotCache')) { const rid = pc.a['r:id'] || Object.entries(pc.a).find(([k]) => /:id$/.test(k))?.[1]; if (wbRels[rid]) pivotCaches.set(String(pc.a.cacheId), wbRels[rid].target); }
+  const sheetTargets = [];
   sheetEls.forEach((se) => {
     const rid = se.a['r:id'] || Object.entries(se.a).find(([k]) => /:id$/.test(k))?.[1]; const rel = wbRels[rid];
+    sheetTargets.push(rel && /worksheet$/.test(rel.type) ? rel.target : null);
     const sh = wb.addSheet(uniqueName(wb, se.a.name)); sh.hidden = se.a.state === 'hidden' || se.a.state === 'veryHidden'; if (se.a.state === 'veryHidden') sh.props.veryHidden = true;
     if (!rel || !/worksheet$/.test(rel.type)) { if (rel && /chartsheet$/.test(rel.type)) warnings.add('Τα φύλλα γραφημάτων (ξεχωριστά φύλλα που περιέχουν μόνο γράφημα) δεν υποστηρίζονται ακόμα· εμφανίζονται κενά.'); return; }
     readSheet(get, rel.target, sh, wb, { sst, xfMap, theme, warnings, tables, dateShift, pivotCaches, fmtCode, persons, bin: (p) => files[p.replace(/^\//, '')] });
@@ -138,10 +145,27 @@ export function readXLSX(bytes) {
     if (bin) { try { const r = extractVba(bin); wb.vba = { modules: r.modules.map((m) => ({ name: m.name, type: m.type, code: m.code })), enabled: false }; } catch (e) { console.warn('vba', e); warnings.add('Το έργο VBA του αρχείου δεν διαβάστηκε· οι μακροεντολές δεν είναι διαθέσιμες.'); } }
     const cn = kid(wbXml, 'workbookPr')?.a.codeName; if (cn) wb.props.codeName = cn; }
   // αναλυτές (αποθηκευμένοι από το XLS ως προσαρμοσμένη ιδιότητα)
-  { const cp = Object.values(root).find((r) => /custom-properties$/.test(r.type)); const cx = cp && get(cp.target); if (cx) for (const pr of kids(parseXML(cx), 'property')) { if (pr.a.name === 'XLS.slicers') readSlicersJSON(wb, text(pr)); if (pr.a.name === 'XLS.pivotCharts') { try { for (const x of JSON.parse(text(pr))) { const ch = wb.sheets[x.sheet]?.charts?.[x.i]; const p = wb.sheets.flatMap((q) => q.pivots || []).find((q) => q.name === x.pivot); if (ch && p) { ch.pivot = p.id; ch.series = ch.series.map((z) => ({ color: z.color, trend: z.trend })); } } } catch { /* */ } } } }
+  { const cp = Object.values(root).find((r) => /custom-properties$/.test(r.type)); const cx = cp && get(cp.target); if (cx) for (const pr of kids(parseXML(cx), 'property')) { if (pr.a.name === 'XLS.slicers') readSlicersJSON(wb, text(pr)); if (pr.a.name === 'XLS.track') { try { const t = JSON.parse(text(pr)); if (t && Array.isArray(t.revs)) wb.props.track = t; } catch { /* */ } } if (pr.a.name === 'XLS.pivotCharts') { try { for (const x of JSON.parse(text(pr))) { const ch = wb.sheets[x.sheet]?.charts?.[x.i]; const p = wb.sheets.flatMap((q) => q.pivots || []).find((q) => q.name === x.pivot); if (ch && p) { ch.pivot = p.id; ch.series = ch.series.map((z) => ({ color: z.color, trend: z.trend })); } } } catch { /* */ } } } }
   wb.reindexAll(); wb.recalcAll();
   if (wb.sheets.some((sh) => sh.pivots?.length)) { rebuildPivots(wb, warnings); wb.recalcAll(); }
-  if (names.some((n) => /^xl\/slicers\//.test(n))) warnings.add('Οι αναλυτές (slicers) του Excel δεν διαβάζονται ακόμα· οι συγκεντρωτικοί πίνακες εμφανίζονται με τα φίλτρα τους.');
+  if (!wb.sheets.some((sh) => sh.slicers?.length) && names.some((n) => /^xl\/slicers\//.test(n))) {
+    const caches = readSlicerCaches(get, wbRels); const allPv = wb.sheets.flatMap((q) => q.pivots || []);
+    wb.sheets.forEach((sh, si) => {
+      const tgt = sheetTargets[si]; if (!tgt) return; const sr = rels(get, tgt);
+      const parts = Object.values(sr).filter((r) => /\/slicer$/.test(r.type)).flatMap((r) => { const x = get(r.target); return x ? readSlicerPart(x) : []; }); if (!parts.length) return;
+      const anchors = new Map(); for (const r of Object.values(sr)) if (/\/drawing$/.test(r.type)) { const dx = get(r.target); if (dx) for (const [k, v] of slicerAnchors(parseXML(dx))) anchors.set(k, v); }
+      const colW = (c) => { const o = sh.cols.get(c); return o?.hidden ? 0 : o?.w ?? sh.props.defColW ?? 64; }; const rowH = (r) => { const o = sh.rows.get(r); return o?.hidden ? 0 : o?.h ?? sh.props.defRowH ?? 20; };
+      parts.forEach((p, i) => {
+        const c = caches.get(p.cache); if (!c) return; const x = { id: 'x' + Math.random().toString(36).slice(2, 9), field: c.field, cols: p.cols, w: 180, h: 220, anchor: { r: 1, c: 1, dx: i * 24, dy: i * 24 } };
+        if (p.caption && p.caption !== c.field) x.caption = p.caption; if (c.desc) x.sort = 'desc';
+        if (c.pivotName) { const pv = allPv.find((q) => q.name === c.pivotName); if (!pv) return; x.kind = 'pivot'; x.pivot = pv.id; }
+        else if (c.tableId) { const t = wb.tables.find((q) => q.xid === c.tableId); if (!t) return; x.kind = 'table'; x.table = t.name; }
+        else return;
+        const anc = anchors.get(p.name); if (anc) { try { Object.assign(x, readAnchor(anc, colW, rowH)); } catch { /* */ } }
+        (sh.slicers ||= []).push(x);
+      });
+    });
+  }
   return { wb, warnings: [...warnings] };
 }
 function tableOpts(t, g) {
@@ -172,7 +196,7 @@ function readStyles(x, theme, wb) {
   const xfs = kids(kid(x, 'cellXfs'), 'xf');
   const map = xfs.map((xf, i) => {
     const a = xf.a; const st = {};
-    const font = fonts[+a.fontId || 0]; if (font) { const f = { ...font }; if (f.name === 'Calibri') delete f.name; if (f.size === 11) delete f.size; if (Object.keys(f).length) st.font = f; }
+    const font = fonts[+a.fontId || 0]; if (font) { const f = { ...font }; if (f.name === themeOf(wb).minor) delete f.name; if (f.size === 11) delete f.size; if (Object.keys(f).length) st.font = f; }
     const fill = fills[+a.fillId || 0]; if (fill) st.fill = fill;
     const b = borders[+a.borderId || 0]; if (b) st.border = b;
     const id = +a.numFmtId || 0; if (id) { const code = LOCAL_FMT[id] || fmts[id] || BUILTIN[id]; if (code && code !== 'General') st.numFmt = code; }
@@ -308,7 +332,7 @@ function readSheet(get, path, sh, wb, ctx) {
   // πίνακες (tables)
   for (const tp of kids(kid(x, 'tableParts'), 'tablePart')) {
     const rel = srels[tp.a['r:id']]; const tx = rel && get(rel.target); if (!tx) continue; const t = parseXML(tx); const g = parseRange(t.a.ref); if (!g) continue;
-    ctx.tables.push({ name: t.a.displayName || t.a.name, sheet: ctx.tables.length >= 0 ? wb.sheets.indexOf(sh) : 0, r1: g.r1, c1: g.c1, r2: g.r2, c2: g.c2, header: t.a.headerRowCount !== '0', totals: +t.a.totalsRowCount > 0 || t.a.totalsRowShown === '1' && +t.a.totalsRowCount > 0, columns: kids(kid(t, 'tableColumns'), 'tableColumn').map((c) => unescX(c.a.name)), style: kid(t, 'tableStyleInfo')?.a.name, ...tableOpts(t, g) });
+    ctx.tables.push({ xid: +t.a.id || null, name: t.a.displayName || t.a.name, sheet: ctx.tables.length >= 0 ? wb.sheets.indexOf(sh) : 0, r1: g.r1, c1: g.c1, r2: g.r2, c2: g.c2, header: t.a.headerRowCount !== '0', totals: +t.a.totalsRowCount > 0 || t.a.totalsRowShown === '1' && +t.a.totalsRowCount > 0, columns: kids(kid(t, 'tableColumns'), 'tableColumn').map((c) => unescX(c.a.name)), style: kid(t, 'tableStyleInfo')?.a.name, ...tableOpts(t, g) });
   }
 }
 function isoToSerial(s) { const d = new Date(s.endsWith('Z') || /[+-]\d\d:\d\d$/.test(s) ? s : s + 'Z'); if (isNaN(d)) return null; return d.getTime() / 86400000 + 25569; }
@@ -344,7 +368,7 @@ export function fileFormula(f) {
   return out;
 }
 /** Βιβλίο → bytes .xlsx */
-export function writeXLSX(wb, { title, creator = 'XLS', omitCache = false, macros = false } = {}) {
+export function writeXLSX(wb, { title, creator = 'XLS', omitCache = false, macros = false, template = false } = {}) {
   const files = {}; const put = (p, s) => { files[p] = strToU8(s); };
   const sst = []; const sstIdx = new Map(); const ss = (s) => { let i = sstIdx.get(s); if (i == null) { i = sst.length; sst.push(s); sstIdx.set(s, i); } return i; };
   const styles = buildStyles(wb);
@@ -352,7 +376,9 @@ export function writeXLSX(wb, { title, creator = 'XLS', omitCache = false, macro
   const N = wb.sheets.length;
   let nDrawing = 0; let nChart = 0; const pivotCharts = []; const mediaPaths = new Map(); const mediaExt = new Set();
   const pp = writePivotParts(wb, { fmtIdOf: styles.fmtIdOf }); for (const [k, v] of Object.entries(pp.files)) put(k, v);
+  const slp = planSlicers(wb, { tableIdOf: (nm) => wb.tables.findIndex((t) => t.name === nm) + 1, tableColOf: (nm, f) => { const t = wb.tables.find((x) => x.name === nm); if (!t) return 0; let i = (t.columns || []).findIndex((c) => String(c) === String(f)); if (i < 0) for (let c = t.c1; c <= t.c2; c++) if (String(wb.getValue(t.sheet, t.r1, c) ?? '') === String(f)) i = c - t.c1; return i + 1; }, pivotInfo: pp.slicerInfo });
   const persons = new Map(); const ctypes = []; let anyVml = false;
+  for (const [k, v] of Object.entries(slp.files)) put(k, v); ctypes.push(...slp.types);
   // μακροεντολές: ονόματα κώδικα για το βιβλίο και τα φύλλα (όπως τα περιμένει το Excel)
   const vbaOn = macros && wb.vba?.modules?.length; const codeNames = [];
   if (vbaOn) { const used = new Set(); wb.sheets.forEach((sh, i) => { let n = sh.props.codeName || `Sheet${i + 1}`; let k = i + 1; while (used.has(n.toLowerCase())) n = `Sheet${++k}`; used.add(n.toLowerCase()); codeNames.push(n); }); }
@@ -365,20 +391,21 @@ export function writeXLSX(wb, { title, creator = 'XLS', omitCache = false, macro
     const shp = (sh.shapes || []).map((x) => (x.kind === 'control' ? { ...x, ctl: { ...x.ctl, link: local(x.ctl.link), range: local(x.ctl.range) } } : x.textLink ? { ...x, textLink: local(x.textLink) } : x));
     const drawn = shp.filter((x) => x.kind !== 'control' && (x.kind !== 'image' || wb.media?.[x.media]));
     const cp = commentParts(sh, si + 1, persons, controlsVml(shp, colW, rowH, si + 1)); if (cp) { for (const [k, v] of Object.entries(cp.files)) put(k, v); ctypes.push(...cp.types); anyVml = true; }
-    const res = sheetXML(wb, sh, si, styles, ss, omitCache, { drawing: charts.length > 0 || drawn.length > 0, comments: !!cp, codeName: codeNames[si] }); if (res.spill) anySpill = true; put(`xl/worksheets/sheet${si + 1}.xml`, res.xml);
+    const slS = slp.sheets.get(si); const res = sheetXML(wb, sh, si, styles, ss, omitCache, { drawing: charts.length > 0 || drawn.length > 0 || !!slS, comments: !!cp, codeName: codeNames[si], extXml: slS?.ext || '' }); if (res.spill) anySpill = true; put(`xl/worksheets/sheet${si + 1}.xml`, res.xml);
     const rl = res.tables.map((t, i) => ({ id: 'rId' + (i + 1), type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/table', target: `../tables/table${t.n}.xml` }));
     for (const t of res.tables) put(`xl/tables/table${t.n}.xml`, t.xml);
-    if (charts.length || drawn.length) {
+    if (charts.length || drawn.length || slS) {
       const dn = ++nDrawing; rl.push({ id: 'rId' + (res.tables.length + 1), type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing', target: `../drawings/drawing${dn}.xml` });
       const imgRels = []; const byMedia = new Map();
       const addImage = (mid) => { const m = wb.media?.[mid]; if (!m) return null; if (byMedia.has(mid)) return byMedia.get(mid); let path = mediaPaths.get(mid); if (!path) { const ext = m.mime === 'image/jpeg' ? 'jpeg' : m.mime === 'image/gif' ? 'gif' : 'png'; path = `xl/media/image${mediaPaths.size + 1}.${ext}`; mediaPaths.set(mid, path); files[path] = unb64(m.data); mediaExt.add(ext); } const id = 'rId' + (charts.length + imgRels.length + 1); imgRels.push({ id, type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image', target: '../' + path.slice(3) }); byMedia.set(mid, id); return id; };
-      const extra = shapeAnchors(drawn, colW, rowH, { addImage, firstId: charts.length + 1 });
+      const extra = shapeAnchors(drawn, colW, rowH, { addImage, firstId: charts.length + 1 }) + (slS ? slS.anchors(colW, rowH, charts.length + drawn.length + 100) : '');
       put(`xl/drawings/drawing${dn}.xml`, drawingXml(charts, colW, rowH, 1, extra));
       const drels = charts.map((ch, i) => { const k = ++nChart; let title; try { title = resolveChart(wb, ch).title; } catch { title = undefined; } if (CHARTEX_TYPES.has(ch.type)) { put(`xl/charts/chartEx${k}.xml`, chartExXml(wb, ch, ch.hideTitle ? '' : title)); ctypes.push([`/xl/charts/chartEx${k}.xml`, 'application/vnd.ms-office.chartex+xml']); return { id: 'rId' + (i + 1), type: 'http://schemas.microsoft.com/office/2014/relationships/chartEx', target: `../charts/chartEx${k}.xml` }; } put(`xl/charts/chart${k}.xml`, chartXml(wb, ch, ch.title == null && ch.series.length === 1 ? undefined : title)); return { id: 'rId' + (i + 1), type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart', target: `../charts/chart${k}.xml` }; });
       put(`xl/drawings/_rels/drawing${dn}.xml.rels`, relsXML([...drels, ...imgRels]));
     }
     for (const x of pp.sheetRels.get(si) || []) rl.push({ id: 'rId' + (rl.length + 1), type: x.type, target: x.target });
     if (cp) rl.push(...cp.rels);
+    if (slS) rl.push(...slS.rels);
     if (rl.length) put(`xl/worksheets/_rels/sheet${si + 1}.xml.rels`, relsXML(rl));
   });
   put('xl/sharedStrings.xml', XML_HEAD + tag('sst', { xmlns: NS, count: sst.length, uniqueCount: sst.length }, sst.map((s) => `<si><t${/^\s|\s$|\n/.test(s) ? ' xml:space="preserve"' : ''}>${esc(s)}</t></si>`).join('')));
@@ -387,25 +414,28 @@ export function writeXLSX(wb, { title, creator = 'XLS', omitCache = false, macro
   // βιβλίο
   const sheetsXml = wb.sheets.map((sh, i) => tag('sheet', { name: sh.name, sheetId: i + 1, state: sh.props.veryHidden ? 'veryHidden' : sh.hidden ? 'hidden' : null, 'r:id': 'rId' + (i + 1) })).join('');
   const names = [...wb.names.values()].filter((n) => !n.hidden || /^_xlnm\./i.test(n.name)).map((n) => tag('definedName', { name: n.name, localSheetId: n.sheet, hidden: n.hidden ? 1 : null, comment: n.comment || null }, esc(fileFormula(n.formula))));
+  for (const nm of slp.names) names.push(tag('definedName', { name: nm }, '#N/A'));
   // τα αυτόματα φίλτρα χρειάζονται το κρυφό όνομα _FilterDatabase (το Excel το γράφει πάντα· το LibreOffice το απαιτεί)
   wb.sheets.forEach((sh, i) => { const af = sh.props.autoFilter; if (!af || [...wb.names.values()].some((n) => /_FilterDatabase/i.test(n.name) && n.sheet === i)) return; const q = /^[A-Za-z_\u0370-\u03ff][\w.\u0370-\u03ff]*$/.test(sh.name) ? sh.name : `'${sh.name.replace(/'/g, "''")}'`; names.push(tag('definedName', { name: '_xlnm._FilterDatabase', localSheetId: i, hidden: 1 }, esc(`${q}!$${colName(af.c1)}$${af.r1 + 1}:$${colName(af.c2)}$${af.r2 + 1}`))); });
   const active = Math.min(wb.active || 0, N - 1);
-  put('xl/workbook.xml', XML_HEAD + `<workbook xmlns="${NS}" xmlns:r="${NSR}"><fileVersion appName="xl" lastEdited="7" lowestEdited="7" rupBuild="27328"/><workbookPr${wbCode ? ` codeName="${esc(wbCode)}"` : ''} defaultThemeVersion="166925"/>${wb.props.protection?.structure || wb.props.protection?.windows ? tag('workbookProtection', { ...pwAttrs(wb.props.protection.pw, 'workbook'), lockStructure: wb.props.protection.structure ? 1 : null, lockWindows: wb.props.protection.windows ? 1 : null }) : ''}<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="28800" windowHeight="15000" activeTab="${active}"/></bookViews><sheets>${sheetsXml}</sheets>${names.length ? `<definedNames>${names.join('')}</definedNames>` : ''}<calcPr calcId="191029" fullCalcOnLoad="1"${wb.props.calcMode === 'manual' ? ' calcMode="manual"' : ''}${wb.props.iterate ? ` iterate="1" iterateCount="${wb.props.maxIter}" iterateDelta="${wb.props.maxChange}"` : ''}/>${pp.wbCaches.length ? `<pivotCaches>${pp.wbCaches.map((c, i) => `<pivotCache cacheId="${c.cacheId}" r:id="rIdP${i + 1}"/>`).join('')}</pivotCaches>` : ''}</workbook>`);
+  put('xl/workbook.xml', XML_HEAD + `<workbook xmlns="${NS}" xmlns:r="${NSR}"><fileVersion appName="xl" lastEdited="7" lowestEdited="7" rupBuild="27328"/><workbookPr${wbCode ? ` codeName="${esc(wbCode)}"` : ''} defaultThemeVersion="166925"/>${wb.props.protection?.structure || wb.props.protection?.windows ? tag('workbookProtection', { ...pwAttrs(wb.props.protection.pw, 'workbook'), lockStructure: wb.props.protection.structure ? 1 : null, lockWindows: wb.props.protection.windows ? 1 : null }) : ''}<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="28800" windowHeight="15000" activeTab="${active}"/></bookViews><sheets>${sheetsXml}</sheets>${names.length ? `<definedNames>${names.join('')}</definedNames>` : ''}<calcPr calcId="191029" fullCalcOnLoad="1"${wb.props.calcMode === 'manual' ? ' calcMode="manual"' : ''}${wb.props.iterate ? ` iterate="1" iterateCount="${wb.props.maxIter}" iterateDelta="${wb.props.maxChange}"` : ''}/>${pp.wbCaches.length ? `<pivotCaches>${pp.wbCaches.map((c, i) => `<pivotCache cacheId="${c.cacheId}" r:id="rIdP${i + 1}"/>`).join('')}</pivotCaches>` : ''}${slp.wbExt ? `<extLst>${slp.wbExt}</extLst>` : ''}</workbook>`);
   const wbRels = wb.sheets.map((_, i) => ({ id: 'rId' + (i + 1), type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet', target: `worksheets/sheet${i + 1}.xml` }));
   wbRels.push({ id: 'rId' + (N + 1), type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles', target: 'styles.xml' }, { id: 'rId' + (N + 2), type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings', target: 'sharedStrings.xml' });
   if (anySpill) wbRels.push({ id: 'rId' + (N + 3), type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata', target: 'metadata.xml' });
   if (persons.size) { put('xl/persons/person.xml', personsXml(persons)); wbRels.push({ id: 'rIdPers', type: CREL.person, target: 'persons/person.xml' }); ctypes.push(['/xl/persons/person.xml', 'application/vnd.ms-excel.person+xml']); }
   if (vbaOn) { files['xl/vbaProject.bin'] = buildVbaBin(wb.vba.modules, [wbCode, ...codeNames]); wbRels.push({ id: 'rIdVba', type: 'http://schemas.microsoft.com/office/2006/relationships/vbaProject', target: 'vbaProject.bin' }); }
   pp.wbCaches.forEach((c, i) => wbRels.push({ id: `rIdP${i + 1}`, type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotCacheDefinition', target: c.target }));
+  { put('xl/theme/theme1.xml', themeXml(themeOf(wb))); wbRels.push({ id: 'rIdTheme', type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme', target: 'theme/theme1.xml' }); ctypes.push(['/xl/theme/theme1.xml', 'application/vnd.openxmlformats-officedocument.theme+xml']); }
+  wbRels.push(...slp.wbRels);
   put('xl/_rels/workbook.xml.rels', relsXML(wbRels));
-  const slc0 = slicersJSON(wb); const props = [slc0 && ['XLS.slicers', slc0], pivotCharts.length && ['XLS.pivotCharts', JSON.stringify(pivotCharts)]].filter(Boolean); const slc = props.length > 0;
+  const slc0 = slicersJSON(wb); const props = [slc0 && ['XLS.slicers', slc0], pivotCharts.length && ['XLS.pivotCharts', JSON.stringify(pivotCharts)], wb.props.track?.on && ['XLS.track', JSON.stringify(wb.props.track)]].filter(Boolean); const slc = props.length > 0;
   if (slc) put('docProps/custom.xml', XML_HEAD + `<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">${props.map(([n, v], i) => `<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="${i + 2}" name="${n}"><vt:lpwstr>${esc(v)}</vt:lpwstr></property>`).join('')}</Properties>`);
   put('_rels/.rels', relsXML([{ id: 'rId1', type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument', target: 'xl/workbook.xml' }, { id: 'rId2', type: 'http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties', target: 'docProps/core.xml' }, { id: 'rId3', type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties', target: 'docProps/app.xml' }, ...(slc ? [{ id: 'rId4', type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties', target: 'docProps/custom.xml' }] : [])]));
   const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   put('docProps/core.xml', XML_HEAD + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${title ? `<dc:title>${esc(title)}</dc:title>` : ''}<dc:creator>${esc(creator)}</dc:creator><cp:lastModifiedBy>${esc(creator)}</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">${wb.props.created || now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`);
   put('docProps/app.xml', XML_HEAD + `<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>Microsoft Excel</Application><DocSecurity>0</DocSecurity><ScaleCrop>false</ScaleCrop><AppVersion>16.0300</AppVersion></Properties>`);
   const tableCount = Object.keys(files).filter((k) => /^xl\/tables\//.test(k)).length;
-  put('[Content_Types].xml', XML_HEAD + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${[...mediaExt].map((e) => `<Default Extension="${e}" ContentType="image/${e}"/>`).join('')}${vbaOn ? '<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/>' : ''}<Override PartName="/xl/workbook.xml" ContentType="${vbaOn ? 'application/vnd.ms-excel.sheet.macroEnabled.main+xml' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml'}"/>${wb.sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}${Array.from({ length: tableCount }, (_, i) => `<Override PartName="/xl/tables/table${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>`).join('')}${Object.keys(files).filter((k) => /^xl\/drawings\/drawing\d+\.xml$/.test(k)).map((k) => `<Override PartName="/${k}" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('')}${Object.keys(files).filter((k) => /^xl\/charts\/chart\d+\.xml$/.test(k)).map((k) => `<Override PartName="/${k}" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>${anySpill ? '<Override PartName="/xl/metadata.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml"/>' : ''}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>${pp.types.map((x) => `<Override PartName="${x.part}" ContentType="${x.type}"/>`).join('')}${ctypes.map(([pn, t]) => `<Override PartName="${pn}" ContentType="${t}"/>`).join('')}${anyVml ? '<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/>' : ''}${slc ? '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>' : ''}</Types>`);
+  put('[Content_Types].xml', XML_HEAD + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${[...mediaExt].map((e) => `<Default Extension="${e}" ContentType="image/${e}"/>`).join('')}${vbaOn ? '<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/>' : ''}<Override PartName="/xl/workbook.xml" ContentType="${template ? (vbaOn ? 'application/vnd.ms-excel.template.macroEnabled.main+xml' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml') : vbaOn ? 'application/vnd.ms-excel.sheet.macroEnabled.main+xml' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml'}"/>${wb.sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}${Array.from({ length: tableCount }, (_, i) => `<Override PartName="/xl/tables/table${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>`).join('')}${Object.keys(files).filter((k) => /^xl\/drawings\/drawing\d+\.xml$/.test(k)).map((k) => `<Override PartName="/${k}" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('')}${Object.keys(files).filter((k) => /^xl\/charts\/chart\d+\.xml$/.test(k)).map((k) => `<Override PartName="/${k}" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>${anySpill ? '<Override PartName="/xl/metadata.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml"/>' : ''}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>${pp.types.map((x) => `<Override PartName="${x.part}" ContentType="${x.type}"/>`).join('')}${ctypes.map(([pn, t]) => `<Override PartName="${pn}" ContentType="${t}"/>`).join('')}${anyVml ? '<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/>' : ''}${slc ? '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>' : ''}</Types>`);
   return zipSync(files, { level: 6 });
 }
 const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -429,9 +459,9 @@ function buildStyles(wb) {
   // ώστε τα 0/1 να μείνουν «none»/«gray125»
   const borders = []; const borderId = uniq(borders); borderId(null);
   const base = wb.styles[0] || {};
-  fontId({ name: base.font?.name || 'Calibri', size: base.font?.size || 11, ...base.font });
+  fontId({ name: base.font?.name || themeOf(wb).minor, size: base.font?.size || 11, ...base.font });
   const xfs = wb.styles.map((st) => {
-    const f = { name: st.font?.name || base.font?.name || 'Calibri', size: st.font?.size || base.font?.size || 11, ...(st.font || {}) };
+    const f = { name: st.font?.name || base.font?.name || themeOf(wb).minor, size: st.font?.size || base.font?.size || 11, ...(st.font || {}) };
     if (!f.name) f.name = 'Calibri'; if (!f.size) f.size = 11;
     return { numFmtId: fmtId(st.numFmt), fontId: fontId(f), fillId: st.fill?.color ? fillId(st.fill.color) : 0, borderId: st.border ? borderId(st.border) : 0, align: st.align, locked: st.locked, hidden: st.hidden };
   });
@@ -502,7 +532,7 @@ function sheetXML(wb, sh, si, styles, ss, omitCache = false, opts = {}) {
   // πίνακες αυτού του φύλλου
   const tables = []; let tn = 0;
   wb.tables.forEach((t, ti) => { if (t.sheet !== si) return; tn++; const n = ti + 1; const ref = `${colName(t.c1)}${t.r1 + 1}:${colName(t.c2)}${t.r2 + 1}`; tables.push({ n, xml: XML_HEAD + tag('table', { xmlns: NS, id: n, name: t.name, displayName: t.name, ref, headerRowCount: t.header === false ? 0 : null, totalsRowCount: t.totals ? 1 : null }, (t.header !== false && t.filter !== false ? afXml({ r1: t.r1, c1: t.c1, r2: t.totals ? t.r2 - 1 : t.r2, c2: t.c2, cols: t.filterCols || {} }) : '') + tag('tableColumns', { count: t.columns.length }, t.columns.map((c, i) => tableColumnXml(wb, t, c, i)).join('')) + tag('tableStyleInfo', { name: t.style || 'TableStyleMedium2', showFirstColumn: t.firstCol ? 1 : 0, showLastColumn: t.lastCol ? 1 : 0, showRowStripes: t.rowStripes === false ? 0 : 1, showColumnStripes: t.colStripes ? 1 : 0 })) }); });
-  const exts = (sh.cf?.length ? cfExtXml(sh) : '') + sparklineExt(sh); const extXml = exts ? `<extLst>${exts}</extLst>` : '';
+  const exts = (sh.cf?.length ? cfExtXml(sh) : '') + sparklineExt(sh) + (opts.extXml || ''); const extXml = exts ? `<extLst>${exts}</extLst>` : '';
   const tparts = tables.length ? `<tableParts count="${tables.length}">${tables.map((_, i) => `<tablePart r:id="rId${i + 1}"/>`).join('')}</tableParts>` : '';
   const pg = pageXml(sh);
   const olPr = sh.props.summaryBelow === false || sh.props.summaryRight === false ? tag('outlinePr', { summaryBelow: sh.props.summaryBelow === false ? 0 : null, summaryRight: sh.props.summaryRight === false ? 0 : null }) : '';

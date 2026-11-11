@@ -6,6 +6,8 @@ const clone = (c) => (c ? { v: c.v ?? null, f: c.f ?? null, s: c.s, q: c.q } : n
 const same = (a, b) => (!a && !b) || (a && b && a.v === b.v && a.f === b.f && (a.s || 0) === (b.s || 0) && !!a.q === !!b.q);
 
 export class Doc {
+  /** Άγκιστρα (doc, εγγραφή, 'push'|'undo'|'redo'), π.χ. για την παρακολούθηση αλλαγών. */
+  static hooks = [];
   constructor(wb) {
     this.wb = wb; this.undoStack = []; this.redoStack = []; this.rec = null; this.dirty = false; this.listeners = new Set(); this.limit = 200;
   }
@@ -37,7 +39,7 @@ export class Doc {
     const before = workbookToJSON(this.wb); const res = fn(); const after = workbookToJSON(this.wb);
     this.push({ type: 'snap', label, before, after, sel }); return res;
   }
-  push(e) { this.undoStack.push(e); if (this.undoStack.length > this.limit) this.undoStack.shift(); this.redoStack = []; this.touch(); }
+  push(e) { for (const h of Doc.hooks) h(this, e, 'push'); this.undoStack.push(e); if (this.undoStack.length > this.limit) this.undoStack.shift(); this.redoStack = []; this.touch(); }
   touch() { this.dirty = true; this.emit({ type: 'change' }); }
   capture(si, r, c) { if (!this.rec) return; const k = si + ':' + key(r, c); if (!this.rec.cells.has(k)) this.rec.cells.set(k, { si, r, c, before: clone(this.wb.sheets[si].cells.get(key(r, c))) }); }
   lineMap(si, axis) { const sh = this.wb.sheets[si]; return axis === 'row' ? sh.rows : sh.cols; }
@@ -80,6 +82,6 @@ export class Doc {
     });
     this.wb.emit({ type: 'recalc' });
   }
-  undo() { const e = this.undoStack.pop(); if (!e) return null; this.apply(e, -1); this.redoStack.push(e); this.touch(); return e; }
-  redo() { const e = this.redoStack.pop(); if (!e) return null; this.apply(e, 1); this.undoStack.push(e); this.touch(); return e; }
+  undo() { const e = this.undoStack.pop(); if (!e) return null; this.apply(e, -1); for (const h of Doc.hooks) h(this, e, 'undo'); this.redoStack.push(e); this.touch(); return e; }
+  redo() { const e = this.redoStack.pop(); if (!e) return null; this.apply(e, 1); for (const h of Doc.hooks) h(this, e, 'redo'); this.undoStack.push(e); this.touch(); return e; }
 }

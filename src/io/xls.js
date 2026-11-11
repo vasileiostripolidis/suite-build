@@ -1,5 +1,5 @@
 // Ανάγνωση παλιών αρχείων .xls (Excel 97–2003, BIFF8): σύνθετο αρχείο (CFB), εγγραφές, στυλ, τύποι από τα δυαδικά tokens.
-// Η εγγραφή .xls δεν υποστηρίζεται: τα αρχεία αποθηκεύονται ως .xlsx (που ανοίγει σε κάθε έκδοση Excel από το 2007).
+// Η εγγραφή .xls γίνεται στο xlswrite.js (λειτουργία συμβατότητας).
 import { Workbook, safeParse } from '../engine/workbook.js';
 import { key, colName, MAX_ROWS, MAX_COLS } from '../engine/address.js';
 import { ERR_BY_CODE } from '../engine/values.js';
@@ -304,4 +304,4 @@ export function decodeFormula(rgce, extra, r, c, G, wb, sharedRel) {
   if (st.length !== 1) throw new Error('τύπος');
   return cleanFormula(st[0]);
 }
-export { offsetRefs };
+export { offsetRefs, FTAB, DEFAULT_PALETTE, FIXED_ARGS, ERRS };

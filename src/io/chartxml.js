@@ -12,7 +12,7 @@ const hex = (c) => String(c || '').replace('#', '').toUpperCase();
 
 /* ======================= Εγγραφή ======================= */
 /** Θέση γωνιών σε κελιά (για το twoCellAnchor). colW(c)/rowH(r) σε px. */
-function anchorXml(ch, colW, rowH) {
+export function anchorXml(ch, colW, rowH) {
   const from = { c: ch.anchor.c, r: ch.anchor.r, dx: Math.round(ch.anchor.dx || 0), dy: Math.round(ch.anchor.dy || 0) };
   let c = from.c; let x = from.dx + ch.w; while (x > colW(c) && c < 16383) { x -= colW(c); c++; }
   let r = from.r; let y = from.dy + ch.h; while (y > rowH(r) && r < 1048575) { y -= rowH(r); r++; }

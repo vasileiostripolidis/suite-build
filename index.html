@@ -217,6 +217,16 @@
     <div class="panel" data-panel="pageLayout" hidden>
       <div class="group">
         <div class="row big-row">
+          <button class="big" data-menu="plThemes" title="Θέματα: χρώματα και γραμματοσειρές όλου του βιβλίου"><i data-lucide="swatch-book"></i><span>Θέματα</span></button>
+          <div class="col">
+            <button class="btn" data-menu="plColors"><i data-lucide="palette"></i> Χρώματα</button>
+            <button class="btn" data-menu="plFonts"><i data-lucide="type"></i> Γραμματοσειρές</button>
+          </div>
+        </div>
+        <div class="glabel">Θέματα</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
           <button class="big" data-menu="plMargins"><i data-lucide="square-dashed"></i><span>Περιθώρια</span></button>
           <button class="big" data-menu="plOrient"><i data-lucide="rectangle-vertical"></i><span>Προσανα-<br />τολισμός</span></button>
           <button class="big" data-menu="plSize"><i data-lucide="file"></i><span>Μέγεθος</span></button>
@@ -286,6 +296,12 @@
     <div class="panel" data-panel="review" hidden>
       <div class="group">
         <div class="row big-row">
+          <button class="big" data-cmd="spellCheck" title="Ορθογραφικός έλεγχος (F7)"><i data-lucide="spell-check"></i><span>Ορθογραφικός<br />έλεγχος</span></button>
+        </div>
+        <div class="glabel">Γλωσσικός έλεγχος</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
           <button class="big" data-cmd="newComment" title="Νέο σχόλιο (Ctrl+Shift+F2)"><i data-lucide="message-square-plus"></i><span>Νέο<br />σχόλιο</span></button>
           <div class="col">
             <button class="btn" data-cmd="deleteComment"><i data-lucide="message-square-x"></i> Διαγραφή</button>
@@ -314,6 +330,17 @@
           </div>
         </div>
         <div class="glabel">Προστασία</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" id="trackToggle" data-cmd="trackToggle" title="Καταγραφή κάθε αλλαγής κελιού με χρήστη και ώρα"><i data-lucide="file-pen-line"></i><span>Παρακολούθηση<br />αλλαγών</span></button>
+          <div class="col">
+            <button class="btn" data-cmd="trackHighlight"><i data-lucide="highlighter"></i> Επισήμανση αλλαγών…</button>
+            <button class="btn" id="trackReview" data-cmd="trackReview" disabled><i data-lucide="check-check"></i> Αποδοχή/απόρριψη…</button>
+            <button class="btn" data-cmd="trackHistory"><i data-lucide="history"></i> Ιστορικό σε νέο φύλλο</button>
+          </div>
+        </div>
+        <div class="glabel">Αλλαγές</div>
       </div>
     </div>
     <!-- Προγραμματιστής -->
