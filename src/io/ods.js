@@ -156,6 +156,7 @@ export function readODS(bytes) {
   for (const nr of kids(kid(sheet, 'named-expressions'), 'named-range')) { const ref = nr.a['table:cell-range-address']; if (!ref) continue; const f = odfToExcel('[' + ref.replace(/^\$/, '$') + ']'); wb.names.set(nr.a['table:name'].toLowerCase(), { name: nr.a['table:name'], formula: f.replace(/^([^!]+)!/, (m, s) => m), ast: safeParse(f), sheet: null, comment: '' }); }
   if (Object.keys(files).some((n) => /^Object \d+\//.test(n))) warnings.add('Το αρχείο περιέχει γραφήματα· θα υποστηριχθούν στη Φάση 6.');
   if (Object.keys(files).some((n) => /^Pictures\//.test(n))) warnings.add('Το αρχείο περιέχει εικόνες· δεν εμφανίζονται ακόμα.');
+  if (/conditional-formats?[ >]/.test(strFromU8(content))) warnings.add('Το αρχείο περιέχει μορφοποίηση υπό όρους, που από αρχεία .ods δεν διαβάζεται ακόμα (από .xlsx διαβάζεται κανονικά).');
   wb.reindexAll(); wb.recalcAll();
   return { wb, warnings: [...warnings] };
 }

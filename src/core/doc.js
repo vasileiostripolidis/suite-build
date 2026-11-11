@@ -16,7 +16,7 @@ export class Doc {
   /** Ομαδική αλλαγή με μία εγγραφή αναίρεσης. sel: η επιλογή πριν (για επαναφορά). */
   change(label, fn, sel) {
     const outer = !this.rec;
-    if (outer) this.rec = { cells: new Map(), lines: new Map(), label, sel };
+    if (outer) this.rec = { cells: new Map(), lines: new Map(), parts: new Map(), label, sel };
     let res;
     try { res = this.wb.transact(fn); }
     finally {
@@ -24,7 +24,8 @@ export class Doc {
         const r = this.rec; this.rec = null;
         const items = []; for (const [, it] of r.cells) { it.after = clone(this.wb.sheets[it.si]?.cells.get(key(it.r, it.c))); if (!same(it.before, it.after)) items.push(it); }
         const lines = []; for (const [, it] of r.lines) { const m = this.lineMap(it.si, it.axis); it.after = m.has(it.i) ? { ...m.get(it.i) } : null; if (JSON.stringify(it.before) !== JSON.stringify(it.after)) lines.push(it); }
-        if (items.length || lines.length) this.push({ type: 'patch', label, items, lines, sel });
+        const parts = []; for (const [, it] of r.parts) { it.after = this.partGet(it.si, it.prop); if (it.before !== it.after) parts.push(it); }
+        if (items.length || lines.length || parts.length) this.push({ type: 'patch', label, items, lines, parts, sel });
       }
     }
     return res;
@@ -39,6 +40,13 @@ export class Doc {
   capture(si, r, c) { if (!this.rec) return; const k = si + ':' + key(r, c); if (!this.rec.cells.has(k)) this.rec.cells.set(k, { si, r, c, before: clone(this.wb.sheets[si].cells.get(key(r, c))) }); }
   lineMap(si, axis) { const sh = this.wb.sheets[si]; return axis === 'row' ? sh.rows : sh.cols; }
   captureLine(si, axis, i) { if (!this.rec) return; const k = `${si}:${axis}:${i}`; if (!this.rec.lines.has(k)) { const m = this.lineMap(si, axis); this.rec.lines.set(k, { si, axis, i, before: m.has(i) ? { ...m.get(i) } : null }); } }
+
+  /** Καταγραφή ενός τμήματος του φύλλου (merges, cf, validations, props…) πριν αλλάξει. */
+  capturePart(si, prop) { if (!this.rec) return; const k = si + ':' + prop; if (!this.rec.parts.has(k)) this.rec.parts.set(k, { si, prop, before: this.partGet(si, prop) }); }
+  partGet(si, prop) { const sh = this.wb.sheets[si]; const v = prop === 'tables' ? this.wb.tables : sh?.[prop]; return JSON.stringify(v ?? null); }
+  partSet(si, prop, json) { const v = JSON.parse(json); if (prop === 'tables') this.wb.tables = v || []; else if (this.wb.sheets[si]) this.wb.sheets[si][prop] = v ?? (prop === 'props' ? {} : []); }
+  /** Αλλαγή τμήματος φύλλου με αναίρεση: fn(τρέχουσα τιμή) μπορεί να την τροποποιήσει. */
+  part(label, si, prop, fn, sel) { return this.change(label, () => { this.capturePart(si, prop); return fn(); }, sel); }
 
   /* ---------- πράξεις κελιών ---------- */
   input(si, r, c, text) { this.capture(si, r, c); const old = this.wb.sheets[si].cells.get(key(r, c)); this.wb.setInput(si, r, c, text); const now = this.wb.sheets[si].cells.get(key(r, c)); if (old?.s != null && now && now.s == null) now.s = old.s; else if (old?.s && !now && text === '') this.wb.setCell(si, r, c, { s: old.s }); }
@@ -66,6 +74,7 @@ export class Doc {
     this.wb.transact(() => {
       for (const it of e.items) { const d = dir < 0 ? it.before : it.after; const sh = this.wb.sheets[it.si]; if (!sh) continue; if (!d) this.wb.setCell(it.si, it.r, it.c, { v: null, f: null, s: 0 }); else { this.wb.setCell(it.si, it.r, it.c, { v: d.f != null ? null : d.v, f: d.f, s: d.s || 0, textPrefix: d.q }); } }
       for (const it of e.lines) { const m = this.lineMap(it.si, it.axis); const d = dir < 0 ? it.before : it.after; if (d) m.set(it.i, { ...d }); else m.delete(it.i); }
+      for (const it of e.parts || []) this.partSet(it.si, it.prop, dir < 0 ? it.before : it.after);
     });
     this.wb.emit({ type: 'recalc' });
   }

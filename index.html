@@ -89,6 +89,8 @@
             <span class="sep"></span>
             <button class="btn ic" data-cmd="indentLess" title="Μείωση εσοχής"><i data-lucide="indent-decrease"></i></button>
             <button class="btn ic" data-cmd="indentMore" title="Αύξηση εσοχής"><i data-lucide="indent-increase"></i></button>
+            <span class="sep"></span>
+            <div class="split" title="Συγχώνευση και στοίχιση στο κέντρο"><button class="btn" data-cmd="mergeCenter"><i data-lucide="table-cells-merge"></i> Συγχώνευση</button><button class="btn caret" data-menu="mergeMenu"><i data-lucide="chevron-down"></i></button></div>
           </div>
         </div>
         <div class="glabel">Στοίχιση</div>
@@ -108,6 +110,14 @@
       </div>
       <div class="group">
         <div class="col">
+          <button class="btn" data-menu="cfMenu"><i data-lucide="layout-list"></i> Μορφοποίηση υπό όρους <i data-lucide="chevron-down" class="dd"></i></button>
+          <button class="btn" data-menu="cellStylesMenu"><i data-lucide="swatch-book"></i> Στυλ κελιών <i data-lucide="chevron-down" class="dd"></i></button>
+          <button class="btn" data-cmd="formatCells" title="Μορφή κελιών (Ctrl+1)"><i data-lucide="settings-2"></i> Μορφή κελιών…</button>
+        </div>
+        <div class="glabel">Στυλ</div>
+      </div>
+      <div class="group">
+        <div class="col">
           <button class="btn" data-menu="insertMenu"><i data-lucide="table-rows-split"></i> Εισαγωγή <i data-lucide="chevron-down" class="dd"></i></button>
           <button class="btn" data-menu="deleteMenu"><i data-lucide="trash-2"></i> Διαγραφή <i data-lucide="chevron-down" class="dd"></i></button>
           <button class="btn" data-menu="formatMenu"><i data-lucide="rows-3"></i> Μορφή <i data-lucide="chevron-down" class="dd"></i></button>
@@ -119,6 +129,9 @@
           <div class="split"><button class="btn" data-cmd="autoSum" title="Αυτόματη άθροιση (Alt+=)"><i data-lucide="sigma"></i> Αυτόματη άθροιση</button><button class="btn caret" data-menu="sumMenu"><i data-lucide="chevron-down"></i></button></div>
           <button class="btn" data-menu="fillDirMenu"><i data-lucide="arrow-down-to-line"></i> Συμπλήρωση <i data-lucide="chevron-down" class="dd"></i></button>
           <button class="btn" data-menu="clearMenu"><i data-lucide="eraser"></i> Απαλοιφή <i data-lucide="chevron-down" class="dd"></i></button>
+        </div>
+        <div class="col">
+          <button class="btn" data-menu="findMenu"><i data-lucide="search"></i> Εύρεση &amp; Επιλογή <i data-lucide="chevron-down" class="dd"></i></button>
         </div>
         <div class="glabel">Επεξεργασία</div>
       </div>

@@ -5,7 +5,8 @@ import { Axis } from './axis.js';
 import { MAX_ROWS, MAX_COLS, colName, key } from '../engine/address.js';
 import { isErr, isArr } from '../engine/values.js';
 import { format, generalNum } from '../engine/numfmt.js';
-import { styleAt, cssFont } from '../core/styles.js';
+import { styleAt, cssFont, merge as mergeStyle } from '../core/styles.js';
+import { drawIcon } from './cficons.js';
 
 const DEF_W = 64; const DEF_H = 20;
 const axes = new WeakMap(); // sheet → { rows, cols }
@@ -86,8 +87,9 @@ function drawPane(p) {
   ctx.save(); ctx.beginPath(); ctx.rect(p.x, p.y, p.w, p.h); ctx.clip();
   const cols = []; for (let c = p.c0; c <= p.c1; c++) { const cw = g.cols.size(c) * z; if (cw > 0) cols.push([c, colX(p, c), cw]); }
   const rows = []; for (let r = p.r0; r <= p.r1; r++) { const rh = g.rows.size(r) * z; if (rh > 0) rows.push([r, rowY(p, r), rh]); }
-  // 1. γεμίσματα
-  for (const [r, y, rh] of rows) for (const [c, x, cw] of cols) { const st = styleAt(wb, sh, r, c); if (st.fill?.color) { ctx.fillStyle = st.fill.color; ctx.fillRect(x, y, cw, rh); } }
+  const hasCF = !!(sh.cf.length && S.cf); const cfAt = (r, c) => (hasCF ? S.cf.at(S.si, r, c) : null);
+  // 1. γεμίσματα (και της μορφοποίησης υπό όρους)
+  for (const [r, y, rh] of rows) for (const [c, x, cw] of cols) { const st = styleAt(wb, sh, r, c); const cf = cfAt(r, c); const fc = cf?.style?.fill?.color || cf?.scale || st.fill?.color; if (fc) { ctx.fillStyle = fc; ctx.fillRect(x, y, cw, rh); } }
   // 2. γραμμές πλέγματος
   if (S.showGrid) {
     ctx.fillStyle = C.line;
@@ -96,8 +98,10 @@ function drawPane(p) {
   }
   // 2β. συγχωνεύσεις: ένα ενιαίο κελί με το γέμισμα του πάνω-αριστερού (χωρίς εσωτερικές γραμμές)
   const merges = visibleMerges(p);
-  for (const g of merges) { const rc = rectIn(p, g.r1, g.c1, g.r2, g.c2); if (!rc) continue; const st = styleAt(wb, sh, g.r1, g.c1); ctx.fillStyle = st.fill?.color || C.bg; ctx.fillRect(rc.x, rc.y, rc.w - (S.showGrid ? 1 : 0), rc.h - (S.showGrid ? 1 : 0)); }
-  // 2γ. σκίαση επιλογής (κάτω από το κείμενο· το ενεργό κελί μένει ασκίαστο)
+  for (const g of merges) { const rc = rectIn(p, g.r1, g.c1, g.r2, g.c2); if (!rc) continue; const st = styleAt(wb, sh, g.r1, g.c1); const cf = cfAt(g.r1, g.c1); ctx.fillStyle = cf?.style?.fill?.color || cf?.scale || st.fill?.color || C.bg; ctx.fillRect(rc.x, rc.y, rc.w - (S.showGrid ? 1 : 0), rc.h - (S.showGrid ? 1 : 0)); }
+  // 2γ. γραμμές δεδομένων
+  if (hasCF) for (const [r, y, rh] of rows) for (const [c, x, cw] of cols) { const b = cfAt(r, c)?.bar; if (b) drawBar(b, x, y, cw, rh); }
+  // 2δ. σκίαση επιλογής (κάτω από το κείμενο· το ενεργό κελί μένει ασκίαστο)
   shadeSelection(p);
   // 3. κείμενο (με επέκταση σε κενά γειτονικά κελιά)
   const firstC = cols.length ? cols[0][0] : 0; const lastC = cols.length ? cols[cols.length - 1][0] : 0;
@@ -106,14 +110,14 @@ function drawPane(p) {
     for (let c = Math.max(0, firstC - 8); c <= Math.min(MAX_COLS - 1, lastC + 8); c++) {
       if (c >= firstC && c <= lastC) continue;
       const v = S.wb.getValue(S.si, r, c); if (typeof v !== 'string' || !v) continue;
-      drawCell(p, r, c, colX(p, c), y, g.cols.size(c) * z, rh, v);
+      drawCell(p, r, c, colX(p, c), y, g.cols.size(c) * z, rh, v, false, cfAt(r, c));
     }
-    for (const [c, x, cw] of cols) { if (merges.length && mergeAt(r, c)) continue; const v = cellShown(r, c); if (v == null || v === '') continue; drawCell(p, r, c, x, y, cw, rh, v); }
+    for (const [c, x, cw] of cols) { if (merges.length && mergeAt(r, c)) continue; const v = cellShown(r, c); if (v == null || v === '') continue; drawCell(p, r, c, x, y, cw, rh, v, false, cfAt(r, c)); }
   }
-  for (const g of merges) { const v = cellShown(g.r1, g.c1); if (v == null || v === '') continue; const rc = rectIn(p, g.r1, g.c1, g.r2, g.c2); if (rc) drawCell(p, g.r1, g.c1, rc.x, rc.y, rc.w, rc.h, v, true); }
+  for (const g of merges) { const v = cellShown(g.r1, g.c1); if (v == null || v === '') continue; const rc = rectIn(p, g.r1, g.c1, g.r2, g.c2); if (rc) drawCell(p, g.r1, g.c1, rc.x, rc.y, rc.w, rc.h, v, true, cfAt(g.r1, g.c1)); }
   // 4. περιγράμματα
   for (const [r, y, rh] of rows) for (const [c, x, cw] of cols) {
-    const st = styleAt(wb, sh, r, c); if (!st.border) continue;
+    let st = styleAt(wb, sh, r, c); const cfb = hasCF ? cfAt(r, c)?.style?.border : null; if (cfb) st = { ...st, border: { ...(st.border || {}), ...cfb } }; if (!st.border) continue;
     const g = merges.length ? mergeAt(r, c) : null;
     if (g) { const b = st.border; drawBorders({ t: r === g.r1 ? b.t : null, b: r === g.r2 ? b.b : null, l: c === g.c1 ? b.l : null, r: c === g.c2 ? b.r : null }, x, y, cw, rh); }
     else drawBorders(st.border, x, y, cw, rh);
@@ -166,15 +170,45 @@ export function displayText(v, st, cellWidthPx, font) {
   return { text: String(v), align: 'left' };
 }
 
-function drawCell(p, r, c, x, y, cw, rh, v, merged = false) {
-  const sh = sheet(); const st = styleAt(S.wb, sh, r, c); const z = S.zoom;
+/** Γραμμή δεδομένων (μορφοποίηση υπό όρους). */
+function drawBar(b, x, y, cw, rh) {
+  const z = S.zoom; const padY = 2 * z; const w = cw - 4 * z; const x0 = x + 2 * z + w * b.axis; const len = (b.frac - b.axis) * w;
+  const bx = len >= 0 ? x0 : x0 + len; const bw = Math.abs(len); if (bw < 0.5) return;
+  const col = b.neg ? '#ff0000' : b.color;
+  if (b.gradient) { const gr = ctx.createLinearGradient(bx, 0, bx + bw, 0); if (b.neg) { gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, col); } else { gr.addColorStop(0, col); gr.addColorStop(1, '#ffffff'); } ctx.fillStyle = gr; } else ctx.fillStyle = col;
+  ctx.fillRect(bx, y + padY, bw, rh - 2 * padY - 1);
+  if (b.gradient) { ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(Math.round(bx) + 0.5, Math.round(y + padY) + 0.5, Math.max(0, bw - 1), rh - 2 * padY - 2); }
+  if (b.axis > 0 && b.axis < 1) { ctx.fillStyle = '#000'; for (let yy = y + padY; yy < y + rh - padY; yy += 2 * z) ctx.fillRect(Math.round(x0), yy, 1, z); }
+}
+function drawCell(p, r, c, x, y, cw, rh, v, merged = false, cfr = null) {
+  const sh = sheet(); let st = styleAt(S.wb, sh, r, c); const z = S.zoom;
+  if (cfr) {
+    if (cfr.style) st = mergeStyle(st, cfr.style);
+    if (cfr.icon) { const sz = Math.min(16 * z, rh - 2 * z); drawIcon(ctx, cfr.icon.set, cfr.icon.idx, cfr.icon.n, x + 2 * z, y + rh - sz - Math.max(1, (rh - sz) / 2), sz); x += sz + 3 * z; cw -= sz + 3 * z; merged = true; }
+    if (cfr.hide) return;
+  }
   const font = cssFont(st, z); const cellInfo = sh.cells.get(key(r, c));
   const d = displayText(v, cellInfo?.guess && !st.numFmt ? { ...st, numFmt: cellInfo.guess } : st, cw, font);
   let text = d.text; if (text == null || text === '') return;
-  const al = st.align || {}; let h = al.h && al.h !== 'general' ? al.h : d.align; const vAl = al.v || 'bottom';
+  const al = st.align || {}; let h = al.h && al.h !== 'general' ? al.h : d.align; const vAl = al.v === 'justify' || al.v === 'distributed' ? 'center' : al.v || 'bottom';
+  if (h === 'distributed') h = 'center'; else if (h === 'justify') h = 'left'; else if (h === 'centerContinuous') h = 'center';
   const pad = 3 * z; const indent = (al.indent || 0) * 9 * z;
-  ctx.font = font; ctx.fillStyle = d.color || st.font?.color || '#000000'; ctx.textBaseline = 'alphabetic';
-  const fsize = (st.font?.size || 11) * (96 / 72) * z;
+  let fnt = font; let fsize = (st.font?.size || 11) * (96 / 72) * z;
+  if (st.font?.va) { fsize *= 0.7; fnt = font.replace(/[\d.]+px/, fsize.toFixed(2) + 'px'); }
+  ctx.font = fnt; ctx.fillStyle = d.color || st.font?.color || '#000000'; ctx.textBaseline = 'alphabetic';
+  // περιστρεφόμενο / κατακόρυφο κείμενο
+  if (al.rotate) {
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, cw, rh); ctx.clip();
+    if (al.rotate === 255) { const lh = fsize * 1.1; const chars = [...String(text)]; let ty = vAl === 'top' ? y + pad : vAl === 'center' ? y + (rh - chars.length * lh) / 2 : y + rh - chars.length * lh - pad; ctx.textAlign = 'center'; for (const ch of chars) { ty += lh; ctx.fillText(ch, x + cw / 2, ty - lh * 0.2); } ctx.restore(); ctx.textAlign = 'left'; return; }
+    const ang = (-al.rotate * Math.PI) / 180; const tw0 = ctx.measureText(text).width; const cos = Math.abs(Math.cos(ang)); const sin = Math.abs(Math.sin(ang));
+    const bw = tw0 * cos + fsize * sin; const bh = tw0 * sin + fsize * cos;
+    const cx = h === 'left' ? x + pad + bw / 2 : h === 'right' ? x + cw - pad - bw / 2 : x + cw / 2; const cy = vAl === 'top' ? y + pad + bh / 2 : vAl === 'center' ? y + rh / 2 : y + rh - pad - bh / 2;
+    ctx.translate(cx, cy); ctx.rotate(ang); ctx.textAlign = 'center'; ctx.fillText(text, 0, fsize * 0.35); ctx.restore(); ctx.textAlign = 'left'; return;
+  }
+  // γέμισμα: επανάληψη του κειμένου σε όλο το πλάτος
+  if (al.h === 'fill' && typeof text === 'string') { const tw0 = ctx.measureText(text).width; if (tw0 > 0) { const n = Math.max(1, Math.floor((cw - 2 * pad) / tw0)); text = text.repeat(n); h = 'left'; merged = true; } }
+  // σμίκρυνση για προσαρμογή
+  if (al.shrink && !al.wrap) { const tw0 = ctx.measureText(String(text).split('\n')[0]).width; const avail = cw - 2 * pad - indent; if (tw0 > avail && tw0 > 0) { const k = Math.max(0.2, avail / tw0); fsize *= k; fnt = fnt.replace(/[\d.]+px/, fsize.toFixed(2) + 'px'); ctx.font = fnt; merged = true; } }
   if (al.wrap && typeof v === 'string') {
     const lines = wrapLines(text, cw - 2 * pad - indent); const lh = fsize * 1.2; const total = lines.length * lh;
     let ty = vAl === 'top' ? y + pad : vAl === 'center' ? y + (rh - total) / 2 : y + rh - total - pad / 2; ty = Math.max(y, ty);
@@ -186,7 +220,8 @@ function drawCell(p, r, c, x, y, cw, rh, v, merged = false) {
   let tw = ctx.measureText(text).width;
   // αριθμοί που δεν χωρούν: «####» (όπως στο Excel)
   if (typeof v === 'number' && tw > cw - 2 * pad && !S.showFormulas) { const hw2 = ctx.measureText('#').width; text = '#'.repeat(Math.max(1, Math.floor((cw - 2 * pad) / hw2))); tw = ctx.measureText(text).width; }
-  const by = vAl === 'top' ? y + pad + fsize * 0.85 : vAl === 'center' ? y + rh / 2 + fsize * 0.35 : y + rh - Math.max(3 * z, (rh - fsize) * 0.25 + 2 * z);
+  let by = vAl === 'top' ? y + pad + fsize * 0.85 : vAl === 'center' ? y + rh / 2 + fsize * 0.35 : y + rh - Math.max(3 * z, (rh - fsize) * 0.25 + 2 * z);
+  if (st.font?.va === 'superscript') by -= fsize * 0.45; else if (st.font?.va === 'subscript') by += fsize * 0.2;
   // περιοχή σχεδίασης: επέκταση στα κενά γειτονικά κελιά (μόνο για κείμενο)
   let left = x; let right = x + cw; const g = geom();
   if (!merged && (typeof v === 'string' || (v && v.formula))) {

@@ -175,3 +175,95 @@ dialog::backdrop { background: rgba(0,0,0,.25); }
 .bs-fmts { display: flex; flex-direction: column; gap: 6px; max-width: 560px; }
 .bs-fmts label { display: flex; gap: 10px; align-items: center; padding: 6px 4px; cursor: pointer; }
 .fld { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.menu .menu-arrow { margin-left: auto; padding-left: 16px; color: var(--muted); }
+.menu .menu-sw { display: inline-flex; width: 22px; justify-content: center; }
+.menu-grid { display: grid; gap: 4px; padding: 4px; }
+.menu .menu-tile { padding: 4px; border: 1px solid transparent; border-radius: 5px; justify-content: center; min-width: 0; }
+.menu .menu-tile:hover { border-color: var(--accent); background: var(--hover); }
+.style-tile { display: block; width: 104px; height: 26px; line-height: 26px; padding: 0 6px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; text-align: left; border: 1px solid #d0d0d0; color: #000; background: #fff; }
+
+/* ---------- Μορφή κελιών ---------- */
+.fc-dlg { width: 640px; }
+.fc-tabs { display: flex; gap: 2px; padding: 0 14px; border-bottom: 1px solid var(--border); }
+.fc-tabs button { border: 0; background: none; padding: 8px 12px; cursor: pointer; border-bottom: 2px solid transparent; color: var(--text); }
+.fc-tabs button.on { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+.fc-body { min-height: 360px; }
+.fc-body label { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.fc-body fieldset { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px 10px; margin: 0 0 8px; }
+.fc-body legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
+.fc-lbl { font-size: 12px; color: var(--muted); margin: 6px 0 3px; }
+.fc-note { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.fc-list { width: 100%; font: inherit; border: 1px solid var(--border-2); border-radius: 4px; background: var(--surface); color: var(--text); }
+.fc-num { display: grid; grid-template-columns: 170px 1fr; gap: 14px; }
+.fc-sample { min-height: 20px; }
+.fc-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fc-grid2 select { flex: 1; }
+.fc-orient { display: flex; gap: 10px; align-items: center; }
+.fc-font { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+.fc-font label { flex-direction: column; align-items: stretch; }
+.fc-font .fc-wide { grid-column: 1 / 3; }
+.fc-preview { height: 60px; display: flex; align-items: center; justify-content: center; background: #fff; border: 1px solid var(--border); overflow: hidden; }
+.fc-colors { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.fc-colors .sw { width: 16px; height: 16px; border: 1px solid #bbb; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; }
+.fc-colors .sw.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fc-colors input[type=color] { width: 26px; height: 20px; padding: 0; border: 0; }
+.fc-border { display: grid; grid-template-columns: 180px 1fr; gap: 14px; }
+.fc-lines { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.fc-lines button { border: 1px solid transparent; background: none; height: 22px; cursor: pointer; font-size: 11px; color: var(--text); }
+.fc-lines button.on { border-color: var(--accent); background: var(--hover); }
+.fc-presets { display: flex; gap: 8px; margin-bottom: 8px; }
+.fc-presets button, .fc-bsides button { border: 1px solid var(--border-2); background: var(--surface); border-radius: 5px; padding: 4px 10px; cursor: pointer; color: var(--text); }
+.fc-bsides button.on { border-color: var(--accent); background: var(--hover); }
+.fc-bbox { display: flex; flex-direction: column; gap: 6px; }
+.fc-bsides { display: flex; gap: 4px; }
+.fc-bbox canvas { border: 1px solid var(--border); cursor: pointer; width: 220px; height: 140px; }
+.fc-pal { display: grid; grid-template-columns: repeat(10, 20px); gap: 3px; margin: 10px 0; }
+.fc-pal span { width: 20px; height: 20px; border: 1px solid #bbb; cursor: pointer; }
+.fc-pal span.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fc-fsample { height: 50px; border: 1px solid var(--border); }
+
+/* ---------- μορφοποίηση υπό όρους ---------- */
+.cf-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+.cf-pv { display: inline-block; min-width: 90px; height: 18px; line-height: 18px; padding: 0 6px; border: 1px solid #ccc; font-size: 12px; }
+.cf-tile { display: block; width: 28px; height: 28px; border: 1px solid #ccc; }
+.cf-rule { width: 640px; }
+.cf-kinds { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 6px; padding: 4px; }
+.cf-kinds button { border: 0; background: none; text-align: left; padding: 5px 8px; cursor: pointer; border-radius: 4px; color: var(--text); }
+.cf-kinds button.on { background: var(--hover); color: var(--accent); font-weight: 600; }
+.cf-desc { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; min-height: 120px; }
+.cf-mgr { width: 760px; }
+.cf-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12.5px; }
+.cf-table th { text-align: left; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--border); padding: 4px 6px; }
+.cf-table td { padding: 4px 6px; border-bottom: 1px solid var(--border); }
+.cf-table tr.on td { background: var(--hover); }
+.cf-table input[data-rg] { width: 150px; }
+.cf-quick { width: 560px; }
+
+/* ---------- εύρεση ---------- */
+.fr-panel { position: fixed; right: 30px; top: 150px; width: 470px; z-index: 45; background: var(--surface); border: 1px solid var(--border-2); border-radius: 10px; box-shadow: var(--shadow-lg); color: var(--text); }
+.fr-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; font-weight: 600; cursor: move; border-bottom: 1px solid var(--border); }
+.fr-head button { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 14px; }
+.fr-tabs { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--border); }
+.fr-tabs button { border: 0; background: none; padding: 7px 10px; cursor: pointer; border-bottom: 2px solid transparent; color: var(--text); }
+.fr-tabs button.on { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+.fr-body { padding: 10px 12px; }
+.fr-body > label { display: grid; grid-template-columns: 130px 1fr; align-items: center; margin-bottom: 6px; }
+.fr-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-top: 6px; }
+.fr-opts label { display: flex; align-items: center; gap: 6px; }
+.fr-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-top: 8px; }
+.fr-status { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 16px; }
+.fr-results { max-height: 200px; overflow: auto; font-size: 12px; }
+.fr-results table { width: 100%; border-collapse: collapse; }
+.fr-results th { text-align: left; color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--surface); }
+.fr-results td { padding: 2px 4px; border-bottom: 1px solid var(--border); cursor: pointer; white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.fr-results tr.on td { background: var(--hover); }
+.gts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+.gts label { display: flex; gap: 6px; align-items: center; }
+.fc-body label, .cf-row label, .fr-panel label, .gts label { flex-direction: row; align-items: center; color: var(--text); font-size: 13px; }
+.fc-font label { flex-direction: column; align-items: stretch; }
+.dlg-b select[size], .dlg-b .fc-list { height: auto; padding: 2px; }
+.dlg-b input[type=checkbox], .dlg-b input[type=radio] { height: auto; }
+.dlg-b input[type=color] { width: 36px; padding: 1px; }
+.fc-right { display: flex; flex-direction: column; gap: 6px; }
+.fr-panel input:not([type=checkbox]), .fr-panel select { height: 28px; border: 1px solid var(--border); border-radius: 6px; padding: 0 8px; background: var(--surface-2); color: var(--text); }
+.fc-font fieldset label { flex-direction: row; align-items: center; }

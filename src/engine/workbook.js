@@ -97,6 +97,7 @@ export class Workbook {
     const area = (g) => { const a = axis === 'row' ? 'r' : 'c'; const lo = g[a + '1']; const hi = g[a + '2']; let nlo = lo < at ? lo : n > 0 ? lo + n : lo >= at + del ? lo - del : at; let nhi = hi < at ? hi : n > 0 ? hi + n : hi >= at + del ? hi - del : at - 1; if (nhi < nlo) return null; return { ...g, [a + '1']: nlo, [a + '2']: Math.min(nhi, MAX - 1) }; };
     sh.merges = sh.merges.map(area).filter(Boolean);
     for (const list of [sh.cf, sh.validations]) for (let i = list.length - 1; i >= 0; i--) { const ranges = (list[i].ranges || []).map(area).filter(Boolean); if (!ranges.length) list.splice(i, 1); else list[i].ranges = ranges; }
+    for (const rule of [...sh.cf, ...sh.validations]) if (rule.formulas) rule.formulas = rule.formulas.map((f) => (f == null ? f : shiftRefs(String(f), { ownSheet: sh.name, target: sh.name, axis, at, n })));
     this.tables = this.tables.map((t) => (t.sheet === si ? area(t) : t)).filter(Boolean);
     this.rewriteFormulas((f, own) => shiftRefs(f, { ownSheet: own, target: sh.name, axis, at, n }));
     this.reindexAll(); this.recalcAll(); this.emit({ type: 'structure', si });

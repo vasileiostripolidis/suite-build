@@ -199,6 +199,10 @@ async function writeAs(path, fmtId, dlName) {
       const r = await choice({ title: 'Αποθήκευση ως κείμενο', body: `Η μορφή ${f.id === 'tsv' ? 'TSV' : 'CSV'} κρατά <b>μόνο το ενεργό φύλλο</b> («${esc(S.wb.sheets[S.si].name)}»), χωρίς μορφοποίηση και χωρίς τύπους (αποθηκεύονται οι τιμές).`, buttons: [['ok', 'Αποθήκευση', true], ['cancel', 'Άκυρο']] });
       if (r !== 'ok') return false; S.csvWarned = true;
     }
+    if (f.id === 'ods' && S.wb.sheets.some((s) => s.cf?.length) && !S.odsWarned) {
+      const r = await choice({ title: 'Αποθήκευση ως .ods', body: 'Η μορφοποίηση υπό όρους <b>δεν αποθηκεύεται ακόμα</b> σε αρχεία .ods (αποθηκεύεται κανονικά σε .xlsx). Οι τιμές και οι υπόλοιπες μορφές διατηρούνται.', buttons: [['ok', 'Αποθήκευση', true], ['cancel', 'Άκυρο']] });
+      if (r !== 'ok') return false; S.odsWarned = true;
+    }
     S.wb.active = S.si;
     const bytes = await serialize(S.wb, fmtId, S.si);
     const name = path ? baseName(path) : dlName;

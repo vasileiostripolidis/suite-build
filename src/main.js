@@ -18,14 +18,21 @@ import * as D from './ui/dialogs.js';
 import { styleAt } from './core/styles.js';
 import { MAX_ROWS, MAX_COLS, colName } from './engine/address.js';
 import * as F from './ui/files.js';
+import { mergeCommand, selectionMerged } from './ui/merge.js';
+import { formatCellsDialog } from './ui/formatcells.js';
+import './ui/cellstyles.js';
+import './ui/condfmt.js';
+import { openFind } from './ui/find.js';
+import { CFEngine } from './engine/cf.js';
 
 /* ---------- βιβλίο ---------- */
 function newWorkbook() { const wb = new Workbook(); wb.addSheet('Φύλλο1'); return wb; }
 function attach(wb) {
-  S.wb = wb; S.doc = new Doc(wb); S.perSheet = new Map(); S.lossyOk = false; S.csvWarned = false;
+  S.wb = wb; S.doc = new Doc(wb); S.perSheet = new Map(); S.lossyOk = false; S.csvWarned = false; S.odsWarned = false;
   S.si = Math.min(wb.active || 0, wb.sheets.length - 1); if (wb.sheets[S.si]?.hidden) S.si = Math.max(0, wb.sheets.findIndex((x) => !x.hidden));
-  wb.on((e) => { if (e.type === 'sheets') renderTabs(); dataChanged(); render(); });
-  S.doc.on(() => { F.markDirty(); scheduleSave(); refreshTitle(); refreshUndo(); });
+  S.cf = new CFEngine(wb);
+  wb.on((e) => { S.cf.invalidate(); if (e.type === 'sheets') renderTabs(); dataChanged(); render(); });
+  S.doc.on(() => { S.cf.invalidate(); F.markDirty(); scheduleSave(); refreshTitle(); refreshUndo(); });
 }
 /** Αντικατάσταση του βιβλίου (νέο ή από αρχείο). */
 function replaceBook(wb, title) { $('#fileNotes')?.remove(); attach(wb); $('#docName').textContent = title || 'Βιβλίο1'; boot2(); refreshTitle(); scheduleSave(); }
@@ -65,7 +72,7 @@ function refreshRibbon() {
   const tog = (cmd, on) => $$(`[data-cmd="${cmd}"]`).forEach((b) => b.classList.toggle('on', !!on));
   tog('bold', f.b); tog('italic', f.i); tog('underline', f.u); tog('strike', f.s); tog('wrap', al.wrap);
   tog('hLeft', al.h === 'left'); tog('hCenter', al.h === 'center'); tog('hRight', al.h === 'right');
-  tog('vTop', al.v === 'top'); tog('vMiddle', al.v === 'center'); tog('vBottom', !al.v || al.v === 'bottom');
+  tog('mergeCenter', selectionMerged()); tog('vTop', al.v === 'top'); tog('vMiddle', al.v === 'center'); tog('vBottom', !al.v || al.v === 'bottom');
   const fn = $('#fontName'); const name = f.name || 'Calibri'; if (![...fn.options].some((o) => o.value === name)) fn.add(new Option(name, name)); fn.value = name;
   const fs = $('#fontSize'); const size = String(f.size || 11); if (![...fs.options].some((o) => o.value === size)) fs.add(new Option(size, size)); fs.value = size;
   const nf = $('#numFmt'); const fmt = st.numFmt || 'General'; const opt = [...nf.options].find((o) => o.value === fmt); nf.value = opt ? fmt : '__custom'; if (!opt) nf.options[nf.options.length - 1].textContent = 'Προσαρμοσμένη';
@@ -113,6 +120,9 @@ Object.assign(commands, {
   freezeFirst: () => { S.doc.structural('Σταθεροποίηση', () => { sheet().props.freeze = { r: 0, c: 1 }; }); renderNow(); },
   toggleTheme: () => applyTheme(!document.documentElement.classList.contains('dark')),
   newBook: async () => { if (!(await F.confirmDiscard())) return; S.file = null; replaceBook(newWorkbook(), 'Βιβλίο1'); F.markClean(); },
+  mergeCenter: () => mergeCommand('center'), merge: (m) => mergeCommand(m),
+  formatCells: (tab) => formatCellsDialog(typeof tab === 'string' ? tab : 'number'),
+  find: () => openFind('find'), replace: () => openFind('replace'),
   open: () => F.openDialog(), save: () => F.save(), saveAs: () => F.saveAs(),
   refreshAll: () => { dataChanged(); renderTabs(); render(); refreshFormulaBar(); },
   file: () => openBackstage(),

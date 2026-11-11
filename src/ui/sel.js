@@ -1,14 +1,21 @@
 // Επιλογή: ενεργό κελί, άγκυρα, πολλαπλές περιοχές, μετακίνηση (με Ctrl: στα όρια δεδομένων).
 import { S, sheet, lastRange, emit } from './state.js';
-import { geom, scrollTo, ensureExtent } from './grid.js';
+import { geom, scrollTo, ensureExtent, mergeAt } from './grid.js';
 import { MAX_ROWS, MAX_COLS, colName, keyRow, keyCol } from '../engine/address.js';
 
 const clampR = (r) => Math.max(0, Math.min(MAX_ROWS - 1, r)); const clampC = (c) => Math.max(0, Math.min(MAX_COLS - 1, c));
 /** Το άκρο της επιλογής που μετακινείται με Shift (το άλλο από την άγκυρα). */
 S.sel.er = 0; S.sel.ec = 0;
 
+/** Επέκταση περιοχής ώστε να περιέχει ολόκληρα όσα συγχωνευμένα κελιά τέμνει (όπως στο Excel). */
+export function expandToMerges(g, sh = sheet()) {
+  if (!sh.merges.length) return g; g = { ...g }; let grew = true; let guard = 0;
+  while (grew && guard++ < 50) { grew = false; for (const m of sh.merges) { if (m.r2 < g.r1 || m.r1 > g.r2 || m.c2 < g.c1 || m.c1 > g.c2) continue; if (m.r1 < g.r1) { g.r1 = m.r1; grew = true; } if (m.r2 > g.r2) { g.r2 = m.r2; grew = true; } if (m.c1 < g.c1) { g.c1 = m.c1; grew = true; } if (m.c2 > g.c2) { g.c2 = m.c2; grew = true; } } }
+  return g;
+}
 export function setSelection(ranges, r, c, opts = {}) {
-  S.sel.ranges = ranges.map((g) => ({ r1: Math.min(g.r1, g.r2), c1: Math.min(g.c1, g.c2), r2: Math.max(g.r1, g.r2), c2: Math.max(g.c1, g.c2) }));
+  S.sel.ranges = ranges.map((g) => expandToMerges({ r1: Math.min(g.r1, g.r2), c1: Math.min(g.c1, g.c2), r2: Math.max(g.r1, g.r2), c2: Math.max(g.c1, g.c2) }));
+  { const m = mergeAt(r, c); if (m) { r = m.r1; c = m.c1; } }
   S.sel.r = r; S.sel.c = c;
   if (!opts.keepAnchor) { S.sel.ar = r; S.sel.ac = c; }
   if (opts.scroll !== false) { ensureExtent(opts.sr ?? r, opts.sc ?? c); scrollTo(opts.sr ?? r, opts.sc ?? c); }
@@ -62,7 +69,9 @@ export function move(dr, dc, { extend = false, ctrl = false } = {}) {
   let r = from.r; let c = from.c;
   const g = geom();
   if (ctrl) { index(); if (dr) r = jump(colIdx.get(c) || [], r, dr, MAX_ROWS - 1); if (dc) c = jump(rowIdx.get(r) || [], c, dc, MAX_COLS - 1); }
-  else { r += dr; c += dc; while (dr && r > 0 && r < MAX_ROWS - 1 && g.rows.hidden(r)) r += dr; while (dc && c > 0 && c < MAX_COLS - 1 && g.cols.hidden(c)) c += dc; }
+  else {
+    const m = mergeAt(r, c); if (m) { if (dr > 0) r = m.r2; if (dr < 0) r = m.r1; if (dc > 0) c = m.c2; if (dc < 0) c = m.c1; }
+    r += dr; c += dc; while (dr && r > 0 && r < MAX_ROWS - 1 && g.rows.hidden(r)) r += dr; while (dc && c > 0 && c < MAX_COLS - 1 && g.cols.hidden(c)) c += dc; }
   if (extend) extendTo(r, c); else selectCell(r, c);
 }
 /** Ctrl+End: το τελευταίο κελί της χρησιμοποιούμενης περιοχής. */

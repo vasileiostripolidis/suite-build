@@ -94,7 +94,11 @@ function grab() {
   if (isFullCols(g) || isFullRows(g)) { if (!u) return null; g = { r1: g.r1, c1: g.c1, r2: Math.min(g.r2, u.r2), c2: Math.min(g.c2, u.c2) }; }
   if ((g.r2 - g.r1 + 1) * (g.c2 - g.c1 + 1) > 2_000_000) { toast('Η περιοχή είναι πολύ μεγάλη για αντιγραφή.'); return null; }
   const cells = []; for (let r = g.r1; r <= g.r2; r++) { const row = []; for (let c = g.c1; c <= g.c2; c++) row.push(cellData(S.si, r, c)); cells.push(row); }
-  return { g, cells };
+  const sh = sheet(); const inside = (m) => m.r1 >= g.r1 && m.r2 <= g.r2 && m.c1 >= g.c1 && m.c2 <= g.c2;
+  const merges = sh.merges.filter(inside).map((m) => ({ ...m }));
+  // κανόνες μορφοποίησης υπό όρους που αγγίζουν την περιοχή (αντιγράφονται μαζί με τη μορφή, όπως στο Excel)
+  const cf = []; for (const rule of sh.cf) { const parts = rule.ranges.map((x) => ({ r1: Math.max(x.r1, g.r1), c1: Math.max(x.c1, g.c1), r2: Math.min(x.r2, g.r2), c2: Math.min(x.c2, g.c2) })).filter((x) => x.r1 <= x.r2 && x.c1 <= x.c2); if (parts.length) cf.push({ rule: JSON.parse(JSON.stringify(rule)), parts }); }
+  return { g, cells, merges, cf };
 }
 function textOf(g) {
   const sh = sheet(); const lines = [];
@@ -162,6 +166,24 @@ function pasteInternal(clip, mode) {
       if (mode === 'formulas') nd.s = cellData(si, r, c)?.s;
       S.doc.put(si, r, c, nd);
     }
+    // συγχωνεύσεις και μορφοποίηση υπό όρους της πηγής (όχι στην αντιμετάθεση)
+    if ((mode === 'all' || mode === 'formats') && !tr) {
+      const sh = sheet(); const dR = dst.r1 - clip.g.r1; const dC = dst.c1 - clip.g.c1; const area = { r1: dst.r1, c1: dst.c1, r2: dst.r1 + h * reps[0] - 1, c2: dst.c1 + w * reps[1] - 1 };
+      if (clip.merges?.length || sh.merges.some((m) => !(m.r2 < area.r1 || m.r1 > area.r2 || m.c2 < area.c1 || m.c1 > area.c2))) {
+        S.doc.capturePart(si, 'merges');
+        sh.merges = sh.merges.filter((m) => m.r2 < area.r1 || m.r1 > area.r2 || m.c2 < area.c1 || m.c1 > area.c2);
+        for (let a = 0; a < reps[0]; a++) for (let b = 0; b < reps[1]; b++) for (const m of clip.merges || []) sh.merges.push({ r1: m.r1 + dR + a * h, c1: m.c1 + dC + b * w, r2: m.r2 + dR + a * h, c2: m.c2 + dC + b * w });
+      }
+      if (clip.cf?.length && !(clip.si === si && dR === 0 && dC === 0)) {
+        S.doc.capturePart(si, 'cf');
+        for (const { rule, parts } of clip.cf) {
+          const ranges = []; for (let a = 0; a < reps[0]; a++) for (let b = 0; b < reps[1]; b++) for (const x of parts) ranges.push({ r1: x.r1 + dR + a * h, c1: x.c1 + dC + b * w, r2: x.r2 + dR + a * h, c2: x.c2 + dC + b * w });
+          const nr = { ...rule, ranges }; const ob = rule.ranges[0]; const nb = ranges[0];
+          if (rule.formulas) nr.formulas = rule.formulas.map((f) => (f == null ? f : offsetRefs(String(f), nb.r1 - ob.r1, nb.c1 - ob.c1)));
+          sh.cf = [nr, ...sh.cf];
+        }
+      }
+    }
   }, snapSel());
   selectRange(dst.r1, dst.c1, dst.r1 + h * reps[0] - 1, dst.c1 + w * reps[1] - 1, { scroll: false }); done();
 }
@@ -188,6 +210,12 @@ export function clear(what = 'contents') {
       const keys = []; for (const k of sh.cells.keys()) { const r = keyRow(k); const c = keyCol(k); if (r >= g.r1 && r <= g.r2 && c >= g.c1 && c <= g.c2) keys.push(k); }
       for (const k of keys) { const r = keyRow(k); const c = keyCol(k); const d = cellData(si, r, c); if (what === 'contents') S.doc.put(si, r, c, d?.s ? { v: null, s: d.s } : null); else if (what === 'formats') S.doc.styleCell(si, r, c, 0); else S.doc.put(si, r, c, null); }
       if (what !== 'contents' && (isFullCols(g) || isFullRows(g))) { if (isFullCols(g)) for (let c = g.c1; c <= g.c2; c++) S.doc.setLine(si, 'col', c, { s: null }); else for (let r = g.r1; r <= g.r2; r++) S.doc.setLine(si, 'row', r, { s: null }); }
+    }
+    // «Απαλοιφή μορφών/όλων»: και συγχωνεύσεις και μορφοποίηση υπό όρους της περιοχής
+    if (what !== 'contents') {
+      const hit = (m) => S.sel.ranges.some((g) => !(m.r2 < g.r1 || m.r1 > g.r2 || m.c2 < g.c1 || m.c1 > g.c2));
+      if (sh.merges.some(hit)) { S.doc.capturePart(si, 'merges'); sh.merges = sh.merges.filter((m) => !hit(m)); }
+      if (sh.cf.some((r) => r.ranges.some(hit))) { S.doc.capturePart(si, 'cf'); sh.cf = sh.cf.map((r) => ({ ...r, ranges: r.ranges.flatMap((x) => (hit(x) ? subtractRanges(x, S.sel.ranges) : [x])) })).filter((r) => r.ranges.length); }
     }
   }, snapSel());
   done();
@@ -332,3 +360,21 @@ export function aggregates() {
   return { count: cnt, numCount: n, sum, avg: n ? sum / n : null, min: n ? min : null, max: n ? max : null };
 }
 export { currentRegion, selectCell, commands };
+
+/** Αφαίρεση ορθογωνίων από ορθογώνιο (για απαλοιφή κανόνων σε μέρος της περιοχής τους). */
+export function subtractRanges(g, cuts) {
+  let parts = [g];
+  for (const c of cuts) {
+    const next = [];
+    for (const p of parts) {
+      if (c.r2 < p.r1 || c.r1 > p.r2 || c.c2 < p.c1 || c.c1 > p.c2) { next.push(p); continue; }
+      if (c.r1 > p.r1) next.push({ r1: p.r1, c1: p.c1, r2: c.r1 - 1, c2: p.c2 });
+      if (c.r2 < p.r2) next.push({ r1: c.r2 + 1, c1: p.c1, r2: p.r2, c2: p.c2 });
+      const r1 = Math.max(p.r1, c.r1); const r2 = Math.min(p.r2, c.r2);
+      if (c.c1 > p.c1) next.push({ r1, c1: p.c1, r2, c2: c.c1 - 1 });
+      if (c.c2 < p.c2) next.push({ r1, c1: c.c2 + 1, r2, c2: p.c2 });
+    }
+    parts = next;
+  }
+  return parts;
+}
