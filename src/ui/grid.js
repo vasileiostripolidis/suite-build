@@ -11,7 +11,7 @@ const DEF_W = 64; const DEF_H = 20;
 const axes = new WeakMap(); // sheet → { rows, cols }
 export function geom(sh = sheet()) {
   let g = axes.get(sh);
-  if (!g || g.dirty) { g = { rows: new Axis(DEF_H, MAX_ROWS).build(sh.rows, 'h'), cols: new Axis(DEF_W, MAX_COLS).build(sh.cols, 'w') }; axes.set(sh, g); }
+  if (!g || g.dirty) { g = { rows: new Axis(sh.props.defRowH || DEF_H, MAX_ROWS).build(sh.rows, 'h'), cols: new Axis(sh.props.defColW || DEF_W, MAX_COLS).build(sh.cols, 'w') }; axes.set(sh, g); }
   return g;
 }
 export function invalidateGeom(sh = sheet()) { const g = axes.get(sh); if (g) g.dirty = true; }

@@ -298,7 +298,8 @@ export class Workbook {
       if (this.depth > 2000) { // πολύ βαθιά αλυσίδα: υπολογίζονται πρώτα τα προηγούμενα κελιά (χωρίς αναδρομή)
         this.depth--; this.computing.delete(id); this.stack.pop(); this.deepChain(id); this.computing.add(id); this.stack.push(id); this.depth++;
       }
-      v = cell.ast instanceof XErr ? cell.ast : this.ev.evalFormula(cell.ast, si, keyRow(k), keyCol(k));
+      // τύποι με συναρτήσεις που δεν υπάρχουν: κρατιέται η τιμή που είχε αποθηκεύσει το αρχείο
+      v = cell.keepCached ? cell.cached ?? ERR.NAME : cell.ast instanceof XErr ? cell.ast : this.ev.evalFormula(cell.ast, si, keyRow(k), keyCol(k));
     } catch (e) { v = e instanceof XErr ? e : (console.warn('calc', e), ERR.VALUE); }
     this.computing.delete(id); this.stack.pop(); this.depth--;
     if (this.circular.has(id) && !this.props.iterate) v = 0;
