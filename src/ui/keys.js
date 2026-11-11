@@ -48,7 +48,7 @@ export function onKeyDown(e) {
       '`': () => commands.toggleShowFormulas(),
       ';': () => insertNow(sh ? 'time' : 'date'), ':': () => insertNow('time'),
       '+': () => commands.insertDialog(), '=': () => commands.insertDialog(), '-': () => commands.deleteDialog(),
-      n: () => commands.newBook(), f: () => commands.find?.(), h: () => commands.replace?.(),
+      f: () => commands.find?.(), h: () => commands.replace?.(),
       '0': () => (sh ? commands.unhideCols() : commands.hideCols()), 9: () => (sh ? commands.unhideRows() : commands.hideRows()),
     };
     // Ctrl+Shift+συμβολα μορφοποίησης αριθμών

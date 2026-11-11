@@ -1,0 +1,222 @@
+// Αρχεία: άνοιγμα, αποθήκευση, αποθήκευση ως, πρόσφατα, μεταφορά-απόθεση, άνοιγμα από τον Explorer, ερώτηση στο κλείσιμο.
+// Στην εφαρμογή (Tauri) τα αρχεία διαβάζονται/γράφονται απευθείας· στον browser γίνεται επιλογή αρχείου και λήψη.
+import { S, $, toast } from './state.js';
+import { dialog } from './dialogs.js';
+
+export const isDesktop = typeof window !== 'undefined' && !!window.__TAURI_INTERNALS__;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+export const baseName = (p) => (p || '').split(/[\\/]/).pop();
+const extOf = (n) => (/\.([^.\\/]+)$/.exec(n || '')?.[1] || '').toLowerCase();
+const stem = (n) => baseName(n).replace(/\.[^.]+$/, '');
+
+/** Μορφές αποθήκευσης. Η .xls διαβάζεται μόνο (όπως και στο Excel, η σύγχρονη μορφή είναι η .xlsx). */
+export const SAVE_FORMATS = [
+  { id: 'xlsx', ext: 'xlsx', label: 'Βιβλίο εργασίας Excel (.xlsx)' },
+  { id: 'ods', ext: 'ods', label: 'Υπολογιστικό φύλλο OpenDocument (.ods)' },
+  { id: 'csv', ext: 'csv', label: 'CSV UTF-8, διαχωρισμός με κόμμα (.csv)', sep: ',' },
+  { id: 'csv-semi', ext: 'csv', label: 'CSV UTF-8, διαχωρισμός με ελληνικό ερωτηματικό «;» (.csv)', sep: ';', decimalComma: true },
+  { id: 'tsv', ext: 'tsv', label: 'Κείμενο με στηλοθέτες (.tsv)', sep: '\t' },
+];
+const OPEN_EXT = ['xlsx', 'xlsm', 'xls', 'ods', 'csv', 'tsv', 'txt'];
+const OPEN_FILTERS = [
+  { name: 'Όλα τα υπολογιστικά φύλλα', extensions: OPEN_EXT },
+  { name: 'Βιβλίο εργασίας Excel (.xlsx)', extensions: ['xlsx', 'xlsm'] },
+  { name: 'Βιβλίο εργασίας Excel 97–2003 (.xls)', extensions: ['xls'] },
+  { name: 'OpenDocument (.ods)', extensions: ['ods'] },
+  { name: 'Κείμενο (.csv, .tsv, .txt)', extensions: ['csv', 'tsv', 'txt'] },
+  { name: 'Όλα τα αρχεία', extensions: ['*'] },
+];
+
+/* ---------- Tauri ---------- */
+let T = null;
+async function tauri() {
+  if (!T) { const [core, dlg, win, ev] = await Promise.all([import('@tauri-apps/api/core'), import('@tauri-apps/plugin-dialog'), import('@tauri-apps/api/window'), import('@tauri-apps/api/event')]); T = { core, dlg, win, ev }; }
+  return T;
+}
+async function readPath(path) { const { core } = await tauri(); const buf = await core.invoke('read_file', { path }); return new Uint8Array(buf instanceof ArrayBuffer ? buf : buf); }
+async function writePath(path, bytes) { const { core } = await tauri(); await core.invoke('write_file', bytes, { headers: { 'x-path': encodeURIComponent(path) } }); }
+function download(bytes, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes])); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); }
+
+/* ---------- ανάγνωση / εγγραφή (οι μονάδες φορτώνονται όταν χρειαστούν) ---------- */
+/** bytes → { wb, warnings, format, info } */
+export async function parseFile(bytes, name) {
+  const ext = extOf(name);
+  const sig = bytes.subarray(0, 8);
+  const isZip = sig[0] === 0x50 && sig[1] === 0x4b; const isCfb = sig[0] === 0xd0 && sig[1] === 0xcf;
+  if (isZip) {
+    const txt = new TextDecoder().decode(bytes.subarray(30, 120));
+    if (ext === 'ods' || /mimetypeapplication\/vnd\.oasis/.test(txt)) { const { readODS } = await import('../io/ods.js'); return { ...readODS(bytes), format: 'ods' }; }
+    const { readXLSX } = await import('../io/xlsx.js'); return { ...readXLSX(bytes), format: 'xlsx' };
+  }
+  if (isCfb) { const { readXLS } = await import('../io/xls.js'); return { ...readXLS(bytes), format: 'xls' }; }
+  if (['xlsx', 'xlsm', 'xls', 'ods'].includes(ext)) throw new Error('Το αρχείο είναι κατεστραμμένο ή δεν είναι υπολογιστικό φύλλο.');
+  const { readCSV } = await import('../io/csv.js');
+  const r = readCSV(bytes, { name: stem(name).slice(0, 31) || 'Φύλλο1', sep: ext === 'tsv' ? '\t' : undefined });
+  return { wb: r.wb, warnings: [], info: r.info, format: ext === 'tsv' ? 'tsv' : r.info.sep === ';' ? 'csv-semi' : r.info.sep === '\t' ? 'tsv' : 'csv' };
+}
+/** βιβλίο → bytes στη μορφή που ζητήθηκε */
+export async function serialize(wb, fmtId, si) {
+  const f = SAVE_FORMATS.find((x) => x.id === fmtId) || SAVE_FORMATS[0];
+  if (f.id === 'xlsx') { const { writeXLSX } = await import('../io/xlsx.js'); return writeXLSX(wb, { title: stem(S.file?.name || '') }); }
+  if (f.id === 'ods') { const { writeODS } = await import('../io/ods.js'); return writeODS(wb); }
+  const { writeCSV } = await import('../io/csv.js'); return writeCSV(wb, si, { sep: f.sep, decimalComma: !!f.decimalComma });
+}
+
+/* ---------- κατάσταση αρχείου ---------- */
+let hooks = { attach: null, after: null, title: null };
+/** Σύνδεση με την εφαρμογή: attach(wb) αντικαθιστά το βιβλίο, after() ανανεώνει τη διεπαφή, title(name) ορίζει τον τίτλο. */
+export function initFiles(h) {
+  hooks = h;
+  // μεταφορά αρχείου από τον Explorer πάνω στο παράθυρο
+  const stop = (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } };
+  document.addEventListener('dragover', stop); document.addEventListener('dragenter', stop);
+  document.addEventListener('drop', async (e) => { const f = e.dataTransfer?.files?.[0]; if (!f) return; e.preventDefault(); if (!(await confirmDiscard())) return; openBytes(new Uint8Array(await f.arrayBuffer()), f.name, null); });
+  if (isDesktop) initDesktop();
+  else window.addEventListener('beforeunload', (e) => { if (S.dirty && S.file) { e.preventDefault(); e.returnValue = ''; } }); // ένα νέο βιβλίο χωρίς αρχείο κρατείται έτσι κι αλλιώς στην αυτόματη ανάκτηση
+}
+async function initDesktop() {
+  const { core, win, ev } = await tauri();
+  // κλείσιμο παραθύρου: ερώτηση για μη αποθηκευμένες αλλαγές
+  const w = win.getCurrentWindow();
+  w.onCloseRequested(async (e) => { e.preventDefault(); if (await confirmDiscard('κλείσιμο')) await w.destroy(); });
+  // άνοιγμα με διπλό κλικ σε αρχείο (εκκίνηση ή ενώ ήδη τρέχει)
+  ev.listen('open-file', async (e) => { if (await confirmDiscard()) openPath(e.payload); });
+  try { const p = await core.invoke('startup_file'); if (p && (await confirmDiscard())) openPath(p, { startup: true }); } catch (e) { console.warn(e); }
+}
+
+export function markDirty() { if (!S.dirty) { S.dirty = true; hooks.title?.(); } }
+export function markClean() { S.dirty = false; hooks.title?.(); }
+
+/** Ρωτά τι να γίνει με τις μη αποθηκευμένες αλλαγές. true → να συνεχίσει. */
+export async function confirmDiscard(action = 'συνέχεια') {
+  if (!S.dirty) return true;
+  const name = S.file?.name || $('#docName').textContent;
+  const r = await choice({ title: 'XLS', body: `Θέλετε να αποθηκεύσετε τις αλλαγές στο «${esc(name)}»;`, buttons: [['save', 'Αποθήκευση', true], ['discard', 'Χωρίς αποθήκευση'], ['cancel', 'Άκυρο']] });
+  void action;
+  if (r === 'save') return save();
+  return r === 'discard';
+}
+/** Παράθυρο με πολλά κουμπιά. buttons: [[τιμή, ετικέτα, κύριο]] */
+function choice({ title, body, buttons }) {
+  return new Promise((resolve) => {
+    const d = document.createElement('dialog');
+    d.innerHTML = `<form method="dialog"><div class="dlg-h">${title}</div><div class="dlg-b" style="max-width:460px">${body}</div><div class="dlg-f">${buttons.map(([v, l, p]) => `<button class="pbtn${p ? ' primary' : ''}" value="${v}">${l}</button>`).join('')}</div></form>`;
+    document.body.appendChild(d);
+    d.addEventListener('close', () => { const v = d.returnValue || 'cancel'; d.remove(); resolve(v); $('#cellInput')?.focus(); });
+    d.showModal(); d.querySelector('.primary')?.focus();
+  });
+}
+
+/* ---------- Άνοιγμα ---------- */
+export async function openDialog() {
+  if (!(await confirmDiscard())) return;
+  if (isDesktop) {
+    const { dlg } = await tauri();
+    const path = await dlg.open({ multiple: false, filters: OPEN_FILTERS, ...(S.file?.path ? { defaultPath: S.file.path.replace(/[\\/][^\\/]*$/, '') } : {}) });
+    if (path) await openPath(path);
+    return;
+  }
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = OPEN_EXT.map((e) => '.' + e).join(',');
+  inp.onchange = async () => { const f = inp.files[0]; if (f) openBytes(new Uint8Array(await f.arrayBuffer()), f.name, null); };
+  inp.click();
+}
+export async function openPath(path, { startup } = {}) {
+  let bytes; try { bytes = await readPath(path); } catch (e) { removeRecent(path); toast(String(e.message || e)); return false; }
+  return openBytes(bytes, baseName(path), path, { startup });
+}
+export async function openBytes(bytes, name, path) {
+  const busy = toastBusy(`Άνοιγμα «${name}»…`);
+  try {
+    await new Promise((r) => setTimeout(r, 30)); // να εμφανιστεί η ένδειξη πριν από μεγάλα αρχεία
+    const { wb, warnings = [], format, info } = await parseFile(bytes, name);
+    if (!wb.props.lossy && warnings.length) wb.props.lossy = warnings.filter((w) => !/σύστημα ημερομηνιών|κρατήθηκαν οι τιμές/.test(w));
+    const readOnlyFmt = format === 'xls';
+    S.file = { path, name, format: readOnlyFmt ? null : format, sourceFormat: format };
+    hooks.attach(wb, stem(name)); markClean();
+    if (path) addRecent(path);
+    busy();
+    hooks.after?.();
+    const notes = [...warnings];
+    if (info) notes.unshift(`Κωδικοποίηση ${info.encoding}, διαχωριστικό «${info.sep === '\t' ? 'στηλοθέτης' : info.sep}»${info.decimalComma ? ', δεκαδικά με κόμμα' : ''}.`);
+    if (readOnlyFmt) notes.push('Τα αρχεία .xls ανοίγουν κανονικά· η αποθήκευση γίνεται στη σύγχρονη μορφή .xlsx.');
+    if (notes.length) showNotes(name, notes);
+    return true;
+  } catch (e) {
+    busy(); console.error(e);
+    await dialog({ title: 'Δεν ήταν δυνατό το άνοιγμα', body: `<div style="max-width:460px">Το «${esc(name)}» δεν άνοιξε.<br><br>${esc(e.message || e)}</div>`, cancel: null });
+    return false;
+  }
+}
+function toastBusy(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; $('#toasts').appendChild(t); return () => t.remove(); }
+/** Ενημερωτική γραμμή κάτω από την κορδέλα (όπως η κίτρινη γραμμή του Excel). */
+function showNotes(name, notes) {
+  $('#fileNotes')?.remove();
+  const bar = document.createElement('div'); bar.id = 'fileNotes'; bar.className = 'file-notes';
+  bar.innerHTML = `<b>${esc(name)}</b><ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul><button class="pbtn" type="button">Κλείσιμο</button>`;
+  bar.querySelector('button').onclick = () => { bar.remove(); $('#cellInput')?.focus(); };
+  $('#fbar').before(bar);
+}
+
+/* ---------- Αποθήκευση ---------- */
+let saving = false;
+export async function save() {
+  if (!S.file?.format || (isDesktop && !S.file.path)) return saveAs();
+  return writeAs(S.file.path, S.file.format);
+}
+/** Επιλογή ονόματος/μορφής. Στην εφαρμογή: διάλογος των Windows· στον browser: δική μας φόρμα και λήψη. */
+export async function saveAs(fmtId) {
+  const cur = fmtId || S.file?.format || 'xlsx';
+  const base = stem(S.file?.name || $('#docName').textContent) || 'Βιβλίο1';
+  if (isDesktop) {
+    const { dlg } = await tauri();
+    const f0 = SAVE_FORMATS.find((x) => x.id === cur) || SAVE_FORMATS[0];
+    const dir = S.file?.path ? S.file.path.replace(/[\\/][^\\/]*$/, '') : null;
+    const filters = [f0, ...SAVE_FORMATS.filter((x) => x !== f0)].map((x) => ({ name: x.label, extensions: [x.ext] }));
+    let path = await dlg.save({ defaultPath: (dir ? dir + '/' : '') + base + '.' + f0.ext, filters });
+    if (!path) return false;
+    const ext = extOf(path); let fmt = ext === f0.ext ? f0.id : SAVE_FORMATS.find((x) => x.ext === ext)?.id;
+    if (!fmt) { path += '.' + f0.ext; fmt = f0.id; }
+    return writeAs(path, fmt);
+  }
+  const r = await dialog({ title: 'Αποθήκευση ως', ok: 'Λήψη', body: `<label class="fld">Όνομα αρχείου<input name="name" value="${esc(base)}" style="width:320px"></label><label class="fld">Τύπος<select name="fmt">${SAVE_FORMATS.map((x) => `<option value="${x.id}"${x.id === cur ? ' selected' : ''}>${x.label}</option>`).join('')}</select></label>` });
+  if (!r) return false; const f = SAVE_FORMATS.find((x) => x.id === r.fmt);
+  return writeAs(null, f.id, (r.name.trim() || base).replace(/\.[a-z]{3,4}$/i, '') + '.' + f.ext);
+}
+async function writeAs(path, fmtId, dlName) {
+  if (saving) return false; saving = true;
+  try {
+    const f = SAVE_FORMATS.find((x) => x.id === fmtId);
+    // στοιχεία του αρχικού αρχείου που δεν υποστηρίζονται ακόμα: ρωτάμε πριν τα χάσουμε
+    const lossy = S.wb.props.lossy || [];
+    if (lossy.length && !S.lossyOk && path && path === S.file?.path) {
+      const r = await choice({ title: 'Προσοχή: πιθανή απώλεια', body: `Το αρχικό αρχείο περιέχει στοιχεία που δεν υποστηρίζονται ακόμα και <b>δεν θα διατηρηθούν</b> αν το αντικαταστήσετε:<ul>${lossy.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>Προτείνεται αποθήκευση με άλλο όνομα, ώστε το αρχικό να μείνει ανέπαφο.`, buttons: [['as', 'Αποθήκευση ως…', true], ['over', 'Αντικατάσταση'], ['cancel', 'Άκυρο']] });
+      if (r === 'cancel') return false;
+      if (r === 'as') { saving = false; return saveAs(fmtId); }
+      S.lossyOk = true;
+    }
+    const multi = S.wb.sheets.filter((s) => !s.hidden).length > 1;
+    if (f.sep && multi && !S.csvWarned) {
+      const r = await choice({ title: 'Αποθήκευση ως κείμενο', body: `Η μορφή ${f.id === 'tsv' ? 'TSV' : 'CSV'} κρατά <b>μόνο το ενεργό φύλλο</b> («${esc(S.wb.sheets[S.si].name)}»), χωρίς μορφοποίηση και χωρίς τύπους (αποθηκεύονται οι τιμές).`, buttons: [['ok', 'Αποθήκευση', true], ['cancel', 'Άκυρο']] });
+      if (r !== 'ok') return false; S.csvWarned = true;
+    }
+    S.wb.active = S.si;
+    const bytes = await serialize(S.wb, fmtId, S.si);
+    const name = path ? baseName(path) : dlName;
+    if (path) await writePath(path, bytes); else download(bytes, name);
+    S.file = { path, name, format: fmtId, sourceFormat: fmtId };
+    if (path) addRecent(path);
+    hooks.rename?.(stem(name)); markClean();
+    toast(path ? `Αποθηκεύτηκε: ${name}` : `Έγινε λήψη: ${name}`, 2200);
+    return true;
+  } catch (e) {
+    console.error(e);
+    await dialog({ title: 'Η αποθήκευση απέτυχε', body: `<div style="max-width:460px">${esc(e.message || e)}</div>`, cancel: null });
+    return false;
+  } finally { saving = false; }
+}
+
+/* ---------- Πρόσφατα ---------- */
+const RKEY = 'xls.recent';
+export function recent() { try { return JSON.parse(localStorage.getItem(RKEY) || '[]'); } catch { return []; } }
+function addRecent(path) { const list = recent().filter((x) => x.path !== path); list.unshift({ path, name: baseName(path), t: Date.now() }); localStorage.setItem(RKEY, JSON.stringify(list.slice(0, 20))); }
+export function removeRecent(path) { localStorage.setItem(RKEY, JSON.stringify(recent().filter((x) => x.path !== path))); }

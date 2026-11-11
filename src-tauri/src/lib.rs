@@ -1,16 +1,74 @@
-use tauri::Manager;
+use tauri::ipc::{InvokeBody, Request, Response};
+use tauri::{Emitter, Manager};
+
+/// Αποκωδικοποίηση %XX (η διαδρομή έρχεται κωδικοποιημένη σε header, ώστε να περνούν ελληνικά ονόματα).
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(std::str::from_utf8(&b[i + 1..i + 3]).unwrap_or(""), 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Διαβάζει αρχείο ως bytes (ArrayBuffer στη JS).
+#[tauri::command]
+fn read_file(path: String) -> Result<Response, String> {
+    std::fs::read(&path).map(Response::new).map_err(|e| format!("Δεν ήταν δυνατή η ανάγνωση: {e}"))
+}
+
+/// Γράφει bytes σε αρχείο (διαδρομή στο header `x-path`). Ατομική εγγραφή: προσωρινό αρχείο και μετονομασία,
+/// ώστε μια διακοπή (π.χ. πτώση ρεύματος) να μην αφήνει μισό αρχείο.
+#[tauri::command]
+fn write_file(request: Request<'_>) -> Result<(), String> {
+    let path = request.headers().get("x-path").and_then(|v| v.to_str().ok()).map(percent_decode).ok_or("Λείπει η διαδρομή αρχείου")?;
+    let InvokeBody::Raw(data) = request.body() else { return Err("Μη έγκυρα δεδομένα".into()) };
+    let tmp = format!("{path}.xls-tmp");
+    std::fs::write(&tmp, data).map_err(|e| format!("Δεν ήταν δυνατή η αποθήκευση: {e}"))?;
+    std::fs::rename(&tmp, &path)
+        .or_else(|_| {
+            let r = std::fs::write(&path, data);
+            let _ = std::fs::remove_file(&tmp);
+            r
+        })
+        .map_err(|e| format!("Δεν ήταν δυνατή η αποθήκευση: {e}"))
+}
+
+/// Το πρώτο όρισμα της γραμμής εντολών που είναι υπαρκτό αρχείο.
+fn file_arg<I: IntoIterator<Item = String>>(args: I) -> Option<String> {
+    args.into_iter().skip(1).find(|a| !a.starts_with('-') && std::path::Path::new(a).is_file())
+}
+
+/// Το αρχείο με το οποίο ανοίχτηκε η εφαρμογή (διπλό κλικ σε .xlsx).
+#[tauri::command]
+fn startup_file() -> Option<String> {
+    file_arg(std::env::args())
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        // ένα μόνο παράθυρο: δεύτερη εκκίνηση → εστίαση στο υπάρχον
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        // ένα μόνο παράθυρο: δεύτερη εκκίνηση → εστίαση στο υπάρχον (και άνοιγμα του αρχείου που ζητήθηκε)
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if let Some(file) = file_arg(args) {
+                let _ = app.emit("open-file", file);
+            }
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.unminimize();
                 let _ = w.set_focus();
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file])
         .run(tauri::generate_context!())
         .expect("σφάλμα κατά την εκκίνηση του XLS");
 }

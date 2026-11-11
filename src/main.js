@@ -17,22 +17,32 @@ import * as A from './ui/actions.js';
 import * as D from './ui/dialogs.js';
 import { styleAt } from './core/styles.js';
 import { MAX_ROWS, MAX_COLS, colName } from './engine/address.js';
+import * as F from './ui/files.js';
 
 /* ---------- βιβλίο ---------- */
 function newWorkbook() { const wb = new Workbook(); wb.addSheet('Φύλλο1'); return wb; }
 function attach(wb) {
-  S.wb = wb; S.doc = new Doc(wb); S.si = Math.min(wb.active || 0, wb.sheets.length - 1); S.perSheet = new Map();
+  S.wb = wb; S.doc = new Doc(wb); S.perSheet = new Map(); S.lossyOk = false; S.csvWarned = false;
+  S.si = Math.min(wb.active || 0, wb.sheets.length - 1); if (wb.sheets[S.si]?.hidden) S.si = Math.max(0, wb.sheets.findIndex((x) => !x.hidden));
   wb.on((e) => { if (e.type === 'sheets') renderTabs(); dataChanged(); render(); });
-  S.doc.on(() => { scheduleSave(); refreshTitle(); refreshUndo(); });
+  S.doc.on(() => { F.markDirty(); scheduleSave(); refreshTitle(); refreshUndo(); });
 }
+/** Αντικατάσταση του βιβλίου (νέο ή από αρχείο). */
+function replaceBook(wb, title) { $('#fileNotes')?.remove(); attach(wb); $('#docName').textContent = title || 'Βιβλίο1'; boot2(); refreshTitle(); scheduleSave(); }
 
 /* ---------- αυτόματη αποθήκευση (IndexedDB) ---------- */
 const DB = 'xls-recovery';
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('books'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-async function saveNow() { try { const db = await idb(); const json = JSON.stringify({ ...workbookToJSON(S.wb), title: $('#docName').textContent, savedAt: Date.now() }); await new Promise((res, rej) => { const tx = db.transaction('books', 'readwrite'); tx.objectStore('books').put(json, 'current'); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); $('#saveState').textContent = '• Αποθηκεύτηκε σε αυτόν τον υπολογιστή'; } catch (e) { console.warn('autosave', e); $('#saveState').textContent = '• Η αυτόματη αποθήκευση απέτυχε'; } }
+async function saveNow() { try { const db = await idb(); const json = JSON.stringify({ ...workbookToJSON(S.wb), title: $('#docName').textContent, file: S.file || null, dirty: !!S.dirty, savedAt: Date.now() }); await new Promise((res, rej) => { const tx = db.transaction('books', 'readwrite'); tx.objectStore('books').put(json, 'current'); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); refreshTitle(); } catch (e) { console.warn('autosave', e); $('#saveState').textContent = '• Η αυτόματη αποθήκευση απέτυχε'; } }
 async function loadSaved() { try { const db = await idb(); return await new Promise((res) => { const tx = db.transaction('books'); const q = tx.objectStore('books').get('current'); q.onsuccess = () => res(q.result ? JSON.parse(q.result) : null); q.onerror = () => res(null); }); } catch { return null; } }
-let saveT = 0; function scheduleSave() { $('#saveState').textContent = '• Αποθήκευση…'; clearTimeout(saveT); saveT = setTimeout(saveNow, 1200); }
-function refreshTitle() { document.title = `${$('#docName').textContent} — XLS`; }
+let saveT = 0; function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(saveNow, 1200); }
+function refreshTitle() {
+  const name = $('#docName').textContent; const t = `${name}${S.dirty && S.file ? ' •' : ''} — XLS`; document.title = t;
+  if (window.__TAURI_INTERNALS__) import('@tauri-apps/api/window').then((m) => m.getCurrentWindow().setTitle(t)).catch(() => {});
+  const st = $('#saveState'); const fileName = S.file?.name;
+  st.textContent = !S.file ? '• Δεν έχει αποθηκευτεί σε αρχείο' : S.dirty ? '• Τροποποιήθηκε' : S.file.path ? '• Αποθηκεύτηκε' : '';
+  st.title = fileName ? (S.file.path || fileName) + (S.dirty ? '\nΟι αλλαγές κρατούνται και για ανάκτηση σε αυτόν τον υπολογιστή.' : '') : 'Η εργασία κρατείται αυτόματα για ανάκτηση σε αυτόν τον υπολογιστή.';
+}
 function refreshUndo() { $('[data-cmd="undo"]').disabled = !S.doc.undoStack.length; $('[data-cmd="redo"]').disabled = !S.doc.redoStack.length; const u = S.doc.undoStack.at(-1); $('[data-cmd="undo"]').title = u ? `Αναίρεση: ${u.label} (Ctrl+Z)` : 'Αναίρεση (Ctrl+Z)'; }
 
 /* ---------- γραμμή τύπων, πλαίσιο ονόματος, κατάσταση ---------- */
@@ -102,7 +112,8 @@ Object.assign(commands, {
   freezeTop: () => { S.doc.structural('Σταθεροποίηση', () => { sheet().props.freeze = { r: 1, c: 0 }; }); renderNow(); },
   freezeFirst: () => { S.doc.structural('Σταθεροποίηση', () => { sheet().props.freeze = { r: 0, c: 1 }; }); renderNow(); },
   toggleTheme: () => applyTheme(!document.documentElement.classList.contains('dark')),
-  newBook: async () => { const r = await D.dialog({ title: 'Νέο βιβλίο εργασίας', body: '<div style="color:var(--text)">Το τρέχον βιβλίο θα αντικατασταθεί από ένα κενό. Μέχρι να υπάρχει αποθήκευση σε αρχείο (επόμενη φάση), το περιεχόμενο δεν θα μπορεί να ανακτηθεί.</div>', ok: 'Νέο βιβλίο' }); if (!r) return; attach(newWorkbook()); $('#docName').textContent = 'Βιβλίο1'; boot2(); scheduleSave(); },
+  newBook: async () => { if (!(await F.confirmDiscard())) return; S.file = null; replaceBook(newWorkbook(), 'Βιβλίο1'); F.markClean(); },
+  open: () => F.openDialog(), save: () => F.save(), saveAs: () => F.saveAs(),
   refreshAll: () => { dataChanged(); renderTabs(); render(); refreshFormulaBar(); },
   file: () => openBackstage(),
 });
@@ -156,17 +167,44 @@ function initRibbon() {
 const sheetRefName = () => { const n = sheet().name; return /^[A-Za-z_Ͱ-Ͽ][\w.Ͱ-Ͽ]*$/.test(n) && !/^[A-Za-z]{1,3}\d+$/.test(n) ? n : `'${n.replace(/'/g, "''")}'`; };
 
 /* ---------- Αρχείο (backstage) ---------- */
-function openBackstage() {
+const escH = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function openBackstage(start = 'open') {
   const bs = $('#backstage'); bs.hidden = false;
   const page = (k) => {
     $$('.bs-nav button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
     const body = $('.bs-body');
-    if (k === 'info') body.innerHTML = `<h2>Πληροφορίες</h2><div class="bs-card"><h3>${$('#docName').textContent}</h3>Φύλλα: ${S.wb.sheets.length} · Κελιά με περιεχόμενο: ${S.wb.sheets.reduce((s, x) => s + x.cells.size, 0).toLocaleString('el-GR')}<br>Η εργασία σου αποθηκεύεται αυτόματα σε αυτόν τον υπολογιστή και επανέρχεται όταν ανοίγεις το XLS.</div><div class="bs-card"><h3>Αρχεία Excel</h3>Το άνοιγμα και η αποθήκευση αρχείων <b>.xlsx, .xls, .csv, .ods</b> και η εξαγωγή σε PDF προστίθενται στην επόμενη φάση. Μέχρι τότε <b>δεν</b> υπάρχει κουμπί «Άνοιγμα/Αποθήκευση», για να μη φαίνεται ότι δουλεύει κάτι που δεν δουλεύει ακόμα.</div>`;
-    else if (k === 'about') body.innerHTML = `<h2>Σχετικά</h2><div class="bs-card"><img src="/logo.png" width="64" style="float:right"><h3>XLS</h3>Υπολογιστικό φύλλο χωρίς σύνδεση στο διαδίκτυο.<br>Μηχανή υπολογισμού με ${new Set(S.wb.functions.values()).size} συναρτήσεις.</div>`;
+    if (k === 'open') {
+      const rec = F.isDesktop ? F.recent() : [];
+      body.innerHTML = `<h2>Άνοιγμα</h2><button class="bs-big" data-act="browse"><i data-lucide="folder-open"></i> Αναζήτηση…</button>
+        <div class="bs-card" style="padding:12px 12px"><h3 style="margin:4px 8px 8px">Πρόσφατα</h3>${rec.length ? `<div class="bs-list">${rec.map((r) => `<button class="bs-item" data-path="${escH(r.path)}" title="${escH(r.path)}"><i data-lucide="file-spreadsheet"></i><span>${escH(r.name)}<small>${escH(r.path)}</small></span></button>`).join('')}</div>` : `<div style="margin:0 8px 6px;color:var(--muted,#777)">${F.isDesktop ? 'Δεν υπάρχουν πρόσφατα αρχεία.' : 'Στην έκδοση για browser τα αρχεία επιλέγονται με «Αναζήτηση…» ή με μεταφορά πάνω στο παράθυρο.'}</div>`}</div>
+        <div class="bs-card">Ανοίγουν αρχεία <b>.xlsx, .xlsm, .xls, .ods, .csv, .tsv, .txt</b>. Μπορείς επίσης να σύρεις ένα αρχείο πάνω στο παράθυρο.</div>`;
+    } else if (k === 'saveas') {
+      const cur = S.file?.format || 'xlsx';
+      body.innerHTML = `<h2>Αποθήκευση ως</h2><div class="bs-card"><div class="bs-fmts">${F.SAVE_FORMATS.map((f) => `<label><input type="radio" name="bsFmt" value="${f.id}"${f.id === cur ? ' checked' : ''}> ${f.label}</label>`).join('')}</div><br><button class="pbtn primary" data-act="saveas">${F.isDesktop ? 'Αποθήκευση ως…' : 'Λήψη…'}</button></div>
+        <div class="bs-card">Οι μορφές CSV/TSV κρατούν μόνο το ενεργό φύλλο, χωρίς μορφοποίηση. Τα αρχεία .xls (Excel 97–2003) ανοίγουν, αλλά αποθηκεύονται ως .xlsx.</div>`;
+    } else if (k === 'info') {
+      const lossy = S.wb.props.lossy || [];
+      body.innerHTML = `<h2>Πληροφορίες</h2><div class="bs-card"><h3>${escH($('#docName').textContent)}</h3>${S.file?.path ? `Θέση: ${escH(S.file.path)}<br>` : S.file ? `Αρχείο: ${escH(S.file.name)}<br>` : 'Δεν έχει αποθηκευτεί ακόμα σε αρχείο.<br>'}Φύλλα: ${S.wb.sheets.length} · Κελιά με περιεχόμενο: ${S.wb.sheets.reduce((s, x) => s + x.cells.size, 0).toLocaleString('el-GR')}</div>
+        ${lossy.length ? `<div class="bs-card"><h3>Στοιχεία που δεν υποστηρίζονται ακόμα</h3><ul style="margin:0;padding-left:18px">${lossy.map((x) => `<li>${escH(x)}</li>`).join('')}</ul>Αν αποθηκεύσεις πάνω στο αρχικό αρχείο, αυτά θα χαθούν· γι' αυτό σου ζητείται επιβεβαίωση.</div>` : ''}
+        <div class="bs-card"><h3>Ανάκτηση</h3>Η εργασία σου κρατείται αυτόματα σε αυτόν τον υπολογιστή και επανέρχεται αν το XLS κλείσει απρόσμενα.</div>`;
+    } else if (k === 'about') body.innerHTML = `<h2>Σχετικά</h2><div class="bs-card"><img src="/logo.png" width="64" style="float:right"><h3>XLS</h3>Υπολογιστικό φύλλο χωρίς σύνδεση στο διαδίκτυο.<br>Μηχανή υπολογισμού με ${new Set(S.wb.functions.values()).size} συναρτήσεις.</div>`;
+    icons(body);
   };
-  bs.innerHTML = `<div class="bs-nav"><button data-k="back"><i data-lucide="arrow-left"></i> Επιστροφή</button><button data-k="new"><i data-lucide="file-plus"></i> Νέο</button><button data-k="info"><i data-lucide="info"></i> Πληροφορίες</button><button data-k="about"><i data-lucide="badge-info"></i> Σχετικά</button></div><div class="bs-body"></div>`;
-  icons(bs); page('info');
-  bs.querySelector('.bs-nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k === 'back') return closeBackstage(); if (b.dataset.k === 'new') { closeBackstage(); return commands.newBook(); } page(b.dataset.k); });
+  bs.innerHTML = `<div class="bs-nav"><button data-k="back"><i data-lucide="arrow-left"></i> Επιστροφή</button><div class="bs-sep"></div><button data-k="new"><i data-lucide="file-plus"></i> Νέο</button><button data-k="open"><i data-lucide="folder-open"></i> Άνοιγμα</button><button data-k="info"><i data-lucide="info"></i> Πληροφορίες</button><div class="bs-sep"></div><button data-k="save"><i data-lucide="save"></i> Αποθήκευση</button><button data-k="saveas"><i data-lucide="save-all"></i> Αποθήκευση ως</button><div class="bs-sep"></div><button data-k="about"><i data-lucide="badge-info"></i> Σχετικά</button></div><div class="bs-body"></div>`;
+  icons(bs); page(start);
+  bs.querySelector('.bs-nav').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k;
+    if (k === 'back') return closeBackstage();
+    if (k === 'new') { closeBackstage(); return commands.newBook(); }
+    if (k === 'save') { closeBackstage(); return commands.save(); }
+    page(k);
+  });
+  bs.querySelector('.bs-body').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act],[data-path]'); if (!b) return;
+    if (b.dataset.path) { if (!(await F.confirmDiscard())) return; closeBackstage(); return F.openPath(b.dataset.path); }
+    if (b.dataset.act === 'browse') { closeBackstage(); return F.openDialog(); }
+    if (b.dataset.act === 'saveas') { const f = bs.querySelector('input[name="bsFmt"]:checked')?.value; closeBackstage(); return F.saveAs(f); }
+  });
 }
 function closeBackstage() { $('#backstage').hidden = true; $('#cellInput').focus(); }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#backstage').hidden) closeBackstage(); });
@@ -179,6 +217,19 @@ async function initWindow() {
   $('#winCtl').addEventListener('click', (e) => { const b = e.target.closest('[data-win]'); if (!b) return; ({ min: () => w.minimize(), max: () => w.toggleMaximize(), close: () => w.close() })[b.dataset.win](); });
 }
 
+/* ---------- συντομεύσεις αρχείων (λειτουργούν και κατά την επεξεργασία κελιού) ---------- */
+function initFileKeys() {
+  document.addEventListener('keydown', async (e) => {
+    const ctrl = e.ctrlKey || e.metaKey; const k = e.key.toLowerCase();
+    const cmd = e.key === 'F12' ? 'saveAs' : ctrl && !e.altKey && k === 's' ? (e.shiftKey ? 'saveAs' : 'save') : ctrl && !e.altKey && !e.shiftKey && k === 'o' ? 'open' : ctrl && !e.altKey && !e.shiftKey && k === 'n' ? 'newBook' : null;
+    if (!cmd || document.querySelector('dialog[open]')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (isEditing()) { const m = await import('./ui/editor.js'); if (!m.commitEdit(null)) return; }
+    if (!$('#backstage').hidden) closeBackstage();
+    commands[cmd]();
+  }, true);
+}
+
 /* ---------- εκκίνηση ---------- */
 function boot2() {
   const p = sheet().props; S.zoom = p.zoom || 1; S.showGrid = p.showGrid !== false; S.showHead = p.showHead !== false;
@@ -188,11 +239,12 @@ async function boot() {
   setFormatLocale({ locale: 'el' });
   applyTheme(localStorage.getItem('xls.theme') === 'dark');
   const saved = await loadSaved();
-  let wb; if (saved?.sheets?.length) { try { wb = workbookFromJSON(saved); if (saved.title) $('#docName').textContent = saved.title; } catch (e) { console.warn('ανάκτηση', e); wb = null; } }
+  let wb; if (saved?.sheets?.length) { try { wb = workbookFromJSON(saved); if (saved.title) $('#docName').textContent = saved.title; S.file = saved.file || null; S.dirty = !!saved.dirty; } catch (e) { console.warn('ανάκτηση', e); wb = null; } }
   attach(wb || newWorkbook());
-  icons(); initGrid(); initEditor(); initMouse(); initKeys(); initSheets(); initRibbon(); initWindow();
+  icons(); initGrid(); initEditor(); initMouse(); initKeys(); initSheets(); initRibbon(); initWindow(); initFileKeys();
+  F.initFiles({ attach: (w, title) => replaceBook(w, title), after: () => {}, title: refreshTitle, rename: (t) => { $('#docName').textContent = t; refreshTitle(); scheduleSave(); } });
   boot2(); refreshTitle();
-  if (saved?.sheets?.length) $('#saveState').textContent = '• Η εργασία σου επανήλθε';
-  window.__xls = { S, commands, activateSheet, selectCell, startEdit, closeMenus, MAX_ROWS, MAX_COLS, cellRect, view };
+  if (saved?.sheets?.length && S.dirty) toast('Η εργασία σου επανήλθε από την αυτόματη ανάκτηση.', 3500);
+  window.__xls = { S, commands, activateSheet, selectCell, startEdit, closeMenus, MAX_ROWS, MAX_COLS, cellRect, view, files: F };
 }
 boot();

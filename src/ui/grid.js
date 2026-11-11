@@ -88,14 +88,17 @@ function drawPane(p) {
   const rows = []; for (let r = p.r0; r <= p.r1; r++) { const rh = g.rows.size(r) * z; if (rh > 0) rows.push([r, rowY(p, r), rh]); }
   // 1. γεμίσματα
   for (const [r, y, rh] of rows) for (const [c, x, cw] of cols) { const st = styleAt(wb, sh, r, c); if (st.fill?.color) { ctx.fillStyle = st.fill.color; ctx.fillRect(x, y, cw, rh); } }
-  // 1β. σκίαση επιλογής (κάτω από το κείμενο· το ενεργό κελί μένει ασκίαστο)
-  shadeSelection(p);
   // 2. γραμμές πλέγματος
   if (S.showGrid) {
     ctx.fillStyle = C.line;
     for (const [, x, cw] of cols) ctx.fillRect(Math.round(x + cw) - 1, p.y, 1, p.h);
     for (const [, y, rh] of rows) ctx.fillRect(p.x, Math.round(y + rh) - 1, p.w, 1);
   }
+  // 2β. συγχωνεύσεις: ένα ενιαίο κελί με το γέμισμα του πάνω-αριστερού (χωρίς εσωτερικές γραμμές)
+  const merges = visibleMerges(p);
+  for (const g of merges) { const rc = rectIn(p, g.r1, g.c1, g.r2, g.c2); if (!rc) continue; const st = styleAt(wb, sh, g.r1, g.c1); ctx.fillStyle = st.fill?.color || C.bg; ctx.fillRect(rc.x, rc.y, rc.w - (S.showGrid ? 1 : 0), rc.h - (S.showGrid ? 1 : 0)); }
+  // 2γ. σκίαση επιλογής (κάτω από το κείμενο· το ενεργό κελί μένει ασκίαστο)
+  shadeSelection(p);
   // 3. κείμενο (με επέκταση σε κενά γειτονικά κελιά)
   const firstC = cols.length ? cols[0][0] : 0; const lastC = cols.length ? cols[cols.length - 1][0] : 0;
   for (const [r, y, rh] of rows) {
@@ -105,20 +108,47 @@ function drawPane(p) {
       const v = S.wb.getValue(S.si, r, c); if (typeof v !== 'string' || !v) continue;
       drawCell(p, r, c, colX(p, c), y, g.cols.size(c) * z, rh, v);
     }
-    for (const [c, x, cw] of cols) { const v = cellShown(r, c); if (v == null || v === '') continue; drawCell(p, r, c, x, y, cw, rh, v); }
+    for (const [c, x, cw] of cols) { if (merges.length && mergeAt(r, c)) continue; const v = cellShown(r, c); if (v == null || v === '') continue; drawCell(p, r, c, x, y, cw, rh, v); }
   }
+  for (const g of merges) { const v = cellShown(g.r1, g.c1); if (v == null || v === '') continue; const rc = rectIn(p, g.r1, g.c1, g.r2, g.c2); if (rc) drawCell(p, g.r1, g.c1, rc.x, rc.y, rc.w, rc.h, v, true); }
   // 4. περιγράμματα
-  for (const [r, y, rh] of rows) for (const [c, x, cw] of cols) { const st = styleAt(wb, sh, r, c); if (st.border) drawBorders(st.border, x, y, cw, rh); }
+  for (const [r, y, rh] of rows) for (const [c, x, cw] of cols) {
+    const st = styleAt(wb, sh, r, c); if (!st.border) continue;
+    const g = merges.length ? mergeAt(r, c) : null;
+    if (g) { const b = st.border; drawBorders({ t: r === g.r1 ? b.t : null, b: r === g.r2 ? b.b : null, l: c === g.c1 ? b.l : null, r: c === g.c2 ? b.r : null }, x, y, cw, rh); }
+    else drawBorders(st.border, x, y, cw, rh);
+  }
   // 5. επιλογή, αντιγραφή, αναφορές τύπου
   drawOverlays(p);
   ctx.restore();
 }
+/* ---------- συγχωνευμένα κελιά ---------- */
+const mergeIdx = new WeakMap();
+function mergeIndex(sh = sheet()) {
+  let m = mergeIdx.get(sh.merges);
+  if (!m || m.n !== sh.merges.length) {
+    m = { n: sh.merges.length, rows: new Map(), big: [] };
+    for (const g of sh.merges) { if (g.r2 - g.r1 > 2000) { m.big.push(g); continue; } for (let r = g.r1; r <= g.r2; r++) { let a = m.rows.get(r); if (!a) m.rows.set(r, (a = [])); a.push(g); } }
+    mergeIdx.set(sh.merges, m);
+  }
+  return m;
+}
+/** Η συγχωνευμένη περιοχή που περιέχει το κελί (ή undefined). */
+export function mergeAt(r, c, sh = sheet()) {
+  if (!sh.merges.length) return undefined; const m = mergeIndex(sh);
+  for (const g of m.rows.get(r) || []) if (c >= g.c1 && c <= g.c2) return g;
+  for (const g of m.big) if (r >= g.r1 && r <= g.r2 && c >= g.c1 && c <= g.c2) return g;
+  return undefined;
+}
+/** Συγχωνεύσεις που φαίνονται σε ένα τμήμα. */
+function visibleMerges(p) { const sh = sheet(); if (!sh.merges.length) return []; return sh.merges.filter((g) => g.r2 >= p.r0 && g.r1 <= p.r1 && g.c2 >= p.c0 && g.c1 <= p.c1 && (g.r2 > g.r1 || g.c2 > g.c1)); }
+
 /** Τι εμφανίζεται σε ένα κελί (τιμή ή τύπος, αν είναι ενεργή η «Εμφάνιση τύπων»). */
 function cellShown(r, c) {
   if (S.showFormulas) { const cell = sheet().cell(r, c); if (cell?.f != null) return { formula: '=' + cell.f }; }
   return S.wb.getValue(S.si, r, c);
 }
-const isEmptyAt = (r, c) => { const sh = sheet(); const cell = sh.cells.get(key(r, c)); return !(cell && (cell.v != null && cell.v !== '' || cell.f != null)) && !sh.spill.has(key(r, c)); };
+const isEmptyAt = (r, c) => { const sh = sheet(); const cell = sh.cells.get(key(r, c)); return !(cell && (cell.v != null && cell.v !== '' || cell.f != null)) && !sh.spill.has(key(r, c)) && !mergeAt(r, c); };
 let digitW = new Map();
 function measure0(font) { let w = digitW.get(font); if (w == null) { ctx.font = font; w = ctx.measureText('0').width; digitW.set(font, w); } return w; }
 
@@ -136,7 +166,7 @@ export function displayText(v, st, cellWidthPx, font) {
   return { text: String(v), align: 'left' };
 }
 
-function drawCell(p, r, c, x, y, cw, rh, v) {
+function drawCell(p, r, c, x, y, cw, rh, v, merged = false) {
   const sh = sheet(); const st = styleAt(S.wb, sh, r, c); const z = S.zoom;
   const font = cssFont(st, z); const cellInfo = sh.cells.get(key(r, c));
   const d = displayText(v, cellInfo?.guess && !st.numFmt ? { ...st, numFmt: cellInfo.guess } : st, cw, font);
@@ -159,7 +189,7 @@ function drawCell(p, r, c, x, y, cw, rh, v) {
   const by = vAl === 'top' ? y + pad + fsize * 0.85 : vAl === 'center' ? y + rh / 2 + fsize * 0.35 : y + rh - Math.max(3 * z, (rh - fsize) * 0.25 + 2 * z);
   // περιοχή σχεδίασης: επέκταση στα κενά γειτονικά κελιά (μόνο για κείμενο)
   let left = x; let right = x + cw; const g = geom();
-  if (typeof v === 'string' || (v && v.formula)) {
+  if (!merged && (typeof v === 'string' || (v && v.formula))) {
     if (tw > cw - 2 * pad - indent) {
       if (h === 'left' || h === 'center') { let cc = c + 1; while (right - x < tw + 2 * pad + indent && cc < MAX_COLS && isEmptyAt(r, cc) && cc - c < 60) { right += g.cols.size(cc) * z; cc++; } }
       if (h === 'right' || h === 'center') { let cc = c - 1; while (right - left < tw + 2 * pad && cc >= 0 && isEmptyAt(r, cc) && c - cc < 60) { left -= g.cols.size(cc) * z; cc--; } }
@@ -215,7 +245,7 @@ function shadeSelection(p) {
   ctx.beginPath(); let any = false;
   for (const rg of sel.ranges) { const rc = rectIn(p, rg.r1, rg.c1, rg.r2, rg.c2); if (rc) { ctx.rect(rc.x, rc.y, rc.w, rc.h); any = true; } }
   if (!any) return;
-  const act = rectIn(p, sel.r, sel.c, sel.r, sel.c); if (act) ctx.rect(act.x, act.y, act.w, act.h);
+  const am = mergeAt(sel.r, sel.c); const act = am ? rectIn(p, am.r1, am.c1, am.r2, am.c2) : rectIn(p, sel.r, sel.c, sel.r, sel.c); if (act) ctx.rect(act.x, act.y, act.w, act.h);
   ctx.fillStyle = C.sel; ctx.fill('evenodd');
 }
 let antOffset = 0;
@@ -223,8 +253,8 @@ function drawOverlays(p) {
   // αναφορές του τύπου που επεξεργάζεσαι (χρωματιστά πλαίσια)
   for (const hl of S.highlights) { if (hl.si !== S.si) continue; const rc = rectIn(p, hl.r1, hl.c1, hl.r2, hl.c2); if (!rc) continue; ctx.fillStyle = hl.color + '22'; ctx.fillRect(rc.x, rc.y, rc.w, rc.h); ctx.strokeStyle = hl.color; ctx.lineWidth = hl.active ? 2 : 1.5; ctx.setLineDash(hl.active ? [4, 2] : []); ctx.strokeRect(rc.x + 0.5, rc.y + 0.5, rc.w - 1, rc.h - 1); ctx.setLineDash([]); }
   const sel = S.sel; const one = sel.ranges.length === 1 && sel.ranges[0].r1 === sel.ranges[0].r2 && sel.ranges[0].c1 === sel.ranges[0].c2;
-  const act = rectIn(p, sel.r, sel.c, sel.r, sel.c);
-  const lr = lastRange(); const rc = rectIn(p, lr.r1, lr.c1, lr.r2, lr.c2);
+  const am = mergeAt(sel.r, sel.c); const act = am ? rectIn(p, am.r1, am.c1, am.r2, am.c2) : rectIn(p, sel.r, sel.c, sel.r, sel.c);
+  let lr = lastRange(); if (lr.r1 === lr.r2 && lr.c1 === lr.c2) { const m = mergeAt(lr.r1, lr.c1); if (m) lr = m; } const rc = rectIn(p, lr.r1, lr.c1, lr.r2, lr.c2);
   if (rc && !S.editing?.hideSel) {
     ctx.strokeStyle = C.selLine; ctx.lineWidth = 2; ctx.strokeRect(rc.x - 0.5, rc.y - 0.5, rc.w, rc.h);
     // λαβή συμπλήρωσης
@@ -292,6 +322,7 @@ export function cellRect(r, c) {
   const g = geom(); const z = S.zoom; const ps = panes();
   const wy = r < V.fr ? V.hh : V.hh + V.fh; const wx = c < V.fc ? V.hw : V.hw + V.fw;
   const p = ps.find((q) => q.y === wy && q.x === wx) || ps[0];
+  const m = mergeAt(r, c); if (m && m.r1 === r && m.c1 === c) return { x: colX(p, c), y: rowY(p, r), w: (g.cols.pos(m.c2 + 1) - g.cols.pos(c)) * z, h: (g.rows.pos(m.r2 + 1) - g.rows.pos(r)) * z, p };
   return { x: colX(p, c), y: rowY(p, r), w: g.cols.size(c) * z, h: g.rows.size(r) * z, p };
 }
 export const view = () => ({ ...V, W, H });
