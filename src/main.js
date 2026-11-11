@@ -21,7 +21,7 @@ import * as F from './ui/files.js';
 import { mergeCommand, selectionMerged } from './ui/merge.js';
 import { formatCellsDialog } from './ui/formatcells.js';
 import './ui/cellstyles.js';
-import './ui/condfmt.js';
+import { newRule as cfNewRule, manager as cfManager } from './ui/condfmt.js';
 import { openFind } from './ui/find.js';
 import { CFEngine } from './engine/cf.js';
 
@@ -122,7 +122,7 @@ Object.assign(commands, {
   newBook: async () => { if (!(await F.confirmDiscard())) return; S.file = null; replaceBook(newWorkbook(), 'Βιβλίο1'); F.markClean(); },
   mergeCenter: () => mergeCommand('center'), merge: (m) => mergeCommand(m),
   formatCells: (tab) => formatCellsDialog(typeof tab === 'string' ? tab : 'number'),
-  find: () => openFind('find'), replace: () => openFind('replace'),
+  find: () => openFind('find'), replace: () => openFind('replace'), cfNewRule: () => cfNewRule(), cfManager: () => cfManager(),
   open: () => F.openDialog(), save: () => F.save(), saveAs: () => F.saveAs(),
   refreshAll: () => { dataChanged(); renderTabs(); render(); refreshFormulaBar(); },
   file: () => openBackstage(),

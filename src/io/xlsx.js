@@ -36,7 +36,7 @@ function color(el, theme) {
   if (!el) return null; const a = el.a;
   let hex = null;
   if (a.rgb) hex = a.rgb.length === 8 ? a.rgb.slice(2) : a.rgb;
-  else if (a.theme != null) { const t = +a.theme; const order = [1, 0, 3, 2, 4, 5, 6, 7, 8, 9, 10, 11]; hex = (theme || DEFAULT_THEME)[order[t] ?? t] || null; }
+  else if (a.theme != null) { const t = +a.theme; hex = (theme || DEFAULT_THEME)[t] || null; } // 0 = lt1 (φόντο), 1 = dk1 (κείμενο), 2 = lt2, 3 = dk2, 4… = έμφαση
   else if (a.indexed != null) { const i = +a.indexed; if (i === 64 || i === 65) return null; hex = INDEXED[i] || null; }
   else if (a.auto) return null;
   if (!hex) return null;

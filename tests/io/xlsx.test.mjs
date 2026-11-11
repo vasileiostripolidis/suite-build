@@ -69,3 +69,20 @@ test('επιδόσεις: 100.000 κελιά', () => {
   console.log(`  100.000 κελιά: εγγραφή ${tw}ms, ανάγνωση ${tr}ms, μέγεθος ${(bytes.length / 1024).toFixed(0)} KB`);
   assert.ok(tw < 3000 && tr < 4000);
 });
+
+test('χρώματα θέματος (0 = φόντο, 1 = κείμενο, 3 = σκούρο 2, 4 = έμφαση 1)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { wb } = readXLSX(readFileSync(new URL('../fixtures/theme-colors.xlsx', import.meta.url)));
+  const st = (r) => wb.styles[wb.sheets[0].cells.get(r * 16384).s || 0];
+  assert.equal(st(0).font?.color, undefined); // μαύρο κείμενο = προεπιλογή
+  assert.equal(st(1).fill.color, '#FFFFFF');
+  assert.equal(st(2).font.color, '#4F81BD'); assert.equal(st(3).font.color, '#1F497D');
+});
+test('στοίχιση: περιστροφή, κατακόρυφο, σμίκρυνση, εκθέτης, κεντράρισμα στην επιλογή', () => {
+  const wb = new Workbook(); wb.addSheet('Α');
+  const list = [{ align: { rotate: 45, h: 'center' } }, { align: { rotate: 255 } }, { align: { shrink: true } }, { font: { va: 'superscript' } }, { align: { h: 'centerContinuous' } }];
+  wb.transact(() => list.forEach((_, i) => wb.setInput(0, 0, i, 'x')));
+  list.forEach((s, i) => { wb.sheets[0].cells.get(i).s = intern(wb, s); });
+  const back = readXLSX(writeXLSX(wb)).wb;
+  assert.deepEqual(list.map((_, i) => back.styles[back.sheets[0].cells.get(i).s]), list);
+});
