@@ -81,6 +81,7 @@ export function commitEdit(dir = [1, 0], { all = false } = {}) {
     if (text.includes('\n') && !text.startsWith('=')) autoWrap(e.r, e.c, text);
   }, before);
   finish();
+  emit('committed', { si: S.si, r: e.r, c: e.c, text, all });
   if (dir && !all) moveAfterCommit(dir);
   emit('changed'); render();
   return true;

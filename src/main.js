@@ -23,6 +23,10 @@ import { formatCellsDialog } from './ui/formatcells.js';
 import './ui/cellstyles.js';
 import { newRule as cfNewRule, manager as cfManager } from './ui/condfmt.js';
 import { openFind } from './ui/find.js';
+import './ui/validation.js';
+import * as DATA from './ui/data.js';
+import { initTableTab, refreshTab as refreshTableTab } from './ui/tables.js';
+import './ui/whatif.js';
 import { CFEngine } from './engine/cf.js';
 
 /* ---------- βιβλίο ---------- */
@@ -79,7 +83,7 @@ function refreshRibbon() {
 }
 on('selection', () => { refreshFormulaBar(); refreshStatus(); refreshRibbon(); });
 on('changed', () => { refreshFormulaBar(); refreshStatus(); refreshRibbon(); });
-on('sheetChanged', () => { refreshFormulaBar(); refreshStatus(); refreshRibbon(); syncViewChecks(); });
+on('sheetChanged', () => { refreshTableTab(); refreshFormulaBar(); refreshStatus(); refreshRibbon(); syncViewChecks(); });
 on('applyStyle', ({ cells, patch }) => A.applyStyle(patch, cells));
 on('geom', () => { invalidateGeom(); render(); });
 on('zoomBy', (d) => setZoom(S.zoom + d));
@@ -122,6 +126,9 @@ Object.assign(commands, {
   newBook: async () => { if (!(await F.confirmDiscard())) return; S.file = null; replaceBook(newWorkbook(), 'Βιβλίο1'); F.markClean(); },
   mergeCenter: () => mergeCommand('center'), merge: (m) => mergeCommand(m),
   formatCells: (tab) => formatCellsDialog(typeof tab === 'string' ? tab : 'number'),
+  sortAsc: () => DATA.quickSort(false), sortDesc: () => DATA.quickSort(true), sortDialog: DATA.sortDialog,
+  toggleFilter: DATA.toggleFilter, clearFilters: DATA.clearFilters, reapplyFilter: DATA.reapplyFilter,
+  removeDuplicates: DATA.removeDupesDialog, textToColumns: DATA.textToColumns,
   find: () => openFind('find'), replace: () => openFind('replace'), cfNewRule: () => cfNewRule(), cfManager: () => cfManager(),
   open: () => F.openDialog(), save: () => F.save(), saveAs: () => F.saveAs(),
   refreshAll: () => { dataChanged(); renderTabs(); render(); refreshFormulaBar(); },
@@ -251,7 +258,7 @@ async function boot() {
   const saved = await loadSaved();
   let wb; if (saved?.sheets?.length) { try { wb = workbookFromJSON(saved); if (saved.title) $('#docName').textContent = saved.title; S.file = saved.file || null; S.dirty = !!saved.dirty; } catch (e) { console.warn('ανάκτηση', e); wb = null; } }
   attach(wb || newWorkbook());
-  icons(); initGrid(); initEditor(); initMouse(); initKeys(); initSheets(); initRibbon(); initWindow(); initFileKeys();
+  icons(); initGrid(); initEditor(); initMouse(); initKeys(); initSheets(); initRibbon(); initWindow(); initFileKeys(); initTableTab();
   F.initFiles({ attach: (w, title) => replaceBook(w, title), after: () => {}, title: refreshTitle, rename: (t) => { $('#docName').textContent = t; refreshTitle(); scheduleSave(); } });
   boot2(); refreshTitle();
   if (saved?.sheets?.length && S.dirty) toast('Η εργασία σου επανήλθε από την αυτόματη ανάκτηση.', 3500);

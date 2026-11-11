@@ -64,8 +64,17 @@ let raf = 0;
 export function render() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); }
 export function renderNow() { if (raf) { cancelAnimationFrame(raf); raf = 0; } draw(); }
 
+/* ---------- επεκτάσεις σχεδίασης: κουμπιά μέσα στο πλέγμα, στρώσεις στυλ, επικαλύψεις ---------- */
+let buttons = []; let underFn = null; const paneHooks = [];
+/** Στρώση στυλ «κάτω» από τη μορφή του κελιού (π.χ. στυλ πίνακα): fn(si, r, c) → στυλ ή null. */
+export function setUnderLayer(fn) { underFn = fn; }
+/** Σχεδίαση επιπλέον στοιχείων σε κάθε τμήμα: fn(api) με { ctx, p, z, rectIn, addButton, sheet }. */
+export function onPaneDraw(fn) { paneHooks.push(fn); }
+/** Κουμπί που σχεδιάστηκε στο τελευταίο καρέ, κάτω από το σημείο (συντεταγμένες του πλέγματος). */
+export function buttonAt(x, y) { for (let i = buttons.length - 1; i >= 0; i--) { const b = buttons[i]; if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b; } return null; }
 function draw() {
   if (!cv) return;
+  buttons = [];
   const wrap = cv.parentElement; const w = wrap.clientWidth; const h = wrap.clientHeight; dpr = window.devicePixelRatio || 1;
   // ο χώρος των γραμμών κύλισης δεν καλύπτεται από το πλέγμα
   W = scroller.clientWidth; H = scroller.clientHeight;
@@ -88,8 +97,9 @@ function drawPane(p) {
   const cols = []; for (let c = p.c0; c <= p.c1; c++) { const cw = g.cols.size(c) * z; if (cw > 0) cols.push([c, colX(p, c), cw]); }
   const rows = []; for (let r = p.r0; r <= p.r1; r++) { const rh = g.rows.size(r) * z; if (rh > 0) rows.push([r, rowY(p, r), rh]); }
   const hasCF = !!(sh.cf.length && S.cf); const cfAt = (r, c) => (hasCF ? S.cf.at(S.si, r, c) : null);
+  const under = underFn ? (r, c) => underFn(S.si, r, c) : () => null;
   // 1. γεμίσματα (και της μορφοποίησης υπό όρους)
-  for (const [r, y, rh] of rows) for (const [c, x, cw] of cols) { const st = styleAt(wb, sh, r, c); const cf = cfAt(r, c); const fc = cf?.style?.fill?.color || cf?.scale || st.fill?.color; if (fc) { ctx.fillStyle = fc; ctx.fillRect(x, y, cw, rh); } }
+  for (const [r, y, rh] of rows) for (const [c, x, cw] of cols) { const st = styleAt(wb, sh, r, c); const cf = cfAt(r, c); const fc = cf?.style?.fill?.color || cf?.scale || st.fill?.color || under(r, c)?.fill?.color; if (fc) { ctx.fillStyle = fc; ctx.fillRect(x, y, cw, rh); } }
   // 2. γραμμές πλέγματος
   if (S.showGrid) {
     ctx.fillStyle = C.line;
@@ -98,7 +108,7 @@ function drawPane(p) {
   }
   // 2β. συγχωνεύσεις: ένα ενιαίο κελί με το γέμισμα του πάνω-αριστερού (χωρίς εσωτερικές γραμμές)
   const merges = visibleMerges(p);
-  for (const g of merges) { const rc = rectIn(p, g.r1, g.c1, g.r2, g.c2); if (!rc) continue; const st = styleAt(wb, sh, g.r1, g.c1); const cf = cfAt(g.r1, g.c1); ctx.fillStyle = cf?.style?.fill?.color || cf?.scale || st.fill?.color || C.bg; ctx.fillRect(rc.x, rc.y, rc.w - (S.showGrid ? 1 : 0), rc.h - (S.showGrid ? 1 : 0)); }
+  for (const g of merges) { const rc = rectIn(p, g.r1, g.c1, g.r2, g.c2); if (!rc) continue; const st = styleAt(wb, sh, g.r1, g.c1); const cf = cfAt(g.r1, g.c1); ctx.fillStyle = cf?.style?.fill?.color || cf?.scale || st.fill?.color || under(g.r1, g.c1)?.fill?.color || C.bg; ctx.fillRect(rc.x, rc.y, rc.w - (S.showGrid ? 1 : 0), rc.h - (S.showGrid ? 1 : 0)); }
   // 2γ. γραμμές δεδομένων
   if (hasCF) for (const [r, y, rh] of rows) for (const [c, x, cw] of cols) { const b = cfAt(r, c)?.bar; if (b) drawBar(b, x, y, cw, rh); }
   // 2δ. σκίαση επιλογής (κάτω από το κείμενο· το ενεργό κελί μένει ασκίαστο)
@@ -117,11 +127,13 @@ function drawPane(p) {
   for (const g of merges) { const v = cellShown(g.r1, g.c1); if (v == null || v === '') continue; const rc = rectIn(p, g.r1, g.c1, g.r2, g.c2); if (rc) drawCell(p, g.r1, g.c1, rc.x, rc.y, rc.w, rc.h, v, true, cfAt(g.r1, g.c1)); }
   // 4. περιγράμματα
   for (const [r, y, rh] of rows) for (const [c, x, cw] of cols) {
-    let st = styleAt(wb, sh, r, c); const cfb = hasCF ? cfAt(r, c)?.style?.border : null; if (cfb) st = { ...st, border: { ...(st.border || {}), ...cfb } }; if (!st.border) continue;
+    let st = styleAt(wb, sh, r, c); const ub = under(r, c)?.border; if (ub) st = { ...st, border: { ...ub, ...(st.border || {}) } }; const cfb = hasCF ? cfAt(r, c)?.style?.border : null; if (cfb) st = { ...st, border: { ...(st.border || {}), ...cfb } }; if (!st.border) continue;
     const g = merges.length ? mergeAt(r, c) : null;
     if (g) { const b = st.border; drawBorders({ t: r === g.r1 ? b.t : null, b: r === g.r2 ? b.b : null, l: c === g.c1 ? b.l : null, r: c === g.c2 ? b.r : null }, x, y, cw, rh); }
     else drawBorders(st.border, x, y, cw, rh);
   }
+  // 4β. επεκτάσεις (κουμπιά φίλτρων, λίστες επικύρωσης κ.λπ.)
+  for (const fn of paneHooks) fn({ ctx, p, z, sheet: sh, rectIn: (r1, c1, r2, c2) => rectIn(p, r1, c1, r2, c2), addButton: (b) => { if (b.x + b.w > p.x && b.x < p.x + p.w && b.y + b.h > p.y && b.y < p.y + p.h) buttons.push(b); } });
   // 5. επιλογή, αντιγραφή, αναφορές τύπου
   drawOverlays(p);
   ctx.restore();
@@ -182,6 +194,7 @@ function drawBar(b, x, y, cw, rh) {
 }
 function drawCell(p, r, c, x, y, cw, rh, v, merged = false, cfr = null) {
   const sh = sheet(); let st = styleAt(S.wb, sh, r, c); const z = S.zoom;
+  if (underFn) { const u = underFn(S.si, r, c); if (u) st = mergeStyle(u, st); }
   if (cfr) {
     if (cfr.style) st = mergeStyle(st, cfr.style);
     if (cfr.icon) { const sz = Math.min(16 * z, rh - 2 * z); drawIcon(ctx, cfr.icon.set, cfr.icon.idx, cfr.icon.n, x + 2 * z, y + rh - sz - Math.max(1, (rh - sz) / 2), sz); x += sz + 3 * z; cw -= sz + 3 * z; merged = true; }

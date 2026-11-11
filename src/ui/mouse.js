@@ -1,7 +1,7 @@
 // Ποντίκι στο πλέγμα: επιλογή κελιών/γραμμών/στηλών, Ctrl για πολλαπλές περιοχές, Shift για επέκταση,
 // αλλαγή μεγέθους από τις επικεφαλίδες (διπλό κλικ = αυτόματη προσαρμογή), λαβή συμπλήρωσης, μενού περιβάλλοντος.
 import { S, $, sheet, lastRange, emit } from './state.js';
-import { hit, geom, view, cellRect, render, scrollPos, setScroll, invalidateGeom } from './grid.js';
+import { hit, geom, view, cellRect, render, scrollPos, setScroll, invalidateGeom, buttonAt } from './grid.js';
 import { selectCell, selectRange, extendTo, setSelection } from './sel.js';
 import { startEdit, commitEdit, gridPointer, isEditing } from './editor.js';
 import { fillRange, autoFitCols, autoFitRows, setSize, finishFormatPainter } from './actions.js';
@@ -33,6 +33,8 @@ function onDown(e) {
   if (S.editing && z.kind === 'cell' && gridPointer(z.r, z.c, 'down')) { drag = { kind: 'point' }; capture(e); return; }
   if (S.editing && !commitEdit(null)) return;
   keepFocus();
+  // κουμπιά μέσα στο πλέγμα (φίλτρα, λίστες επικύρωσης)
+  { const b = buttonAt(x, y); if (b) { if (b.select) selectCell(b.select.r, b.select.c, { scroll: false }); b.onClick(b); return; } }
   switch (z.kind) {
     case 'corner': setSelection([{ r1: 0, c1: 0, r2: MAX_ROWS - 1, c2: MAX_COLS - 1 }], S.sel.r, S.sel.c, { keepAnchor: true, scroll: false }); return;
     case 'resize-col': case 'resize-row': {

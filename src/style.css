@@ -267,3 +267,36 @@ dialog::backdrop { background: rgba(0,0,0,.25); }
 .fc-right { display: flex; flex-direction: column; gap: 6px; }
 .fr-panel input:not([type=checkbox]), .fr-panel select { height: 28px; border: 1px solid var(--border); border-radius: 6px; padding: 0 8px; background: var(--surface-2); color: var(--text); }
 .fc-font fieldset label { flex-direction: row; align-items: center; }
+
+/* ---------- δεδομένα / πίνακες ---------- */
+.tbl-tile { display: grid; grid-template-columns: repeat(4, 12px); grid-template-rows: repeat(5, 6px); border: 1px solid #ccc; }
+.tbl-tile span { display: block; }
+.flt-panel { position: fixed; z-index: 55; width: 290px; background: var(--surface); border: 1px solid var(--border-2); border-radius: 8px; box-shadow: var(--shadow-lg); padding: 6px; display: flex; flex-direction: column; color: var(--text); }
+.flt-panel > button { border: 0; background: none; text-align: left; padding: 5px 8px; border-radius: 5px; cursor: pointer; display: flex; gap: 8px; color: var(--text); }
+.flt-panel > button span { width: 16px; color: var(--muted); }
+.flt-panel > button:hover:not(:disabled) { background: var(--hover); } .flt-panel > button:disabled { opacity: .45; cursor: default; }
+.flt-panel input[type=search] { margin: 6px 4px; height: 28px; border: 1px solid var(--border); border-radius: 6px; padding: 0 8px; background: var(--surface-2); color: var(--text); }
+.flt-list { max-height: 230px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; margin: 0 4px; }
+.flt-list label { display: flex; gap: 6px; align-items: center; padding: 2px 0; white-space: nowrap; font-size: 12.5px; }
+.sort-dlg { width: 760px; } .sort-table select { width: 100%; }
+.dup-cols { max-height: 220px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
+.ttc-prev { max-height: 160px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; }
+.ttc-prev table { border-collapse: collapse; } .ttc-prev td { border: 1px solid var(--border); padding: 2px 6px; white-space: nowrap; }
+.tab[hidden] { display: none; }
+.tab.ctx { color: #1f7a45; font-weight: 600; }
+.tbl-opts { display: grid; grid-template-columns: repeat(3, auto); gap: 2px 14px; font-size: 12.5px; }
+.tbl-opts label, .tbl-name { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12.5px; }
+.tbl-name input { width: 120px; height: 24px; border: 1px solid var(--border); border-radius: 5px; padding: 0 6px; background: var(--surface-2); color: var(--text); }
+.solver-dlg { width: 640px; }
+.solver-cons { display: flex; gap: 8px; }
+.solver-list { flex: 1; min-height: 110px; max-height: 160px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px; font-size: 12.5px; color: var(--text); }
+.solver-list > div[data-i] { padding: 3px 6px; border-radius: 4px; cursor: default; font-family: Consolas, monospace; }
+.solver-list > div.on { background: var(--hover); color: var(--accent); }
+.solver-btns { display: flex; flex-direction: column; gap: 6px; }
+.dv-dlg { width: 560px; } .dv-body { min-height: 250px; }
+.dv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+.dv-chk { flex-direction: row !important; align-items: center; gap: 6px; color: var(--text) !important; align-self: end; }
+.dv-alert { display: flex; gap: 12px; align-items: flex-start; } .dv-alert > span { font-size: 26px; line-height: 1; }
+.dv-tip { position: fixed; z-index: 30; max-width: 250px; background: #ffffe1; color: #222; border: 1px solid #c9c9a0; box-shadow: 0 2px 8px rgba(0,0,0,.15); padding: 6px 8px; font-size: 12px; pointer-events: none; }
+.dv-tip b { display: block; margin-bottom: 2px; }
+.menu.dv-list { max-height: 260px; overflow: auto; }

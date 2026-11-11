@@ -9,6 +9,9 @@ import { offsetRefs } from '../engine/refedit.js';
 import { tokenize, parse } from '../engine/parser.js';
 import { intern } from '../core/styles.js';
 import { readDxfs, readCF, dxfXml, cfXml, cfExtXml } from './cfxml.js';
+import { readDV, dvXml, readAF, afXml } from './dataxml.js';
+import { qualifyStructRefs } from './structref.js';
+export { qualifyStructRefs };
 
 /* ======================= Μονάδες ======================= */
 export const colWidthToPx = (w) => Math.trunc(((256 * w + Math.trunc(128 / 7)) / 256) * 7);
@@ -87,6 +90,10 @@ export function readXLSX(bytes) {
   if (!wb.sheets.length) wb.addSheet('Φύλλο1');
   // πίνακες
   wb.tables = tables;
+  // «Πίνακας[[#This Row],[Στήλη]]» μέσα στον ίδιο πίνακα εμφανίζεται ως «[@Στήλη]» (όπως στο Excel)
+  for (const t of tables) { const sh = wb.sheets[t.sheet]; if (!sh) continue; const re = new RegExp(`(?:${t.name.replace(/[.\\]/g, '\\$&')})?\\[\\[#This Row\\],\\[((?:[^\\]']|'.)+)\\]\\]`, 'gi');
+    for (const [k, cell] of sh.cells) { if (cell.f == null || !/#This Row/i.test(cell.f)) continue; const r = keyRow(k); const c = keyCol(k); if (r < t.r1 || r > t.r2 || c < t.c1 || c > t.c2) continue; const nf = cell.f.replace(re, (m, col) => (/^[\w\u0370-\u03ff]+$/.test(col) ? `[@${col}]` : `[@[${col}]]`)); if (nf !== cell.f) { cell.f = nf; cell.ast = safeParse(nf); } } }
+  for (const t of tables) if (t.filterCols && Object.keys(t.filterCols).length) for (const [r, o] of wb.sheets[t.sheet]?.rows || []) if (o.hidden && r > t.r1 && r <= t.r2) o.filtered = true;
   // καθορισμένα ονόματα
   for (const dn of kids(kid(wbXml, 'definedNames'), 'definedName')) {
     const name = dn.a.name; const f = cleanFormula(text(dn)); const local = dn.a.localSheetId != null ? +dn.a.localSheetId : null;
@@ -105,6 +112,11 @@ export function readXLSX(bytes) {
   wb.props.lossy = [...warnings].filter((w) => /γραφήματα|συγκεντρωτικούς|εικόνες|σχόλια|μακροεντολές|μορφοποίησης υπό όρους|επικύρωση/.test(w)); delete wb._dxfs;
   wb.reindexAll(); wb.recalcAll();
   return { wb, warnings: [...warnings] };
+}
+function tableOpts(t, g) {
+  const si = kid(t, 'tableStyleInfo')?.a || {}; const on = (v) => v === '1' || v === 'true'; const af = kid(t, 'autoFilter'); const o = { rowStripes: si.showRowStripes == null ? true : on(si.showRowStripes), filter: !!af };
+  if (on(si.showColumnStripes)) o.colStripes = true; if (on(si.showFirstColumn)) o.firstCol = true; if (on(si.showLastColumn)) o.lastCol = true;
+  if (af) { const a = readAF(af); o.filterCols = a?.cols || {}; } void g; return o;
 }
 function uniqueName(wb, n) { let name = n || 'Φύλλο'; let i = 2; while (wb.sheetIndex(name) >= 0) name = `${n} (${i++})`; return name; }
 function readSST(xml) {
@@ -159,7 +171,7 @@ function readSheet(get, path, sh, wb, ctx) {
     const sel = kid(view, 'selection'); if (sel?.a.activeCell) { const p = parseA1(sel.a.activeCell); if (p) sh.props.active = { r: p.r, c: p.c }; }
   }
   for (const c of kids(kid(x, 'cols'), 'col')) {
-    const a = c.a; const o = {}; if (a.width && a.customWidth !== '0' || a.width) o.w = colWidthToPx(+a.width); if (a.hidden === '1' || a.hidden === 'true') o.hidden = true; if (a.style && +a.style) o.s = ctx.xfMap[+a.style] || undefined; if (a.outlineLevel) o.level = +a.outlineLevel;
+    const a = c.a; const o = {}; if (a.width && a.customWidth !== '0' || a.width) o.w = colWidthToPx(+a.width); if (a.hidden === '1' || a.hidden === 'true') o.hidden = true; if (a.style && +a.style) o.s = ctx.xfMap[+a.style] || undefined; if (+a.outlineLevel) o.level = +a.outlineLevel;
     if (o.w === (sh.props.defColW || 64)) delete o.w;
     const lo = +a.min - 1; const hi = Math.min(+a.max - 1, MAX_COLS - 1); if (!Object.keys(o).length) continue;
     if (hi - lo > 2000 && !o.hidden && o.w == null) { /* μορφή ολόκληρων στηλών: κρατάμε μόνο αν έχει στυλ */ }
@@ -168,7 +180,7 @@ function readSheet(get, path, sh, wb, ctx) {
   const shared = new Map(); const sd = kid(x, 'sheetData'); let rowIdx = -1;
   for (const row of kids(sd, 'row')) {
     const ra = row.a; const r = ra.r ? +ra.r - 1 : rowIdx + 1; rowIdx = r;
-    const ro = {}; if (ra.ht && (ra.customHeight === '1' || Math.abs(+ra.ht - 15) > 0.01)) ro.h = ptToPx(+ra.ht); if (ra.hidden === '1' || ra.hidden === 'true') ro.hidden = true; if (ra.s && (ra.customFormat === '1')) ro.s = ctx.xfMap[+ra.s] || undefined; if (ra.outlineLevel) ro.level = +ra.outlineLevel;
+    const ro = {}; if (ra.ht && (ra.customHeight === '1' || Math.abs(+ra.ht - 15) > 0.01)) ro.h = ptToPx(+ra.ht); if (ra.hidden === '1' || ra.hidden === 'true') ro.hidden = true; if (ra.s && (ra.customFormat === '1')) ro.s = ctx.xfMap[+ra.s] || undefined; if (+ra.outlineLevel) ro.level = +ra.outlineLevel;
     if (ro.h === (sh.props.defRowH || 20)) delete ro.h;
     if (Object.keys(ro).length) sh.rows.set(r, ro);
     let colIdx = -1;
@@ -207,13 +219,13 @@ function readSheet(get, path, sh, wb, ctx) {
   for (const m of kids(kid(x, 'mergeCells'), 'mergeCell')) { const g = parseRange(m.a.ref); if (g) sh.merges.push({ r1: g.r1, c1: g.c1, r2: g.r2, c2: g.c2 }); }
   const prot = kid(x, 'sheetProtection'); if (prot && (prot.a.sheet === '1' || prot.a.sheet === 'true')) { sh.props.protection = { on: true, hash: prot.a.password || prot.a.hashValue || null, raw: prot.a }; }
   if (kid(x, 'conditionalFormatting') || /conditionalFormattings/.test(xml)) sh.cf = readCF(x, wb._dxfs || [], (el) => color(el, ctx.theme), cleanFormula);
-  if (kid(x, 'dataValidations')) ctx.warnings.add('Το αρχείο περιέχει κανόνες επικύρωσης δεδομένων· θα υποστηριχθούν στη Φάση 5.');
-  if (kid(x, 'autoFilter')) { const g = parseRange(kid(x, 'autoFilter').a.ref || ''); if (g) sh.props.autoFilter = g; }
+  if (kid(x, 'dataValidations') || /dataValidations/.test(xml)) sh.validations = readDV(x, cleanFormula);
+  if (kid(x, 'autoFilter')) { const af = readAF(kid(x, 'autoFilter')); if (af) { sh.props.autoFilter = af; if (Object.keys(af.cols).length) for (const [r, o] of sh.rows) if (o.hidden && r > af.r1 && r <= af.r2) o.filtered = true; } }
   for (const hl of kids(kid(x, 'hyperlinks'), 'hyperlink')) { const g = parseRange(hl.a.ref) || (parseA1(hl.a.ref) && { r1: parseA1(hl.a.ref).r, c1: parseA1(hl.a.ref).c }); const target = hl.a['r:id'] && srels[hl.a['r:id']] ? srels[hl.a['r:id']].target : hl.a.location ? '#' + hl.a.location : null; if (g && target) (sh.props.links ||= []).push({ r: g.r1, c: g.c1, target }); }
   // πίνακες (tables)
   for (const tp of kids(kid(x, 'tableParts'), 'tablePart')) {
     const rel = srels[tp.a['r:id']]; const tx = rel && get(rel.target); if (!tx) continue; const t = parseXML(tx); const g = parseRange(t.a.ref); if (!g) continue;
-    ctx.tables.push({ name: t.a.displayName || t.a.name, sheet: ctx.tables.length >= 0 ? wb.sheets.indexOf(sh) : 0, r1: g.r1, c1: g.c1, r2: g.r2, c2: g.c2, header: t.a.headerRowCount !== '0', totals: +t.a.totalsRowCount > 0 || t.a.totalsRowShown === '1' && +t.a.totalsRowCount > 0, columns: kids(kid(t, 'tableColumns'), 'tableColumn').map((c) => unescX(c.a.name)), style: kid(t, 'tableStyleInfo')?.a.name });
+    ctx.tables.push({ name: t.a.displayName || t.a.name, sheet: ctx.tables.length >= 0 ? wb.sheets.indexOf(sh) : 0, r1: g.r1, c1: g.c1, r2: g.r2, c2: g.c2, header: t.a.headerRowCount !== '0', totals: +t.a.totalsRowCount > 0 || t.a.totalsRowShown === '1' && +t.a.totalsRowCount > 0, columns: kids(kid(t, 'tableColumns'), 'tableColumn').map((c) => unescX(c.a.name)), style: kid(t, 'tableStyleInfo')?.a.name, ...tableOpts(t, g) });
   }
 }
 function isoToSerial(s) { const d = new Date(s.endsWith('Z') || /[+-]\d\d:\d\d$/.test(s) ? s : s + 'Z'); if (isNaN(d)) return null; return d.getTime() / 86400000 + 25569; }
@@ -262,6 +274,8 @@ export function writeXLSX(wb, { title, creator = 'XLS', omitCache = false } = {}
   // βιβλίο
   const sheetsXml = wb.sheets.map((sh, i) => tag('sheet', { name: sh.name, sheetId: i + 1, state: sh.props.veryHidden ? 'veryHidden' : sh.hidden ? 'hidden' : null, 'r:id': 'rId' + (i + 1) })).join('');
   const names = [...wb.names.values()].filter((n) => !n.hidden || /^_xlnm\./i.test(n.name)).map((n) => tag('definedName', { name: n.name, localSheetId: n.sheet, hidden: n.hidden ? 1 : null, comment: n.comment || null }, esc(fileFormula(n.formula))));
+  // τα αυτόματα φίλτρα χρειάζονται το κρυφό όνομα _FilterDatabase (το Excel το γράφει πάντα· το LibreOffice το απαιτεί)
+  wb.sheets.forEach((sh, i) => { const af = sh.props.autoFilter; if (!af || [...wb.names.values()].some((n) => /_FilterDatabase/i.test(n.name) && n.sheet === i)) return; const q = /^[A-Za-z_\u0370-\u03ff][\w.\u0370-\u03ff]*$/.test(sh.name) ? sh.name : `'${sh.name.replace(/'/g, "''")}'`; names.push(tag('definedName', { name: '_xlnm._FilterDatabase', localSheetId: i, hidden: 1 }, esc(`${q}!$${colName(af.c1)}$${af.r1 + 1}:$${colName(af.c2)}$${af.r2 + 1}`))); });
   const active = Math.min(wb.active || 0, N - 1);
   put('xl/workbook.xml', XML_HEAD + `<workbook xmlns="${NS}" xmlns:r="${NSR}"><fileVersion appName="xl" lastEdited="7" lowestEdited="7" rupBuild="27328"/><workbookPr defaultThemeVersion="166925"/><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="28800" windowHeight="15000" activeTab="${active}"/></bookViews><sheets>${sheetsXml}</sheets>${names.length ? `<definedNames>${names.join('')}</definedNames>` : ''}<calcPr calcId="191029" fullCalcOnLoad="1"${wb.props.calcMode === 'manual' ? ' calcMode="manual"' : ''}${wb.props.iterate ? ` iterate="1" iterateCount="${wb.props.maxIter}" iterateDelta="${wb.props.maxChange}"` : ''}/></workbook>`);
   const wbRels = wb.sheets.map((_, i) => ({ id: 'rId' + (i + 1), type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet', target: `worksheets/sheet${i + 1}.xml` }));
@@ -278,6 +292,13 @@ export function writeXLSX(wb, { title, creator = 'XLS', omitCache = false } = {}
 }
 const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const NSR = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const TOT_FN = { 101: 'average', 103: 'count', 102: 'countNums', 104: 'max', 105: 'min', 109: 'sum', 107: 'stdDev', 110: 'var' };
+/** Στήλη πίνακα με τη συνάρτηση της γραμμής συνόλων (ώστε το Excel να την αναγνωρίζει). */
+function tableColumnXml(wb, t, name, i) {
+  const a = { id: i + 1, name };
+  if (t.totals) { const cell = wb.sheets[t.sheet]?.cells.get(key(t.r2, t.c1 + i)); if (cell?.f != null) { const m = /^SUBTOTAL\((\d+),\[[^\]]+\]\)$/i.exec(cell.f.replace(/\s/g, '')); if (m && TOT_FN[m[1]]) a.totalsRowFunction = TOT_FN[m[1]]; else { a.totalsRowFunction = 'custom'; return tag('tableColumn', a, `<totalsRowFormula>${esc(fileFormula(cell.f))}</totalsRowFormula>`); } } else if (cell?.v != null && cell.v !== '') a.totalsRowLabel = String(cell.v); }
+  return tag('tableColumn', a);
+}
 const relsXML = (list) => XML_HEAD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.map((r) => tag('Relationship', { Id: r.id, Type: r.type, Target: r.target })).join('')}</Relationships>`;
 const METADATA = XML_HEAD + '<metadata xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:xda="http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray"><metadataTypes count="1"><metadataType name="XLDAPR" minSupportedVersion="120000" copy="1" pasteAll="1" pasteValues="1" merge="1" splitFirst="1" rowColShift="1" clearFormats="1" clearComments="1" assign="1" coerce="1" cellMeta="1"/></metadataTypes><futureMetadata name="XLDAPR" count="1"><bk><extLst><ext uri="{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}"><xda:dynamicArrayProperties fDynamic="1" fCollapsed="0"/></ext></extLst></bk></futureMetadata><cellMetadata count="1"><bk><rc t="1" v="0"/></bk></cellMetadata></metadata>';
 
@@ -326,7 +347,8 @@ function sheetXML(wb, sh, si, styles, ss, omitCache = false) {
       if (isArr(v) || (ext && !ext.blocked)) { spill = true; const e = ext || { rows: v.rows, cols: v.cols }; arrAttr = colName(c) + (r + 1) + ':' + colName(c + e.cols - 1) + (r + e.rows); v = isArr(v) ? v.get(0, 0) : v; }
       if (cell.keepCached) v = cell.cached;
       const cv = omitCache ? { t: null, v: null } : cellValueXML(v);
-      const f = esc(fileFormula(cell.f));
+      const tb = cell.f.includes('[') ? wb.tables.find((t) => t.sheet === si && r >= t.r1 && r <= t.r2 && c >= t.c1 && c <= t.c2) : null;
+      const f = esc(fileFormula(qualifyStructRefs(cell.f, tb?.name)));
       add(r, c, `<c r="${ref}"${s ? ` s="${s}"` : ''}${cv.t ? ` t="${cv.t}"` : ''}${arrAttr ? ' cm="1"' : ''}>${arrAttr ? `<f t="array" ref="${arrAttr}">${f}</f>` : `<f>${f}</f>`}${cv.v != null ? `<v>${esc(cv.v)}</v>` : ''}</c>`);
       written.add(k);
       continue;
@@ -352,12 +374,12 @@ function sheetXML(wb, sh, si, styles, ss, omitCache = false) {
   const view = tag('sheetView', { tabSelected: si === (wb.active || 0) ? 1 : null, showGridLines: sh.props.showGrid === false ? 0 : null, showRowColHeaders: sh.props.showHead === false ? 0 : null, zoomScale: sh.props.zoom && sh.props.zoom !== 1 ? Math.round(sh.props.zoom * 100) : null, rightToLeft: sh.props.rtl ? 1 : null, workbookViewId: 0 }, pane);
   const merges = sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map((m) => `<mergeCell ref="${colName(m.c1)}${m.r1 + 1}:${colName(m.c2)}${m.r2 + 1}"/>`).join('')}</mergeCells>` : '';
   const prot = sh.props.protection?.on ? tag('sheetProtection', { sheet: 1, objects: 1, scenarios: 1, ...(sh.props.protection.raw?.password ? { password: sh.props.protection.raw.password } : {}) }) : '';
-  const af = sh.props.autoFilter ? tag('autoFilter', { ref: `${colName(sh.props.autoFilter.c1)}${sh.props.autoFilter.r1 + 1}:${colName(sh.props.autoFilter.c2)}${sh.props.autoFilter.r2 + 1}` }) : '';
+  const af = sh.props.autoFilter ? afXml(sh.props.autoFilter) : '';
   // πίνακες αυτού του φύλλου
   const tables = []; let tn = 0;
-  wb.tables.forEach((t, ti) => { if (t.sheet !== si) return; tn++; const n = ti + 1; const ref = `${colName(t.c1)}${t.r1 + 1}:${colName(t.c2)}${t.r2 + 1}`; tables.push({ n, xml: XML_HEAD + tag('table', { xmlns: NS, id: n, name: t.name, displayName: t.name, ref, headerRowCount: t.header === false ? 0 : null, totalsRowCount: t.totals ? 1 : null }, (t.header !== false ? tag('autoFilter', { ref: t.totals ? `${colName(t.c1)}${t.r1 + 1}:${colName(t.c2)}${t.r2}` : ref }) : '') + tag('tableColumns', { count: t.columns.length }, t.columns.map((c, i) => tag('tableColumn', { id: i + 1, name: c })).join('')) + tag('tableStyleInfo', { name: t.style || 'TableStyleMedium2', showFirstColumn: 0, showLastColumn: 0, showRowStripes: 1, showColumnStripes: 0 })) }); });
+  wb.tables.forEach((t, ti) => { if (t.sheet !== si) return; tn++; const n = ti + 1; const ref = `${colName(t.c1)}${t.r1 + 1}:${colName(t.c2)}${t.r2 + 1}`; tables.push({ n, xml: XML_HEAD + tag('table', { xmlns: NS, id: n, name: t.name, displayName: t.name, ref, headerRowCount: t.header === false ? 0 : null, totalsRowCount: t.totals ? 1 : null }, (t.header !== false && t.filter !== false ? afXml({ r1: t.r1, c1: t.c1, r2: t.totals ? t.r2 - 1 : t.r2, c2: t.c2, cols: t.filterCols || {} }) : '') + tag('tableColumns', { count: t.columns.length }, t.columns.map((c, i) => tableColumnXml(wb, t, c, i)).join('')) + tag('tableStyleInfo', { name: t.style || 'TableStyleMedium2', showFirstColumn: t.firstCol ? 1 : 0, showLastColumn: t.lastCol ? 1 : 0, showRowStripes: t.rowStripes === false ? 0 : 1, showColumnStripes: t.colStripes ? 1 : 0 })) }); });
   const tparts = tables.length ? `<tableParts count="${tables.length}">${tables.map((_, i) => `<tablePart r:id="rId${i + 1}"/>`).join('')}</tableParts>` : '';
-  const xml = XML_HEAD + `<worksheet xmlns="${NS}" xmlns:r="${NSR}">${sh.props.tabColor ? `<sheetPr>${tag('tabColor', colorAttr(sh.props.tabColor))}</sheetPr>` : ''}<dimension ref="${dim}"/><sheetViews>${view}</sheetViews><sheetFormatPr defaultRowHeight="${sh.props.defRowH ? pxToPt(sh.props.defRowH) : 15}"${sh.props.defColW ? ` defaultColWidth="${pxToColWidth(sh.props.defColW)}"` : ''}/>${colsXml.length ? `<cols>${colsXml.join('')}</cols>` : ''}<sheetData>${rowsXml}</sheetData>${prot}${af}${merges}${sh.cf?.length ? cfXml(sh, styles.dxfIdOf, fileFormula, colorAttr) : ''}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>${tparts}${sh.cf?.length ? cfExtXml(sh) : ''}</worksheet>`;
+  const xml = XML_HEAD + `<worksheet xmlns="${NS}" xmlns:r="${NSR}">${sh.props.tabColor ? `<sheetPr>${tag('tabColor', colorAttr(sh.props.tabColor))}</sheetPr>` : ''}<dimension ref="${dim}"/><sheetViews>${view}</sheetViews><sheetFormatPr defaultRowHeight="${sh.props.defRowH ? pxToPt(sh.props.defRowH) : 15}"${sh.props.defColW ? ` defaultColWidth="${pxToColWidth(sh.props.defColW)}"` : ''}/>${colsXml.length ? `<cols>${colsXml.join('')}</cols>` : ''}<sheetData>${rowsXml}</sheetData>${prot}${af}${merges}${sh.cf?.length ? cfXml(sh, styles.dxfIdOf, fileFormula, colorAttr) : ''}${sh.validations?.length ? dvXml(sh, fileFormula) : ''}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>${tparts}${sh.cf?.length ? cfExtXml(sh) : ''}</worksheet>`;
   void tn; void MAX_ROWS; void colIndex;
   return { xml, spill, tables };
 }

@@ -7,6 +7,7 @@ import { ERR_BY_CODE, isErr, isArr, dateSerial, fromSerial } from '../engine/val
 import { tokenize } from '../engine/parser.js';
 import { intern } from '../core/styles.js';
 import { needsQuote } from '../engine/refedit.js';
+import { expandStructRefs } from './structref.js';
 
 /* ======================= Τύποι ======================= */
 /** OpenFormula («of:=SUM([.A1:.B2])») → Excel («SUM(A1:B2)»). */
@@ -261,7 +262,7 @@ export function writeODS(wb) {
         if (!cell && v == null) { empty++; continue; }
         flush();
         const m = span.get(k); const attrs = { 'table:style-name': styleName(cell?.s || 0), 'table:number-columns-spanned': m ? m.c2 - m.c1 + 1 : null, 'table:number-rows-spanned': m ? m.r2 - m.r1 + 1 : null };
-        if (cell?.f != null) attrs['table:formula'] = excelToOdf(cell.f);
+        if (cell?.f != null) attrs['table:formula'] = excelToOdf(wb.tables.length ? expandStructRefs(wb, si, r, c, cell.f) : cell.f);
         let inner = '';
         const vv = isArr(v) ? v.get(0, 0) : v;
         if (typeof vv === 'number') { const fmt = wb.styles[cell?.s || 0]?.numFmt || ''; const isDate = fmt && /[dmy]/i.test(fmt.replace(/"[^"]*"|\[[^\]]*\]/g, '')) && !/^\[?h/.test(fmt); if (isDate) { const p = fromSerial(vv); attrs['office:value-type'] = 'date'; attrs['office:date-value'] = `${String(p.y).padStart(4, '0')}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}` + (vv % 1 ? `T${String(p.h).padStart(2, '0')}:${String(p.mi).padStart(2, '0')}:${String(p.s).padStart(2, '0')}` : ''); } else { attrs['office:value-type'] = fmt.includes('%') ? 'percentage' : 'float'; attrs['office:value'] = String(vv); } inner = `<text:p>${esc(String(vv))}</text:p>`; }

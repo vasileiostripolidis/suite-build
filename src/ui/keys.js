@@ -55,6 +55,8 @@ export function onKeyDown(e) {
     const shiftFmt = { '~': 'General', '!': '#,##0.00', '$': '$#,##0.00', '%': '0%', '^': '0.00E+00', '#': 'd-mmm-yy', '@': 'h:mm AM/PM' };
     if (sh && shiftFmt[k]) { e.preventDefault(); commands.setNumFmt(shiftFmt[k]); return; }
     if (sh && (lk === 'f' || lk === 'p')) { e.preventDefault(); commands.formatCells('font'); return; }
+    if (sh && lk === 'l') { e.preventDefault(); commands.toggleFilter(); return; }
+    if (!sh && (lk === 't' || lk === 'l')) { e.preventDefault(); commands.createTable(); return; }
     if (map[lk] && !(lk === 'c' || lk === 'x' || lk === 'v')) { e.preventDefault(); map[lk](); return; }
     if (sh && (k === '+' || k === '=')) { e.preventDefault(); commands.insertDialog(); return; }
     return; // Ctrl+C/X/V: χειρίζονται από τα συμβάντα copy/cut/paste
