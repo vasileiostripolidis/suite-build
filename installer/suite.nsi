@@ -1,12 +1,12 @@
-; Suite — κοινό πρόγραμμα εγκατάστασης για τις εφαρμογές (DOC, XLS, PPT).
+; Suite — κοινό πρόγραμμα εγκατάστασης για τις εφαρμογές (DOC, XLS, PPT, ONE).
 ; Ο χρήστης επιλέγει ποιες εφαρμογές θα εγκατασταθούν. Κάθε εφαρμογή εγκαθίσταται με το δικό της πρόγραμμα εγκατάστασης
 ; (σιωπηλά), οπότε έχει τη δική της απεγκατάσταση και τις δικές της αυτόματες ενημερώσεις.
 ;
 ; Δύο εκδοχές από το ίδιο αρχείο:
 ;   makensis suite.nsi                         → Suite_Setup.exe (μικρό· κατεβάζει την τελευταία έκδοση κάθε εφαρμογής)
-;   makensis -DOFFLINE -DDOC_EXE=… -DXLS_EXE=… -DPPT_EXE=… suite.nsi → Suite_Setup_Offline.exe (περιέχει τις εφαρμογές)
+;   makensis -DOFFLINE -DDOC_EXE=… -DXLS_EXE=… -DPPT_EXE=… -DONE_EXE=… suite.nsi → Suite_Setup_Offline.exe (περιέχει τις εφαρμογές)
 ;
-; Σιωπηλή εγκατάσταση: Suite_Setup.exe /S /APPS=doc,xls,ppt
+; Σιωπηλή εγκατάσταση: Suite_Setup.exe /S /APPS=doc,xls,ppt,one
 ;
 ; Για νέα εφαρμογή (π.χ. PPT): πρόσθεσε ένα !insertmacro APP … παρακάτω και την περιγραφή της.
 
@@ -29,6 +29,9 @@ Unicode true
 !ifndef PPT_EXE
   !define PPT_EXE ""
 !endif
+!ifndef ONE_EXE
+  !define ONE_EXE ""
+!endif
 !ifdef OFFLINE
   !define OUTFILE "Suite_Setup_Offline.exe"
 !else
@@ -43,7 +46,7 @@ ShowInstDetails show
 BrandingText "${SUITE} ${VERSION}"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=1032 "ProductName" "${SUITE}"
-VIAddVersionKey /LANG=1032 "FileDescription" "Εγκατάσταση ${SUITE} (DOC, XLS, PPT)"
+VIAddVersionKey /LANG=1032 "FileDescription" "Εγκατάσταση ${SUITE} (DOC, XLS, PPT, ONE)"
 VIAddVersionKey /LANG=1032 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=1032 "ProductVersion" "${VERSION}"
 VIAddVersionKey /LANG=1032 "LegalCopyright" "Vasileios Tripolidis"
@@ -54,9 +57,9 @@ VIAddVersionKey /LANG=1032 "LegalCopyright" "Vasileios Tripolidis"
 !define MUI_COMPONENTSPAGE_SMALLDESC
 !define MUI_WELCOMEPAGE_TITLE "Εγκατάσταση ${SUITE}"
 !ifdef OFFLINE
-  !define MUI_WELCOMEPAGE_TEXT "Θα επιλέξετε ποιες εφαρμογές θα εγκατασταθούν στον υπολογιστή σας:$\r$\n$\r$\n  •  DOC — επεξεργαστής κειμένου ($\".docx$\")$\r$\n  •  XLS — υπολογιστικό φύλλο ($\".xlsx$\")$\r$\n  •  PPT — παρουσιάσεις ($\".pptx$\")$\r$\n$\r$\nΑυτό το αρχείο περιέχει ήδη τις εφαρμογές και δεν χρειάζεται σύνδεση στο Internet. Κάθε εφαρμογή ενημερώνεται έπειτα αυτόματα.$\r$\n$\r$\nΠατήστε «Επόμενο» για να συνεχίσετε."
+  !define MUI_WELCOMEPAGE_TEXT "Θα επιλέξετε ποιες εφαρμογές θα εγκατασταθούν στον υπολογιστή σας:$\r$\n$\r$\n  •  DOC — επεξεργαστής κειμένου ($\".docx$\")$\r$\n  •  XLS — υπολογιστικό φύλλο ($\".xlsx$\")$\r$\n  •  PPT — παρουσιάσεις ($\".pptx$\")$\r$\n  •  ONE — σημειώσεις$\r$\n$\r$\nΑυτό το αρχείο περιέχει ήδη τις εφαρμογές και δεν χρειάζεται σύνδεση στο Internet. Κάθε εφαρμογή ενημερώνεται έπειτα αυτόματα.$\r$\n$\r$\nΠατήστε «Επόμενο» για να συνεχίσετε."
 !else
-  !define MUI_WELCOMEPAGE_TEXT "Θα επιλέξετε ποιες εφαρμογές θα κατεβούν και θα εγκατασταθούν στον υπολογιστή σας:$\r$\n$\r$\n  •  DOC — επεξεργαστής κειμένου ($\".docx$\")$\r$\n  •  XLS — υπολογιστικό φύλλο ($\".xlsx$\")$\r$\n  •  PPT — παρουσιάσεις ($\".pptx$\")$\r$\n$\r$\nΚατεβαίνει πάντα η τελευταία έκδοση και μόνο ό,τι επιλέξετε. Χρειάζεται σύνδεση στο Internet. Κάθε εφαρμογή ενημερώνεται έπειτα αυτόματα.$\r$\n$\r$\nΠατήστε «Επόμενο» για να συνεχίσετε."
+  !define MUI_WELCOMEPAGE_TEXT "Θα επιλέξετε ποιες εφαρμογές θα κατεβούν και θα εγκατασταθούν στον υπολογιστή σας:$\r$\n$\r$\n  •  DOC — επεξεργαστής κειμένου ($\".docx$\")$\r$\n  •  XLS — υπολογιστικό φύλλο ($\".xlsx$\")$\r$\n  •  PPT — παρουσιάσεις ($\".pptx$\")$\r$\n  •  ONE — σημειώσεις$\r$\n$\r$\nΚατεβαίνει πάντα η τελευταία έκδοση και μόνο ό,τι επιλέξετε. Χρειάζεται σύνδεση στο Internet. Κάθε εφαρμογή ενημερώνεται έπειτα αυτόματα.$\r$\n$\r$\nΠατήστε «Επόμενο» για να συνεχίσετε."
 !endif
 !define MUI_COMPONENTSPAGE_TEXT_TOP "Επιλέξτε τις εφαρμογές που θέλετε να εγκαταστήσετε. Όσες είναι ήδη εγκατεστημένες ενημερώνονται στην τελευταία έκδοση."
 !define MUI_FINISHPAGE_TITLE "Η εγκατάσταση ολοκληρώθηκε"
@@ -146,12 +149,26 @@ SectionEnd
 !ifdef HAS_PPT
 !insertmacro APP ppt PPT "https://github.com/vasileiostripolidis/suite-releases/releases/latest/download/ppt.json" "${PPT_EXE}"
 !endif
+; το ONE μπαίνει στο offline μόνο αν δόθηκε το αρχείο του
+!ifdef OFFLINE
+  !if "${ONE_EXE}" != ""
+    !define HAS_ONE
+  !endif
+!else
+  !define HAS_ONE
+!endif
+!ifdef HAS_ONE
+!insertmacro APP one ONE "https://github.com/vasileiostripolidis/suite-releases/releases/latest/download/one.json" "${ONE_EXE}"
+!endif
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${sec_doc} "DOC: επεξεργαστής κειμένου, συμβατός με αρχεία Word (.docx)."
   !insertmacro MUI_DESCRIPTION_TEXT ${sec_xls} "XLS: υπολογιστικό φύλλο, συμβατό με αρχεία Excel (.xlsx)."
   !ifdef HAS_PPT
   !insertmacro MUI_DESCRIPTION_TEXT ${sec_ppt} "PPT: παρουσιάσεις, συμβατές με αρχεία PowerPoint (.pptx)."
+  !endif
+  !ifdef HAS_ONE
+  !insertmacro MUI_DESCRIPTION_TEXT ${sec_one} "ONE: σημειώσεις σε σημειωματάρια, ενότητες και σελίδες, όπως στο OneNote."
   !endif
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
@@ -221,6 +238,9 @@ Function .onInit
   !ifdef HAS_PPT
   !insertmacro MARK ppt PPT
   !endif
+  !ifdef HAS_ONE
+  !insertmacro MARK one ONE
+  !endif
 FunctionEnd
 
 Function .onSelChange
@@ -232,6 +252,11 @@ Function .onSelChange
   IntOp $0 $0 | $1
   !ifdef HAS_PPT
   SectionGetFlags ${sec_ppt} $1
+  IntOp $1 $1 & ${SF_SELECTED}
+  IntOp $0 $0 | $1
+  !endif
+  !ifdef HAS_ONE
+  SectionGetFlags ${sec_one} $1
   IntOp $1 $1 & ${SF_SELECTED}
   IntOp $0 $0 | $1
   !endif

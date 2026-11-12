@@ -1,0 +1,29 @@
+{
+  "name": "one",
+  "private": true,
+  "version": "1.23.0",
+  "type": "module",
+  "description": "ONE — σημειώσεις, offline",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "tauri": "tauri",
+    "test": "node --test \"tests/**/*.test.mjs\"",
+    "predev": "node ../../shared/scripts/gen-icons.mjs src/ui/icons.js minus,square,x,copy,book-plus,folder-open,pencil,palette,arrow-up,arrow-down,book-open,plus,trash-2,file-plus-2,file-plus,indent-increase,indent-decrease,copy-plus,folder-input,folder,file-text,users,list-checks,notebook-pen,graduation-cap,kanban,table,sun,moon",
+    "prebuild": "node ../../shared/scripts/gen-icons.mjs src/ui/icons.js minus,square,x,copy,book-plus,folder-open,pencil,palette,arrow-up,arrow-down,book-open,plus,trash-2,file-plus-2,file-plus,indent-increase,indent-decrease,copy-plus,folder-input,folder,file-text,users,list-checks,notebook-pen,graduation-cap,kanban,table,sun,moon"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@tauri-apps/api": "^2.12.4",
+    "@tauri-apps/plugin-dialog": "^2.8.4",
+    "@tauri-apps/plugin-opener": "^2.7.2",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
+    "lucide": "^1.71.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.4",
+    "terser": "^5.51.2",
+    "vite": "^8.3.7"
+  }
+}

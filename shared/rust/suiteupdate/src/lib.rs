@@ -1,6 +1,6 @@
 //! Κοινή ενημέρωση της σουίτας.
 //!
-//! Κάθε εφαρμογή (DOC, XLS, PPT) ενημερώνει τον εαυτό της με το Tauri updater. Αυτό το crate προσθέτει τις
+//! Κάθε εφαρμογή (DOC, XLS, PPT, ONE) ενημερώνει τον εαυτό της με το Tauri updater. Αυτό το crate προσθέτει τις
 //! «αδελφές» εφαρμογές: βρίσκει όσες είναι εγκατεστημένες και παλιές, κατεβάζει το πρόγραμμα εγκατάστασής τους,
 //! ελέγχει την υπογραφή του με το ίδιο δημόσιο κλειδί που χρησιμοποιεί ο updater, και το εγκαθιστά σιωπηλά
 //! μόλις κλείσει η αντίστοιχη εφαρμογή (ώστε να μη χαθεί ποτέ μη αποθηκευμένη δουλειά).
@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 const BASE: &str = "https://github.com/vasileiostripolidis/suite-releases/releases/latest/download/";
 
 /// Οι εφαρμογές της σουίτας: (id, όνομα προϊόντος = κλειδί απεγκατάστασης = όνομα εκτελέσιμου).
-pub const APPS: &[(&str, &str)] = &[("doc", "DOC"), ("xls", "XLS"), ("ppt", "PPT")];
+pub const APPS: &[(&str, &str)] = &[("doc", "DOC"), ("xls", "XLS"), ("ppt", "PPT"), ("one", "ONE")];
 
 #[derive(Serialize, Clone, Debug)]
 pub struct Sibling {

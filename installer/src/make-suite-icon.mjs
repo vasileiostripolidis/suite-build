@@ -1,4 +1,4 @@
-// Φτιάχνει το λογότυπο της σουίτας (τρία έγγραφα: DOC, XLS, PPT) από τα logo.svg των εφαρμογών,
+// Φτιάχνει το λογότυπο της σουίτας (ένα έγγραφο για κάθε εφαρμογή: DOC, XLS, PPT, ONE) από τα logo.svg των εφαρμογών,
 // και από αυτό το installer/suite.ico και το installer/welcome.bmp.
 // Χρήση: node installer/src/make-suite-icon.mjs   (χρειάζεται puppeteer-core, Chrome και python3-pil)
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -14,14 +14,14 @@ const app = (a) => {
   s = s.replace(/id="([^"]+)"/g, `id="${a}-$1"`).replace(/url\(#([^)]+)\)/g, `url(#${a}-$1)`);
   return s.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
 };
-const S = 0.6, D = 51; // κλίμακα κάθε εγγράφου και διαγώνια μετατόπιση
+const S = 0.53, D = 40; // κλίμακα κάθε εγγράφου και διαγώνια μετατόπιση
 const layer = (a, i) => `<g filter="url(#sh)" transform="translate(${i * D} ${i * D}) scale(${S})">${app(a)}</g>`;
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
 <defs><filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="-3" dy="-2" stdDeviation="4" flood-color="#000" flood-opacity=".28"/></filter></defs>
-${['doc', 'xls', 'ppt'].map(layer).join('\n')}
+${['doc', 'xls', 'ppt', 'one'].map(layer).join('\n')}
 </svg>`;
 writeFileSync(join(out, 'suite.svg'), svg);
-const welcomeHtml = `<html><body style="margin:0;width:164px;height:314px;background:linear-gradient(180deg,#1f3f78 0%,#1e5e45 55%,#8e3a1e 100%)">
+const welcomeHtml = `<html><body style="margin:0;width:164px;height:314px;background:linear-gradient(180deg,#1f3f78 0%,#1e5e45 38%,#8e3a1e 70%,#4e2180 100%)">
 <img src="suite.svg" style="position:absolute;left:22px;top:60px;width:120px;height:120px"></body></html>`;
 writeFileSync(join(out, 'welcome.html'), welcomeHtml);
 

@@ -2,7 +2,7 @@
 # αυτόματες ενημερώσεις και ανεβάζει τα αρχεία εγκατάστασης σε μια προσωρινή (draft) έκδοση «staging-<run_id>»
 # του ΔΗΜΟΣΙΟΥ «suite-releases».
 #
-# Μέρος 2 (στο suite-releases, workflow «Δημοσίευση», χωρίς χρέωση λεπτών): φτιάχνει τα doc.json/xls.json/ppt.json,
+# Μέρος 2 (στο suite-releases, workflow «Δημοσίευση», χωρίς χρέωση λεπτών): φτιάχνει τα doc.json/xls.json/ppt.json/one.json,
 # το Suite_Setup και το Suite_Setup_Offline και δημοσιεύει τη νέα έκδοση. Το /home/claude/work/release-suite.sh
 # τρέχει και τα δύο. Το installer/ αντιγράφεται στο suite-releases/.github/installer όταν αλλάζει.
 #
@@ -13,8 +13,8 @@ on:
   workflow_dispatch:
     inputs:
       apps:
-        description: 'Εφαρμογές προς χτίσιμο: κανονικά όλες (doc,xls,ppt), αφού η σουίτα έχει κοινή έκδοση· none = μόνο Suite_Setup'
-        default: 'doc,xls,ppt'
+        description: 'Εφαρμογές προς χτίσιμο: κανονικά όλες (doc,xls,ppt,one), αφού η σουίτα έχει κοινή έκδοση· none = μόνο Suite_Setup'
+        default: 'doc,xls,ppt,one'
 
 permissions:
   contents: read
@@ -43,7 +43,7 @@ jobs:
       - id: m
         run: |
           A=$(echo "${{ inputs.apps }}" | tr 'A-Z' 'a-z' | tr -d ' ')
-          L=$(echo "$A" | tr ',' '\n' | grep -E '^(doc|xls|ppt)$' | jq -R . | jq -cs .)
+          L=$(echo "$A" | tr ',' '\n' | grep -E '^(doc|xls|ppt|one)$' | jq -R . | jq -cs .)
           echo "matrix=$L" >> "$GITHUB_OUTPUT"; [ "$L" = "[]" ] && echo "any=false" >> "$GITHUB_OUTPUT" || echo "any=true" >> "$GITHUB_OUTPUT"
       # Τα αρχεία των builds περνούν από μια προσωρινή (μη δημόσια, draft) έκδοση του suite-releases,
       # ώστε να μη χρησιμοποιείται ο χώρος αποθήκευσης «artifacts» του λογαριασμού.
@@ -74,7 +74,7 @@ jobs:
         with:
           workspaces: apps/${{ matrix.app }}/src-tauri -> target
       - run: npm ci
-      - if: matrix.app == 'xls' || matrix.app == 'ppt'
+      - if: matrix.app != 'doc'
         run: npm test
       - name: Κλειδί υπογραφής ενημερώσεων
         run: |
