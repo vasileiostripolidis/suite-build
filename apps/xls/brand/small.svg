@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <path d="M46 6 H168 L226 64 V238 a12 12 0 0 1 -12 12 H46 a12 12 0 0 1 -12 -12 V18 a12 12 0 0 1 12 -12 Z" fill="#1a6640"/>
+  <path d="M168 6 V52 a12 12 0 0 0 12 12 H226 Z" fill="#a9d8bb"/>
+  <rect x="56" y="112" width="148" height="12" rx="4" fill="#d4ad4a"/>
+  <text x="130" y="214" text-anchor="middle" font-family="Inter" font-weight="900" font-size="78" fill="#ffffff">XLS</text>
+</svg>

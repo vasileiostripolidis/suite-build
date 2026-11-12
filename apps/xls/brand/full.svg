@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e7146"/><stop offset="1" stop-color="#0f3f27"/></linearGradient></defs>
+  <path d="M50 6 H166 L222 62 V236 a14 14 0 0 1 -14 14 H50 a14 14 0 0 1 -14 -14 V20 a14 14 0 0 1 14 -14 Z" fill="url(#pg)"/>
+  <path d="M166 6 V48 a14 14 0 0 0 14 14 H222 Z" fill="#a9d8bb"/>
+  <rect x="62" y="56" width="42" height="18" rx="3" fill="#c2e6cf" opacity="1"/>
+  <rect x="108" y="56" width="42" height="18" rx="3" fill="#c2e6cf" opacity="1"/>
+  <rect x="154" y="56" width="42" height="18" rx="3" fill="#c2e6cf" opacity="1"/>
+  <rect x="62" y="78" width="42" height="18" rx="3" fill="#8fc9a6" opacity=".8"/>
+  <rect x="108" y="78" width="42" height="18" rx="3" fill="#8fc9a6" opacity=".8"/>
+  <rect x="154" y="78" width="42" height="18" rx="3" fill="#8fc9a6" opacity=".8"/>
+  <rect x="62" y="100" width="42" height="18" rx="3" fill="#8fc9a6" opacity=".6"/>
+  <rect x="108" y="100" width="42" height="18" rx="3" fill="#8fc9a6" opacity=".6"/>
+  <rect x="154" y="100" width="42" height="18" rx="3" fill="#8fc9a6" opacity=".6"/>
+  <rect x="62" y="146" width="134" height="6" rx="3" fill="#d4ad4a"/>
+  <text x="129" y="220" text-anchor="middle" font-family="Inter" font-weight="800" font-size="60" letter-spacing="2" fill="#ffffff">XLS</text>
+</svg>

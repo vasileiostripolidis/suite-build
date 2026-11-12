@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f7c48"/><stop offset="1" stop-color="#135030"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c9a24a"/><stop offset=".5" stop-color="#e2bd5a"/><stop offset="1" stop-color="#c9a24a"/></linearGradient>
+  </defs>
+  <path d="M50 6 H172 L222 56 V236 a14 14 0 0 1 -14 14 H50 a14 14 0 0 1 -14 -14 V20 a14 14 0 0 1 14 -14 Z" fill="url(#pg)"/>
+  <path d="M172 6 V44 a12 12 0 0 0 12 12 H222 Z" fill="#a9dcbc"/>
+  <g fill="#a3d9b7"><rect x="62" y="59" width="38" height="11" rx="3"/><rect x="105" y="59" width="38" height="11" rx="3"/><rect x="148" y="59" width="38" height="11" rx="3"/></g>
+  <g fill="#8cc7a2"><rect x="62" y="83" width="38" height="11" rx="3"/><rect x="105" y="83" width="38" height="11" rx="3"/><rect x="148" y="83" width="38" height="11" rx="3"/></g>
+  <g fill="#76b28e"><rect x="62" y="107" width="38" height="11" rx="3"/><rect x="105" y="107" width="38" height="11" rx="3"/><rect x="148" y="107" width="38" height="11" rx="3"/></g>
+  <rect x="62" y="145" width="134" height="6" rx="3" fill="url(#gold)"/>
+  <text x="129" y="219" text-anchor="middle" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-weight="800" font-size="61" letter-spacing="2" fill="#ffffff">XLS</text>
+</svg>
