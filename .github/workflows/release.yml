@@ -198,7 +198,7 @@ jobs:
 
   test:
     needs: publish
-    if: inputs.test
+    if: always() && inputs.test && needs.publish.result == 'success'
     runs-on: windows-latest
     steps:
       - name: Σιωπηλή εγκατάσταση από την τελευταία έκδοση
