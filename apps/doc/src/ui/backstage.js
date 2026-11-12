@@ -243,7 +243,7 @@ async function sendFeedback() {
   const label = { like: 'Μου αρέσει', dislike: 'Δεν μου αρέσει', idea: 'Πρόταση' }[fbKind];
   const ver = await P.appVersion().catch(() => '');
   const body = text + ($('#fbSys').checked ? `\n\n---\nDOC ${ver} · ${navigator.userAgent}` : '');
-  const url = `https://github.com/vasileiostripolidis/doc-releases/issues/new?title=${encodeURIComponent(`[${label}] ${text.slice(0, 60)}`)}&body=${encodeURIComponent(body)}`;
+  const url = `https://github.com/vasileiostripolidis/suite-releases/issues/new?title=${encodeURIComponent(`[DOC · ${label}] ${text.slice(0, 60)}`)}&body=${encodeURIComponent(body)}`;
   await P.openUrl(url);
   $('#fbText').value = ''; toast('Άνοιξε η σελίδα αποστολής στον browser. Ευχαριστούμε!');
 }

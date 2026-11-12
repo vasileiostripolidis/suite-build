@@ -276,7 +276,7 @@ function openBackstage(start = 'home') {
     if (b.dataset.ptplDel) { e.stopPropagation(); await removeTemplate(b.dataset.ptplDel); return personalSection($('#bsPersonal')); }
     if (b.dataset.ptpl) { const t = await getTemplate(b.dataset.ptpl); if (!t || !(await F.confirmDiscard())) return; closeBackstage(); try { const { wb } = await F.parseFile(t.bytes, t.name + (t.macro ? '.xltm' : '.xltx')); S.file = null; replaceBook(wb, t.name + '1'); F.markClean(); } catch (err) { toast('Το πρότυπο δεν άνοιξε: ' + (err.message || err)); } return; }
     if (b.dataset.act === 'blank') { closeBackstage(); return commands.newBook(); }
-    if (b.dataset.act === 'issue') return openUrl('https://github.com/vasileiostripolidis/xls-releases/issues/new');
+    if (b.dataset.act === 'issue') return openUrl('https://github.com/vasileiostripolidis/suite-releases/issues/new?title=' + encodeURIComponent('[XLS] '));
     if (b.dataset.path) { if (!(await F.confirmDiscard())) return; closeBackstage(); return F.openPath(b.dataset.path); }
     if (b.dataset.act === 'browse') { closeBackstage(); return F.openDialog(); }
     if (b.dataset.act === 'macroSec') return commands.macroSecurity();

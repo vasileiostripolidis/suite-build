@@ -99,7 +99,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEYwREU2RUVGOTk2REY4NUIKUldSYitHMlo3MjdlOEdOMlByTVEzdFU3TmhVOGY0MEhJQnk4RmYrcS9IZm04NXRIeXZkSll2TnEK",
       "endpoints": [
-        "https://github.com/vasileiostripolidis/doc-releases/releases/latest/download/latest.json"
+        "https://github.com/vasileiostripolidis/suite-releases/releases/latest/download/doc.json"
       ],
       "windows": {
         "installMode": "passive"

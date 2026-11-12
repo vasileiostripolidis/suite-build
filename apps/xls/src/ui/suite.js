@@ -303,7 +303,7 @@ Object.assign(commands, {
   tellMe, claudePane: () => openClaude(), commentsPane: openComments, zoomDialog,
   toggleRibbon: () => setCollapsed(!document.body.classList.contains('ribbon-collapsed')),
   formatCellsFont: () => commands.formatCells('font'), formatCellsAlign: () => commands.formatCells('align'), formatCellsNumber: () => commands.formatCells('number'),
-  feedback: () => openUrl('https://github.com/vasileiostripolidis/xls-releases/issues/new'),
+  feedback: () => openUrl('https://github.com/vasileiostripolidis/suite-releases/issues/new?title=' + encodeURIComponent('[XLS] ')),
   setMode,
 });
 void key; void quoteSheet; void selectRange; void userName;
