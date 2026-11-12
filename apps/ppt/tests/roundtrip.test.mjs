@@ -2,11 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { newPresentation, newSlide, textFrom } from '../src/core/model.js';
 import { writePptx } from '../src/io/pptx-write.js';
 import { readPptx } from '../src/io/pptx-read.js';
 
-const here = new URL('.', import.meta.url).pathname;
+const fixture = (name) => fileURLToPath(new URL(`fixtures/${name}`, import.meta.url));
 
 test('νέα παρουσίαση: εγγραφή και ανάγνωση', () => {
   const p = newPresentation({ theme: 'facet' });
@@ -31,7 +32,7 @@ test('νέα παρουσίαση: εγγραφή και ανάγνωση', () =
 });
 
 test('αρχείο από άλλη εφαρμογή (python-pptx / πρότυπο PowerPoint)', () => {
-  const { pres, losses } = readPptx(fs.readFileSync(here + 'fixtures/pythonpptx.pptx'));
+  const { pres, losses } = readPptx(fs.readFileSync(fixture('pythonpptx.pptx')));
   assert.equal(pres.slides.length, 3);
   const [a, b, c] = pres.slides;
   const t = (s) => s.text.paras.map((q) => q.runs.map((r) => r.t).join('')).join('|');
