@@ -48,6 +48,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.any == 'true'
     strategy:
+      fail-fast: false
       matrix:
         app: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: windows-latest
@@ -79,7 +80,7 @@ jobs:
       - name: Υπογραφή (όπου δεν έγινε από το tauri build)
         run: |
           cd src-tauri/target/release/bundle/nsis
-          for f in *-setup.exe; do [ -f "$f.sig" ] || npx --prefix "$GITHUB_WORKSPACE/apps/${{ matrix.app }}" tauri signer sign -f "$GITHUB_WORKSPACE/apps/doc/.signing/updater-private-key.txt" -p "" "$f"; done
+          for f in *-setup.exe; do [ -f "$f.sig" ] || npx --prefix "$GITHUB_WORKSPACE/apps/${{ matrix.app }}" tauri signer sign -p "" "$f"; done  # το κλειδί από το TAURI_SIGNING_PRIVATE_KEY
           ls -la
       - uses: actions/upload-artifact@v4
         with:
