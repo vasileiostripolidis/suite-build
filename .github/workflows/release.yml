@@ -173,8 +173,11 @@ jobs:
           make_latest: true
       - name: Έλεγχος δημοσίευσης
         run: |
-          sleep 10
-          for f in doc.json xls.json Suite_Setup.exe Suite_Setup_Offline.exe; do curl -fsSIL -o /dev/null "https://github.com/$PUB/releases/latest/download/$f" && echo "ok $f" || { echo "ΛΕΙΠΕΙ $f"; exit 1; }; done
+          # η «τελευταία έκδοση» ενημερώνεται με μικρή καθυστέρηση
+          for f in doc.json xls.json Suite_Setup.exe Suite_Setup_Offline.exe; do
+            for i in $(seq 1 24); do curl -fsSIL -o /dev/null "https://github.com/$PUB/releases/latest/download/$f" && break; sleep 10; done
+            curl -fsSIL -o /dev/null "https://github.com/$PUB/releases/latest/download/$f" && echo "ok $f" || { echo "ΛΕΙΠΕΙ $f"; exit 1; }
+          done
           curl -fsSL "https://github.com/$PUB/releases/latest/download/doc.json" | jq -r .version
           curl -fsSL "https://github.com/$PUB/releases/latest/download/xls.json" | jq -r .version
       - name: Κατάργηση εκδόσεων της παλιάς μορφής (v1.0.x)
