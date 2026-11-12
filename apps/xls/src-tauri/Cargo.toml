@@ -1,6 +1,6 @@
 [package]
 name = "xls"
-version = "0.15.0"
+version = "1.23.0"
 description = "XLS — υπολογιστικό φύλλο χωρίς σύνδεση"
 edition = "2021"
 

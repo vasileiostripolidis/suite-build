@@ -167,6 +167,7 @@ export function init() {
     tableMenu: () => toggleMenu('#tablePicker'), symbolMenu: () => toggleMenu('#symbolMenu'),
     addRowBefore: () => rowsTracked(() => ch().addRowBefore().run()), addRowAfter: () => rowsTracked(() => ch().addRowAfter().run()),
     addColumnBefore: () => ch().addColumnBefore().run(), addColumnAfter: () => ch().addColumnAfter().run(),
+    deleteSelection: () => ch().deleteSelection().run(),
     deleteRow: () => (editor.storage.trackChanges.enabled ? trackRowChange(editor, 'del') : ch().deleteRow().run()), deleteColumn: () => ch().deleteColumn().run(), toggleHeaderRow: () => ch().toggleHeaderRow().run(),
     mergeCells: () => ch().mergeCells().run(), splitCell: () => ch().splitCell().run(), deleteTable: () => ch().deleteTable().run(),
     find: () => openFind(false), replace: () => openFind(true), closeFind,

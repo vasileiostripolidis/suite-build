@@ -1,5 +1,5 @@
 // Εντολές της κορδέλας και των μενού: διαφάνειες, σχήματα, κείμενο, σχεδίαση, μεταβάσεις, πίνακες, πρόχειρο.
-import { S, $, $$, emit, on, slide, selected, commands, toast, esc } from './state.js';
+import { S, $, $$, emit, on, slide, selected, commands, toast, esc, selectedSlides } from './state.js';
 import { uid, newSlide, phShape, layoutOf, textDefaults, levelDefaults, emptyPara, textFrom, plainText, applyTheme, resize, SIZES, THEMES, PALETTES, resolveColor, newPresentation, isEmptyText } from '../core/model.js';
 import { runStyle, bulletOf } from '../core/text.js';
 import { drawSlide, neededHeight } from '../core/render.js';
@@ -22,35 +22,58 @@ function insertSlideAfter(sl, at = S.cur + 1) { change('Νέα διαφάνει�
 function nextLayoutId() { const cur = slide(); const L = cur ? layoutOf(S.pres, cur) : null; if (!L || L.type === 'title') return (S.pres.layouts.find((l) => l.type === 'obj') || S.pres.layouts[0]).id; return L.id; }
 Object.assign(commands, {
   newSlide: (layoutId) => insertSlideAfter(newSlide(S.pres, typeof layoutId === 'string' ? layoutId : nextLayoutId())),
-  duplicateSlide: () => { const c = structuredClone(slide()); c.id = uid('sl'); for (const s of c.shapes) s.id = uid('sh'); insertSlideAfter(c); },
+  // οι εντολές διαφανειών εφαρμόζονται σε όλες τις επιλεγμένες (Ctrl/Shift στη λίστα), όπως στο PowerPoint
+  duplicateSlide: () => {
+    const sel = selectedSlides(); const last = S.pres.slides.indexOf(sel.at(-1));
+    const copies = sel.map((sl) => { const c = structuredClone(sl); c.id = uid('sl'); for (const x of c.shapes) x.id = uid('sh'); return c; });
+    change(sel.length > 1 ? 'Διπλότυπο διαφανειών' : 'Διπλότυπο διαφάνειας', () => { S.pres.slides.splice(last + 1, 0, ...copies); });
+    S.slideSel = copies.map((c) => c.id); goTo(last + 1, { keepSel: true });
+  },
   deleteSlide: () => {
     if (S.editing) endEdit(true);
-    change('Διαγραφή διαφάνειας', () => { S.pres.slides.splice(S.cur, 1); if (!S.pres.slides.length) S.pres.slides.push(newSlide(S.pres, (S.pres.layouts.find((l) => l.type === 'title') || S.pres.layouts[0]).id)); });
-    goTo(Math.min(S.cur, S.pres.slides.length - 1));
+    const ids = new Set(selectedSlides().map((s) => s.id)); const first = S.pres.slides.findIndex((s) => ids.has(s.id));
+    change(ids.size > 1 ? 'Διαγραφή διαφανειών' : 'Διαγραφή διαφάνειας', () => { S.pres.slides = S.pres.slides.filter((s) => !ids.has(s.id)); if (!S.pres.slides.length) S.pres.slides.push(newSlide(S.pres, (S.pres.layouts.find((l) => l.type === 'title') || S.pres.layouts[0]).id)); });
+    goTo(Math.min(first, S.pres.slides.length - 1));
   },
-  hideSlide: () => { const sl = slide(); change(sl.hidden ? 'Εμφάνιση διαφάνειας' : 'Απόκρυψη διαφάνειας', () => { sl.hidden = !sl.hidden || undefined; }); renderThumbs(true); },
-  moveSlide: (d) => commands.moveSlideTo(S.cur, Math.max(0, Math.min(S.pres.slides.length - 1, S.cur + d))),
+  hideSlide: () => { const sel = selectedSlides(); const hide = !slide().hidden; change(hide ? 'Απόκρυψη διαφάνειας' : 'Εμφάνιση διαφάνειας', () => { for (const sl of sel) sl.hidden = hide || undefined; }); renderThumbs(true); },
+  moveSlide: (d) => { const sel = selectedSlides(); const idx = sel.map((s) => S.pres.slides.indexOf(s)); const to = d < 0 ? Math.max(0, idx[0] - 1) : Math.min(S.pres.slides.length, idx.at(-1) + 2); commands.moveSlidesTo(to); },
   moveSlideTo: (f, t) => { if (f === t) return; change('Μετακίνηση διαφάνειας', () => { const [x] = S.pres.slides.splice(f, 1); S.pres.slides.splice(t, 0, x); }); goTo(t); },
-  copySlide: () => { S.slideClip = structuredClone(slide()); toast('Η διαφάνεια αντιγράφηκε.', 1500); },
+  /** Μετακίνηση των επιλεγμένων διαφανειών πριν από τη θέση «to» (δείκτης στην αρχική σειρά). */
+  moveSlidesTo: (to) => {
+    const sel = selectedSlides(); const ids = new Set(sel.map((s) => s.id)); const cur = slide().id;
+    const before = S.pres.slides.slice(0, to).filter((s) => !ids.has(s.id)).length;
+    const order = S.pres.slides.filter((s) => !ids.has(s.id)); order.splice(before, 0, ...sel);
+    if (order.every((s, i) => s === S.pres.slides[i])) return;
+    change(sel.length > 1 ? 'Μετακίνηση διαφανειών' : 'Μετακίνηση διαφάνειας', () => { S.pres.slides = order; });
+    S.slideSel = sel.length > 1 ? [...ids] : []; goTo(S.pres.slides.findIndex((s) => s.id === cur), { keepSel: sel.length > 1 });
+  },
+  copySlide: () => { const sel = selectedSlides(); S.slideClip = structuredClone(sel); toast(sel.length > 1 ? `Αντιγράφηκαν ${sel.length} διαφάνειες.` : 'Η διαφάνεια αντιγράφηκε.', 1500); },
   cutSlide: () => { commands.copySlide(); commands.deleteSlide(); },
-  pasteSlide: () => { if (!S.slideClip) return; const c = structuredClone(S.slideClip); c.id = uid('sl'); for (const s of c.shapes) s.id = uid('sh'); if (!S.pres.layouts.some((l) => l.id === c.layout)) c.layout = nextLayoutId(); insertSlideAfter(c); },
+  pasteSlide: () => {
+    if (!S.slideClip) return; const list = (Array.isArray(S.slideClip) ? S.slideClip : [S.slideClip]).map((sl) => { const c = structuredClone(sl); c.id = uid('sl'); for (const x of c.shapes) x.id = uid('sh'); if (!S.pres.layouts.some((l) => l.id === c.layout)) c.layout = nextLayoutId(); return c; });
+    const at = S.cur + 1; change('Επικόλληση διαφανειών', () => { S.pres.slides.splice(at, 0, ...list); }); S.slideSel = list.map((c) => c.id); goTo(at, { keepSel: true });
+  },
   layoutItems: () => S.pres.layouts.map((L) => ({ label: L.name, checked: slide()?.layout === L.id, fn: () => changeLayout(L.id) })),
   resetSlide: () => {
-    const sl = slide(); const L = layoutOf(S.pres, sl);
-    change('Επαναφορά διαφάνειας', () => {
+    const list = selectedSlides();
+    change('Επαναφορά διαφάνειας', () => { for (const sl of list) { const L = layoutOf(S.pres, sl);
       for (const lp of L.phs) {
         const s = sl.shapes.find((x) => x.ph && x.ph.type === lp.ph.type && (x.ph.idx || 0) === (lp.ph.idx || 0)) || sl.shapes.find((x) => x.ph && sameKind(x.ph.type, lp.ph.type) && !x._reset);
         if (s) { Object.assign(s, { x: lp.x, y: lp.y, w: lp.w, h: lp.h, rot: 0, fill: null, line: null, flipH: undefined, flipV: undefined }); s._reset = true; if (s.text) { s.text = { ...structuredClone(lp.text), paras: s.text.paras.map((p) => ({ runs: p.runs.map((r) => ({ t: r.t, br: r.br })), lvl: p.lvl })) }; } }
         else sl.shapes.push(phShape(lp));
       }
       for (const s of sl.shapes) delete s._reset;
-    });
+    } });
   },
 });
 const sameKind = (a, b) => a === b || (/title|ctrTitle/.test(a) && /title|ctrTitle/.test(b));
 export function changeLayout(id) {
-  const sl = slide(); const L = S.pres.layouts.find((l) => l.id === id); if (!L || sl.layout === id) return;
-  change('Αλλαγή διάταξης', () => {
+  const L = S.pres.layouts.find((l) => l.id === id); if (!L) return;
+  const list = selectedSlides().filter((x) => x.layout !== id); if (!list.length) return;
+  change('Αλλαγή διάταξης', () => { for (const sl of list) relayout(sl, L, id); });
+}
+function relayout(sl, L, id) {
+  {
     const olds = sl.shapes.filter((s) => s.ph); const used = new Set(); const out = sl.shapes.filter((s) => !s.ph);
     const pick = (lp) => { const cand = olds.filter((s) => !used.has(s) && (s.ph.type === lp.ph.type || sameKind(s.ph.type, lp.ph.type) || (lp.ph.type === 'body' && ['body', 'subTitle', 'obj'].includes(s.ph.type)) || (lp.ph.type === 'subTitle' && s.ph.type === 'body'))); return cand[0]; };
     const placed = [];
@@ -61,7 +84,7 @@ export function changeLayout(id) {
     }
     for (const s of olds) if (!used.has(s) && (s.kind !== 'sp' || !isEmptyText(s.text))) { delete s.ph; s.textbox = true; out.push(s); }
     sl.shapes = [...placed, ...out]; sl.layout = id;
-  });
+  }
 }
 /** Μικρογραφία διάταξης (για τις συλλογές). */
 function layoutCanvas(L, w = 120) {
@@ -81,6 +104,7 @@ registerMenu('layoutMenu', () => [{ header: S.pres.theme.name }, { el: () => lay
 const byId = (id) => slide().shapes.find((s) => s.id === id);
 Object.assign(commands, {
   selectAll: () => { if (isEditing()) return; select(slide().shapes.map((s) => s.id)); },
+  deleteAny: () => { if (isEditing()) { document.execCommand('delete'); return; } if (S.sel.length) commands.deleteSelection(); else commands.deleteSlide(); },
   deleteSelection: () => { if (!S.sel.length) return; change('Διαγραφή', () => { const sl = slide(); sl.shapes = sl.shapes.filter((s) => !S.sel.includes(s.id)); S.sel = []; }); emit('selection'); },
   duplicate: () => {
     const sel = selected(); if (!sel.length) return; const ids = [];
@@ -384,7 +408,7 @@ Object.assign(commands, {
     let fill = null;
     if (r.kind === 'solid') fill = r.c1; else if (r.kind === 'grad') fill = { grad: [r.c1, r.c2], ang: +r.ang || 90 };
     else if (r.kind === 'img') { const f = await F.pickImage(); if (!f) return; const { id } = await addImageFile(f); fill = { img: id }; }
-    change('Μορφοποίηση φόντου', () => { for (const s of r.all ? S.pres.slides : [sl]) { s.bg = fill || undefined; s.hideDecor = r.hide || undefined; } });
+    change('Μορφοποίηση φόντου', () => { for (const s of r.all ? S.pres.slides : selectedSlides()) { s.bg = fill || undefined; s.hideDecor = r.hide || undefined; } });
   },
 });
 registerMenu('slideSizeMenu', () => Object.entries(SIZES).map(([k, v]) => ({ label: v.label, checked: Math.abs(v.w - S.pres.size.w) < 1 && Math.abs(v.h - S.pres.size.h) < 1, fn: () => commands.slideSize(k) })));
@@ -398,18 +422,18 @@ export function renderTransitions() {
   const tr = slide()?.transition || {}; $('#transDur').value = tr.dur ?? 0.75; $('#advClick').checked = tr.advClick !== false; $('#advAfterOn').checked = tr.advAfter != null; $('#advAfter').value = tr.advAfter ?? 5;
 }
 Object.assign(commands, {
-  setTransition: (t) => { const sl = slide(); change('Μετάβαση', () => { sl.transition = t === 'none' ? (sl.transition?.advAfter != null ? { type: 'none', advAfter: sl.transition.advAfter } : null) : { dur: 0.75, ...(sl.transition || {}), type: t, dir: undefined }; }); renderTransitions(); if (t !== 'none') previewTransition(); },
+  setTransition: (t) => { const list = selectedSlides(); change('Μετάβαση', () => { for (const sl of list) sl.transition = t === 'none' ? (sl.transition?.advAfter != null ? { type: 'none', advAfter: sl.transition.advAfter } : null) : { dur: 0.75, ...(sl.transition || {}), type: t, dir: undefined }; }); renderTransitions(); if (t !== 'none') previewTransition(); },
   transitionToAll: () => { const tr = slide().transition; change('Εφαρμογή μετάβασης σε όλες', () => { for (const s of S.pres.slides) s.transition = tr ? structuredClone(tr) : null; }); toast('Η μετάβαση εφαρμόστηκε σε όλες τις διαφάνειες.', 1800); },
   previewTransition: () => previewTransition(),
 });
 registerMenu('transDirMenu', () => {
-  const t = slide()?.transition?.type; const set = (d) => () => { const sl = slide(); change('Επιλογές εφέ', () => { sl.transition = { ...sl.transition, dir: d }; }); previewTransition(); };
+  const t = slide()?.transition?.type; const set = (d) => () => { const list = selectedSlides(); change('Επιλογές εφέ', () => { for (const sl of list) if (sl.transition) sl.transition = { ...sl.transition, dir: d }; }); previewTransition(); };
   if (t === 'split') return [{ label: 'Κατακόρυφα', fn: set('vert') }, { label: 'Οριζόντια', fn: set('horz') }];
   if (['push', 'wipe', 'cover', 'pull'].includes(t)) return [['u', 'Από κάτω', 'arrow-up'], ['l', 'Από δεξιά', 'arrow-left'], ['d', 'Από επάνω', 'arrow-down'], ['r', 'Από αριστερά', 'arrow-right']].map(([d, l, i]) => ({ label: l, icon: i, fn: set(t === 'wipe' ? { u: 'u', l: 'l', d: 'd', r: 'r' }[d] : d) }));
   return [{ label: 'Δεν υπάρχουν επιλογές για αυτή τη μετάβαση', disabled: true }];
 });
 function wireTransitionInputs() {
-  const upd = (fn) => { const sl = slide(); if (!sl) return; change('Χρονισμός', () => { sl.transition = { type: 'none', ...(sl.transition || {}) }; fn(sl.transition); }, { key: 'timing' }); };
+  const upd = (fn) => { const list = selectedSlides(); if (!list.length) return; change('Χρονισμός', () => { for (const sl of list) { sl.transition = { type: 'none', ...(sl.transition || {}) }; fn(sl.transition); } }, { key: 'timing' }); };
   $('#transDur').addEventListener('change', (e) => upd((t) => { t.dur = Math.max(0.1, Math.min(10, +e.target.value || 0.75)); }));
   $('#advClick').addEventListener('change', (e) => upd((t) => { t.advClick = e.target.checked ? undefined : false; }));
   const after = () => upd((t) => { t.advAfter = $('#advAfterOn').checked ? Math.max(0, +$('#advAfter').value || 0) : undefined; });

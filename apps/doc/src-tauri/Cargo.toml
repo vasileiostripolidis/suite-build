@@ -1,6 +1,6 @@
 [package]
 name = "doc"
-version = "1.22.0"
+version = "1.23.0"
 description = "DOC — ελαφρύς επεξεργαστής κειμένου"
 edition = "2021"
 

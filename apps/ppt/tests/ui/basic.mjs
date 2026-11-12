@@ -9,7 +9,7 @@ const res = []; const ok = (n, c, x = '') => res.push(`${c ? '✅' : '❌'} ${n}
 await p.goto('http://localhost:4177/'); await wait(1200);
 await p.evaluate(() => indexedDB.deleteDatabase('ppt-recovery')); await p.reload(); await wait(1200);
 const box = async (sel) => p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }, sel);
-const st = await box('#slideCanvas');
+let st = await box('#slideCanvas');
 // κλικ στον τίτλο και πληκτρολόγηση
 await p.mouse.click(st.x + st.w / 2, st.y + st.h * 0.4); await wait(200);
 await p.keyboard.type('Ετήσια αναφορά 2026'); await wait(300);
@@ -42,8 +42,9 @@ const shp = await p.evaluate(() => window.__ppt.S.pres.slides[1].shapes.at(-1));
 ok('σχεδίαση σχήματος', shp.geom === 'roundRect' && shp.w > 150, `${shp.geom} ${Math.round(shp.w)}x${Math.round(shp.h)}`);
 await p.keyboard.press('F2'); await p.keyboard.type('Κείμενο σε σχήμα'); await wait(300); 
 ok('πληκτρολόγηση σε επιλεγμένο σχήμα', await p.evaluate(() => window.__ppt.S.pres.slides[1].shapes.at(-1).text.paras[0].runs[0].t === 'Κείμενο σε σχήμα'));
-// μετακίνηση με σύρσιμο
-const before = shp.x;
+// μετακίνηση με σύρσιμο (πρώτα έξοδος από την επεξεργασία κειμένου)
+await p.keyboard.press('Escape'); await wait(200);
+const before = await p.evaluate(() => window.__ppt.S.pres.slides[1].shapes.at(-1).x); Object.assign(st, await box('#slideCanvas'));
 await p.mouse.move(st.x + st.w * 0.7, st.y + st.h * 0.65); await p.mouse.down(); await p.mouse.move(st.x + st.w * 0.6, st.y + st.h * 0.65, { steps: 6 }); await p.mouse.up(); await wait(200);
 const after = await p.evaluate(() => window.__ppt.S.pres.slides[1].shapes.at(-1).x);
 ok('μετακίνηση με σύρσιμο', after < before - 50, `${Math.round(before)}→${Math.round(after)}`);

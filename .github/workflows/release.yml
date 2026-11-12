@@ -13,8 +13,8 @@ on:
   workflow_dispatch:
     inputs:
       apps:
-        description: 'Εφαρμογές προς χτίσιμο: π.χ. doc, xls, ppt, doc,xls,ppt ή none (μόνο Suite_Setup)'
-        default: 'none'
+        description: 'Εφαρμογές προς χτίσιμο: κανονικά όλες (doc,xls,ppt), αφού η σουίτα έχει κοινή έκδοση· none = μόνο Suite_Setup'
+        default: 'doc,xls,ppt'
 
 permissions:
   contents: read
@@ -33,6 +33,13 @@ jobs:
       matrix: ${{ steps.m.outputs.matrix }}
       any: ${{ steps.m.outputs.any }}
     steps:
+      - uses: actions/checkout@v4
+      # κοινή έκδοση: όλες οι εφαρμογές πρέπει να έχουν τον ίδιο αριθμό (scripts/set-version.mjs)
+      - name: Ίδια έκδοση σε όλες τις εφαρμογές
+        run: |
+          V=$(for a in apps/*/package.json; do jq -r .version "$a"; done | sort -u)
+          [ "$(echo "$V" | wc -l)" = 1 ] || { echo "::error::Διαφορετικές εκδόσεις: $V — τρέξτε node scripts/set-version.mjs X.Y.Z"; exit 1; }
+          echo "Suite $V"
       - id: m
         run: |
           A=$(echo "${{ inputs.apps }}" | tr 'A-Z' 'a-z' | tr -d ' ')

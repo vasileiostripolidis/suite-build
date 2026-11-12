@@ -15,6 +15,7 @@ import * as F from './ui/files.js';
 import { openBackstage, closeBackstage, backstageOpen } from './ui/backstage.js';
 import { scheduleUpdates } from './ui/updates.js';
 import { isLine } from '../../../shared/draw/shapes.js';
+import { initRibbonFit } from '../../../shared/js/ribbonfit.js';
 
 /* ---------- παρουσίαση ---------- */
 function load(pres, title = 'Παρουσίαση1') {
@@ -159,6 +160,7 @@ async function boot() {
   applyDark(localStorage.getItem('ppt.theme') === 'dark');
   icons(document.body);
   initStage(); initThumbs();
+  initRibbonFit({ ribbon: '#ribbon', activePanel: () => [...document.querySelectorAll('#ribbon .panel')].find((p) => !p.hidden) });
   on('slide', refreshStatus);
   F.initFiles({ load, title: refreshTitle, rename: (n) => { $('#docName').textContent = n; refreshTitle(); }, insertImage: (f) => dropImage(f), show: () => commands.showFromStart(), beforeSave: () => { if (isEditing()) endEdit(true); } });
   const saved = await loadSaved();

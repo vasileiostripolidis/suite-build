@@ -23,9 +23,9 @@ export async function updateSiblings(list) {
 
 const join = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} και ${a[a.length - 1]}`);
 
-/** «το XLS (0.14.1 → 0.14.2)» / «το XLS και το PPT» για τα μηνύματα. */
-export function siblingsText(list, versions = true) {
-  return join(list.map((s) => `το ${s.name}${versions ? ` (${s.installed} → ${s.latest})` : ''}`));
+/** «το XLS και το PPT» για τα μηνύματα (η σουίτα έχει έναν κοινό αριθμό έκδοσης, οπότε δεν εμφανίζεται ανά εφαρμογή). */
+export function siblingsText(list) {
+  return join(list.map((s) => `το ${s.name}`));
 }
 
 /** Σημείωση για όσες είναι ανοιχτές τώρα. */

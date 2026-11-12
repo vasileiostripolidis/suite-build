@@ -64,10 +64,10 @@ export async function checkForUpdates(ui, manual = false) {
     const sibs = await outdatedSiblings();
     if (!sibs.length) { if (manual) ui.notify('Έχεις την πιο πρόσφατη έκδοση ✓ (και οι άλλες εφαρμογές της σουίτας είναι ενημερωμένες)'); return; }
     const go = async () => {
-      ui.status(`Λήψη ενημέρωσης για ${siblingsText(sibs, false)}…`);
+      ui.status(`Λήψη ενημέρωσης για ${siblingsText(sibs)}…`);
       const r = await updateSiblings(sibs); ui.status('');
       if (r.ok.length) ui.notify(`Ενημερώνεται ${siblingsText(sibs)}. ${runningNote(sibs) || 'Θα είναι έτοιμο σε λίγα δευτερόλεπτα.'}`);
-      else ui.notify(`Η ενημέρωση για ${siblingsText(sibs, false)} απέτυχε. Δοκίμασε ξανά αργότερα.`, null, true);
+      else ui.notify(`Η ενημέρωση για ${siblingsText(sibs)} απέτυχε. Δοκίμασε ξανά αργότερα.`, null, true);
     };
     if (manual || s.auto) {
       if (manual) ui.notify(`Το DOC είναι ενημερωμένο ✓. Υπάρχει νέα έκδοση για ${siblingsText(sibs)}.`, [
@@ -79,7 +79,7 @@ export async function checkForUpdates(ui, manual = false) {
     return;
   }
   const download = async () => {
-    ui.status(`Λήψη έκδοσης ${update.version}…`);
+    ui.status(`Λήψη έκδοσης Suite ${update.version}…`);
     const sibsP = outdatedSiblings(); // παράλληλα: ποιες άλλες εφαρμογές της σουίτας θέλουν ενημέρωση
     let total = 0; let got = 0;
     await update.download((ev) => {
@@ -87,16 +87,16 @@ export async function checkForUpdates(ui, manual = false) {
       if (ev.event === 'Progress') { got += ev.data.chunkLength; if (total) ui.status(`Λήψη ενημέρωσης ${Math.round((got / total) * 100)}%`); }
     });
     pending = update;
-    ui.status(`Έκδοση ${update.version} έτοιμη — κάνε κλικ για επανεκκίνηση`, installNow);
+    ui.status(`Suite ${update.version} έτοιμη — κάνε κλικ για επανεκκίνηση`, installNow);
     const sibs = await sibsP;
     let also = '';
     if (sibs.length) {
-      ui.status(`Λήψη ενημέρωσης για ${siblingsText(sibs, false)}…`);
+      ui.status(`Λήψη ενημέρωσης για ${siblingsText(sibs)}…`);
       const r = await updateSiblings(sibs);
       if (r.ok.length) also = ` Μαζί ενημερώνεται και ${siblingsText(sibs)}. ${runningNote(sibs)}`;
-      ui.status(`Έκδοση ${update.version} έτοιμη — κάνε κλικ για επανεκκίνηση`, installNow);
+      ui.status(`Suite ${update.version} έτοιμη — κάνε κλικ για επανεκκίνηση`, installNow);
     }
-    ui.notify(`Η έκδοση ${update.version} του DOC κατέβηκε και θα εγκατασταθεί όταν κλείσεις το DOC.${also}`, [
+    ui.notify(`Η έκδοση Suite ${update.version} κατέβηκε και θα εγκατασταθεί όταν κλείσεις το DOC.${also}`, [
       { label: 'Επανεκκίνηση τώρα', primary: true, run: installNow },
       { label: 'Αργότερα' },
     ]);
@@ -108,7 +108,7 @@ export async function checkForUpdates(ui, manual = false) {
   if (s.auto) {
     download().catch((e) => { console.warn(e); ui.status(''); });
   } else {
-    ui.notify(`Νέα έκδοση ${update.version} διαθέσιμη.`, [
+    ui.notify(`Νέα έκδοση Suite ${update.version} διαθέσιμη.`, [
       { label: 'Λήψη & εγκατάσταση', primary: true, run: () => download() },
       { label: 'Αργότερα' },
     ]);

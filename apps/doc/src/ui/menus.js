@@ -18,7 +18,7 @@ import { setMode } from './review.js';
 export function init() {
   /* ---------- Μενού κορδέλας ---------- */
   Object.assign(commands, {
-    ulMenu: () => toggleMenu('#ulMenu'), findMenu: () => toggleMenu('#findMenu'), selectMenu: () => toggleMenu('#selectMenu'), stylesMoreMenu: () => toggleMenu('#stylesMoreMenu'), fxMenu: () => toggleMenu('#fxMenu'), bulletMenu: () => toggleMenu('#bulletMenu'),
+    ulMenu: () => toggleMenu('#ulMenu'), findMenu: () => toggleMenu('#findMenu'), homeDeleteMenu: () => toggleMenu('#homeDeleteMenu'), selectMenu: () => toggleMenu('#selectMenu'), stylesMoreMenu: () => toggleMenu('#stylesMoreMenu'), fxMenu: () => toggleMenu('#fxMenu'), bulletMenu: () => toggleMenu('#bulletMenu'),
     numberMenu: () => toggleMenu('#numberMenu'), shadeMenu: () => toggleMenu('#shadeMenu'), borderMenu: () => toggleMenu('#borderMenu'),
     coverMenu: () => toggleMenu('#coverMenu'), shapesMenu: () => toggleMenu('#shapesMenu'), iconsMenu: () => toggleMenu('#iconsMenu'),
     textBoxMenu: () => toggleMenu('#textBoxMenu'), wordArtMenu: () => toggleMenu('#wordArtMenu'), equationMenu: () => toggleMenu('#equationMenu'),

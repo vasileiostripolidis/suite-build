@@ -94,7 +94,7 @@ export function borders(kind, line = BORDER_THIN) {
 let clipSeq = 0; let internal = null;
 /** Δεδομένα της επιλογής για αντιγραφή (μόνο μία περιοχή, όπως στο Excel). */
 function grab() {
-  if (S.sel.ranges.length > 1) { toast('Η εντολή δεν μπορεί να χρησιμοποιηθεί σε πολλαπλές επιλογές.'); return null; }
+  if (S.sel.ranges.length > 1) return grabMulti();
   let g = { ...lastRange() }; const u = sheet().usedRange();
   if (isFullCols(g) || isFullRows(g)) { if (!u) return null; g = { r1: g.r1, c1: g.c1, r2: Math.min(g.r2, u.r2), c2: Math.min(g.c2, u.c2) }; }
   if ((g.r2 - g.r1 + 1) * (g.c2 - g.c1 + 1) > 2_000_000) { toast('Η περιοχή είναι πολύ μεγάλη για αντιγραφή.'); return null; }
@@ -103,24 +103,42 @@ function grab() {
   const merges = sh.merges.filter(inside).map((m) => ({ ...m }));
   // κανόνες μορφοποίησης υπό όρους που αγγίζουν την περιοχή (αντιγράφονται μαζί με τη μορφή, όπως στο Excel)
   const cf = []; for (const rule of sh.cf) { const parts = rule.ranges.map((x) => ({ r1: Math.max(x.r1, g.r1), c1: Math.max(x.c1, g.c1), r2: Math.min(x.r2, g.r2), c2: Math.min(x.c2, g.c2) })).filter((x) => x.r1 <= x.r2 && x.c1 <= x.c2); if (parts.length) cf.push({ rule: JSON.parse(JSON.stringify(rule)), parts }); }
-  return { g, cells, merges, cf };
+  return { g, cells, merges, cf, coords: Array.from({ length: g.r2 - g.r1 + 1 }, (_, i) => Array.from({ length: g.c2 - g.c1 + 1 }, (_, j) => [g.r1 + i, g.c1 + j])) };
 }
-function textOf(g) {
+/**
+ * Πολλαπλή επιλογή (Ctrl): όπως στο Excel, αντιγράφεται όταν οι περιοχές έχουν τις ίδιες γραμμές (ενώνονται οι στήλες)
+ * ή τις ίδιες στήλες (ενώνονται οι γραμμές). Στην επικόλληση μπαίνουν συνεχόμενα.
+ */
+function grabMulti() {
+  const rs = S.sel.ranges.map((x) => ({ ...x })); const u = sheet().usedRange() || { r2: 0, c2: 0 };
+  for (const g of rs) { if (isFullCols(g)) g.r2 = Math.min(g.r2, u.r2); if (isFullRows(g)) g.c2 = Math.min(g.c2, u.c2); }
+  const sameRows = rs.every((g) => g.r1 === rs[0].r1 && g.r2 === rs[0].r2); const sameCols = rs.every((g) => g.c1 === rs[0].c1 && g.c2 === rs[0].c2);
+  if (!sameRows && !sameCols) { toast('Αυτή η ενέργεια δεν λειτουργεί σε πολλαπλές επιλογές με διαφορετικές γραμμές και στήλες.'); return null; }
+  let rows; let cols;
+  if (sameRows) { rows = []; for (let r = rs[0].r1; r <= rs[0].r2; r++) rows.push(r); cols = [...new Set(rs.sort((a, b) => a.c1 - b.c1).flatMap((g) => Array.from({ length: g.c2 - g.c1 + 1 }, (_, i) => g.c1 + i)))]; }
+  else { cols = []; for (let c = rs[0].c1; c <= rs[0].c2; c++) cols.push(c); rows = [...new Set(rs.sort((a, b) => a.r1 - b.r1).flatMap((g) => Array.from({ length: g.r2 - g.r1 + 1 }, (_, i) => g.r1 + i)))]; }
+  if (rows.length * cols.length > 2_000_000) { toast('Η περιοχή είναι πολύ μεγάλη για αντιγραφή.'); return null; }
+  const coords = rows.map((r) => cols.map((c) => [r, c]));
+  const cells = coords.map((row) => row.map(([r, c]) => cellData(S.si, r, c)));
+  const last = lastRange(); return { g: { ...last }, cells, merges: [], cf: [], coords, multi: true };
+}
+function textOf(coords) {
   const sh = sheet(); const lines = [];
-  for (let r = g.r1; r <= g.r2; r++) { const row = []; for (let c = g.c1; c <= g.c2; c++) { const v = S.wb.getValue(S.si, r, c); const st = styleAt(S.wb, sh, r, c); let t = v == null ? '' : displayText(v, st, 1e6, cssFont(st)).text; if (/[\t\n"]/.test(t)) t = '"' + t.replace(/"/g, '""') + '"'; row.push(t); } lines.push(row.join('\t')); }
+  for (const cr of coords) { const row = []; for (const [r, c] of cr) { const v = S.wb.getValue(S.si, r, c); const st = styleAt(S.wb, sh, r, c); let t = v == null ? '' : displayText(v, st, 1e6, cssFont(st)).text; if (/[\t\n"]/.test(t)) t = '"' + t.replace(/"/g, '""') + '"'; row.push(t); } lines.push(row.join('\t')); }
   return lines.join('\r\n') + '\r\n';
 }
-function htmlOf(g, id) {
+function htmlOf(coords, id) {
   const sh = sheet(); const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   let h = `<table data-xls-clip="${id}" style="border-collapse:collapse">`;
-  for (let r = g.r1; r <= g.r2; r++) { h += '<tr>'; for (let c = g.c1; c <= g.c2; c++) { const v = S.wb.getValue(S.si, r, c); const st = styleAt(S.wb, sh, r, c); const t = v == null ? '' : displayText(v, st, 1e6, cssFont(st)).text; const css = [st.font?.b ? 'font-weight:bold' : '', st.font?.i ? 'font-style:italic' : '', st.font?.color ? `color:${st.font.color}` : '', st.fill?.color ? `background:${st.fill.color}` : '', typeof v === 'number' ? 'text-align:right' : ''].filter(Boolean).join(';'); h += `<td${css ? ` style="${css}"` : ''}>${esc(t)}</td>`; } h += '</tr>'; }
+  for (const cr of coords) { h += '<tr>'; for (const [r, c] of cr) { const v = S.wb.getValue(S.si, r, c); const st = styleAt(S.wb, sh, r, c); const t = v == null ? '' : displayText(v, st, 1e6, cssFont(st)).text; const css = [st.font?.b ? 'font-weight:bold' : '', st.font?.i ? 'font-style:italic' : '', st.font?.color ? `color:${st.font.color}` : '', st.fill?.color ? `background:${st.fill.color}` : '', typeof v === 'number' ? 'text-align:right' : ''].filter(Boolean).join(';'); h += `<td${css ? ` style="${css}"` : ''}>${esc(t)}</td>`; } h += '</tr>'; }
   return h + '</table>';
 }
 /** Χειριστής του συμβάντος copy/cut (από το πληκτρολόγιο ή το μενού). */
 export function onCopy(e, cut = false) {
+  if (cut && S.sel.ranges.length > 1) { e?.preventDefault?.(); toast('Η αποκοπή δεν λειτουργεί σε πολλαπλές επιλογές (όπως και στο Excel). Χρησιμοποιήστε αντιγραφή.'); return; }
   const d = grab(); if (!d) return;
   const id = `${Date.now()}-${++clipSeq}`; internal = { id, si: S.si, ...d, cut };
-  const text = textOf(d.g); const html = htmlOf(d.g, id);
+  const text = textOf(d.coords); const html = htmlOf(d.coords, id);
   if (e?.clipboardData) { e.preventDefault(); e.clipboardData.setData('text/plain', text); e.clipboardData.setData('text/html', html); }
   else if (navigator.clipboard?.write) navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([text], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) })]).catch(() => navigator.clipboard.writeText(text));
   S.copy = { si: S.si, ...d.g, cut }; render();
@@ -165,9 +183,10 @@ function pasteInternal(clip, mode) {
   S.doc.change('Επικόλληση', () => {
     for (let a = 0; a < reps[0]; a++) for (let b = 0; b < reps[1]; b++) for (let i = 0; i < H; i++) for (let j = 0; j < W; j++) {
       const d = clip.cells[i][j]; const r = dst.r1 + a * h + (tr ? j : i); const c = dst.c1 + b * w + (tr ? i : j); if (r >= MAX_ROWS || c >= MAX_COLS) continue;
-      const dr = r - (clip.g.r1 + i); const dc = c - (clip.g.c1 + j);
+      const [sr, sc] = clip.coords ? clip.coords[i][j] : [clip.g.r1 + i, clip.g.c1 + j]; // θέση της πηγής (και στην πολλαπλή επιλογή)
+      const dr = r - sr; const dc = c - sc;
       if (mode === 'formats') { S.doc.styleCell(si, r, c, d?.s || 0); continue; }
-      if (mode === 'values') { const v = S.wb.getValue(clip.si, clip.g.r1 + i, clip.g.c1 + j); const cur = cellData(si, r, c); S.doc.put(si, r, c, v == null && !cur?.s ? null : { v: v && typeof v === 'object' && !v.code ? null : v, s: cur?.s }); continue; }
+      if (mode === 'values') { const v = S.wb.getValue(clip.si, sr, sc); const cur = cellData(si, r, c); S.doc.put(si, r, c, v == null && !cur?.s ? null : { v: v && typeof v === 'object' && !v.code ? null : v, s: cur?.s }); continue; }
       if (!d) { S.doc.put(si, r, c, null); continue; }
       const nd = { ...d }; if (nd.f != null) nd.f = offsetRefs(nd.f, dr, dc);
       if (mode === 'formulas') nd.s = cellData(si, r, c)?.s;
@@ -231,59 +250,78 @@ export function clear(what = 'contents') {
 }
 
 /* ======================= Γραμμές / στήλες ======================= */
+/**
+ * Διαστήματα γραμμών ή στηλών που καλύπτει η επιλογή (όλες οι περιοχές, και οι μη συνεχόμενες με Ctrl),
+ * ενωμένα και ταξινομημένα: [[a, b], …].
+ */
+export function selSpans(axis) {
+  const iv = S.sel.ranges.map((g) => (axis === 'row' ? [g.r1, g.r2] : [g.c1, g.c2])).sort((x, y) => x[0] - y[0]);
+  const out = []; for (const [a, b] of iv) { const L = out.at(-1); if (L && a <= L[1] + 1) L[1] = Math.max(L[1], b); else out.push([a, b]); }
+  return out;
+}
 export function insertRowsCols(axis, where = 'sel') {
   if (denied(axis === 'row' ? 'insertRows' : 'insertColumns')) return;
-  const g = lastRange(); const si = S.si;
-  const at = axis === 'row' ? g.r1 : g.c1; const n = axis === 'row' ? g.r2 - g.r1 + 1 : g.c2 - g.c1 + 1;
-  const real = Math.min(n, axis === 'row' ? 10000 : 1000);
-  S.doc.structural(axis === 'row' ? 'Εισαγωγή γραμμών' : 'Εισαγωγή στηλών', () => { if (axis === 'row') S.wb.insertRows(si, at, real); else S.wb.insertCols(si, at, real); }, snapSel());
+  const si = S.si; const spans = selSpans(axis); const cap = axis === 'row' ? 10000 : 1000;
+  // όπως στο Excel: εισαγωγή πριν από κάθε περιοχή της επιλογής (από το τέλος προς την αρχή, ώστε να μη μετακινούνται οι θέσεις)
+  S.doc.structural(axis === 'row' ? 'Εισαγωγή γραμμών' : 'Εισαγωγή στηλών', () => {
+    for (const [a, b] of [...spans].reverse()) { const n = Math.min(b - a + 1, cap); if (axis === 'row') S.wb.insertRows(si, a, n); else S.wb.insertCols(si, a, n); }
+  }, snapSel());
   invalidateGeom(); void where; done();
 }
 export function deleteRowsCols(axis) {
   if (denied(axis === 'row' ? 'deleteRows' : 'deleteColumns')) return;
-  const g = lastRange(); const si = S.si; const at = axis === 'row' ? g.r1 : g.c1; const n = axis === 'row' ? g.r2 - g.r1 + 1 : g.c2 - g.c1 + 1;
-  S.doc.structural(axis === 'row' ? 'Διαγραφή γραμμών' : 'Διαγραφή στηλών', () => { if (axis === 'row') S.wb.deleteRows(si, at, n); else S.wb.deleteCols(si, at, n); }, snapSel());
-  invalidateGeom(); selectCell(S.sel.r, S.sel.c); done();
+  const si = S.si; const spans = selSpans(axis);
+  S.doc.structural(axis === 'row' ? 'Διαγραφή γραμμών' : 'Διαγραφή στηλών', () => {
+    for (const [a, b] of [...spans].reverse()) { if (axis === 'row') S.wb.deleteRows(si, a, b - a + 1); else S.wb.deleteCols(si, a, b - a + 1); }
+  }, snapSel());
+  invalidateGeom();
+  const first = spans[0][0]; if (axis === 'row') selectCell(Math.min(first, MAX_ROWS - 1), S.sel.c); else selectCell(S.sel.r, Math.min(first, MAX_COLS - 1));
+  done();
 }
-/** Εισαγωγή/διαγραφή κελιών με μετακίνηση (shift: 'down' | 'right' | 'up' | 'left'). */
+/** Εισαγωγή/διαγραφή κελιών με μετακίνηση (shift: 'down' | 'right' | 'up' | 'left'), για κάθε περιοχή της επιλογής. */
 export function shiftCells(shift) {
   if (isProtected() && (toast('Δεν επιτρέπεται η εισαγωγή ή διαγραφή κελιών σε προστατευμένο φύλλο.'), true)) return;
-  const g = lastRange(); const si = S.si; const sh = sheet(); const name = sh.name;
+  const vertical = shift === 'down' || shift === 'up'; const ins = shift === 'down' || shift === 'right';
+  const list = S.sel.ranges.map((g) => ({ ...g }));
+  // περιοχές που επικαλύπτονται δεν γίνεται να μετακινηθούν μαζί (όπως και στο Excel)
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i]; const b = list[j]; if (!(a.r2 < b.r1 || b.r2 < a.r1 || a.c2 < b.c1 || b.c2 < a.c1)) { toast('Η εντολή δεν μπορεί να χρησιμοποιηθεί σε επικαλυπτόμενες επιλογές.'); return; } }
+  // από το τέλος προς την αρχή: οι μετακινήσεις μιας περιοχής δεν επηρεάζουν όσες απομένουν
+  list.sort((a, b) => (vertical ? b.r1 - a.r1 || b.c1 - a.c1 : b.c1 - a.c1 || b.r1 - a.r1));
+  S.doc.structural(ins ? 'Εισαγωγή κελιών' : 'Διαγραφή κελιών', () => { S.wb.transact(() => { for (const g of list) shiftOne(g, shift); }); }, snapSel());
+  done();
+}
+function shiftOne(g, shift) {
+  const si = S.si; const sh = sheet(); const name = sh.name;
   const H = g.r2 - g.r1 + 1; const Wd = g.c2 - g.c1 + 1;
   const vertical = shift === 'down' || shift === 'up'; const ins = shift === 'down' || shift === 'right';
   // το μπλοκ που μετακινείται: από την επιλογή (ή μετά από αυτήν) έως το τέλος των δεδομένων
   const u = sh.usedRange() || { r2: g.r2, c2: g.c2 };
   const blk = vertical ? { r1: ins ? g.r1 : g.r2 + 1, c1: g.c1, r2: Math.max(u.r2, g.r2), c2: g.c2 } : { r1: g.r1, c1: ins ? g.c1 : g.c2 + 1, r2: g.r2, c2: Math.max(u.c2, g.c2) };
   const dr = vertical ? (ins ? H : -H) : 0; const dc = vertical ? 0 : (ins ? Wd : -Wd);
-  S.doc.structural(ins ? 'Εισαγωγή κελιών' : 'Διαγραφή κελιών', () => {
-    S.wb.transact(() => {
-      const moved = []; for (const [k, cell] of sh.cells) { const r = keyRow(k); const c = keyCol(k); if (r >= blk.r1 && r <= blk.r2 && c >= blk.c1 && c <= blk.c2) moved.push([r, c, { v: cell.v, f: cell.f, s: cell.s, q: cell.q }]); }
-      if (!ins) for (let r = g.r1; r <= g.r2; r++) for (let c = g.c1; c <= g.c2; c++) S.wb.setCell(si, r, c, { v: null, f: null, s: 0 });
-      for (const [r, c] of moved) S.wb.setCell(si, r, c, { v: null, f: null, s: 0 });
-      for (const [r, c, d] of moved) { const nr = r + dr; const nc = c + dc; if (nr < 0 || nc < 0 || nr >= MAX_ROWS || nc >= MAX_COLS) continue; S.wb.setCell(si, nr, nc, { v: d.f != null ? null : d.v, f: d.f, s: d.s || 0, textPrefix: d.q }); }
-      // αναφορές προς το μπλοκ ακολουθούν· αναφορές στα διαγραμμένα κελιά γίνονται #REF!
-      S.wb.rewriteFormulas((f, own) => moveRefs(f, { ownSheet: own, sheet: name, ...blk, dr, dc }));
-    });
-  }, snapSel());
-  done();
+  const moved = []; for (const [k, cell] of sh.cells) { const r = keyRow(k); const c = keyCol(k); if (r >= blk.r1 && r <= blk.r2 && c >= blk.c1 && c <= blk.c2) moved.push([r, c, { v: cell.v, f: cell.f, s: cell.s, q: cell.q }]); }
+  if (!ins) for (let r = g.r1; r <= g.r2; r++) for (let c = g.c1; c <= g.c2; c++) S.wb.setCell(si, r, c, { v: null, f: null, s: 0 });
+  for (const [r, c] of moved) S.wb.setCell(si, r, c, { v: null, f: null, s: 0 });
+  for (const [r, c, d] of moved) { const nr = r + dr; const nc = c + dc; if (nr < 0 || nc < 0 || nr >= MAX_ROWS || nc >= MAX_COLS) continue; S.wb.setCell(si, nr, nc, { v: d.f != null ? null : d.v, f: d.f, s: d.s || 0, textPrefix: d.q }); }
+  // αναφορές προς το μπλοκ ακολουθούν· αναφορές στα διαγραμμένα κελιά γίνονται #REF!
+  S.wb.rewriteFormulas((f, own) => moveRefs(f, { ownSheet: own, sheet: name, ...blk, dr, dc }));
 }
 /** Ύψος γραμμών / πλάτος στηλών της επιλογής (px). */
 export function setSize(axis, px) {
   if (denied(axis === 'row' ? 'formatRows' : 'formatColumns')) return;
-  const si = S.si; const g = lastRange();
-  S.doc.change(axis === 'row' ? 'Ύψος γραμμής' : 'Πλάτος στήλης', () => { const [a, b] = axis === 'row' ? [g.r1, g.r2] : [g.c1, g.c2]; for (let i = a; i <= Math.min(b, a + 20000); i++) S.doc.setLine(si, axis, i, axis === 'row' ? { h: Math.round(px), hidden: null } : { w: Math.round(px), hidden: null }); });
+  const si = S.si; const spans = selSpans(axis);
+  S.doc.change(axis === 'row' ? 'Ύψος γραμμής' : 'Πλάτος στήλης', () => { for (const [a, b] of spans) for (let i = a; i <= Math.min(b, a + 20000); i++) S.doc.setLine(si, axis, i, axis === 'row' ? { h: Math.round(px), hidden: null } : { w: Math.round(px), hidden: null }); });
   invalidateGeom(); done();
 }
 export function hideLines(axis, hide = true) {
   if (denied(axis === 'row' ? 'formatRows' : 'formatColumns')) return;
-  const si = S.si; const g = lastRange(); const [a, b] = axis === 'row' ? [g.r1, g.r2] : [g.c1, g.c2];
-  S.doc.change(hide ? 'Απόκρυψη' : 'Επανεμφάνιση', () => { for (let i = Math.max(0, hide ? a : a - 1); i <= Math.min(b + (hide ? 0 : 1), a + 20000); i++) { if (!hide && !(axis === 'row' ? sheet().rows : sheet().cols).get(i)?.hidden) continue; S.doc.setLine(si, axis, i, { hidden: hide || null }); } });
+  const si = S.si; const spans = selSpans(axis);
+  S.doc.change(hide ? 'Απόκρυψη' : 'Επανεμφάνιση', () => { for (const [a, b] of spans) for (let i = Math.max(0, hide ? a : a - 1); i <= Math.min(b + (hide ? 0 : 1), a + 20000); i++) { if (!hide && !(axis === 'row' ? sheet().rows : sheet().cols).get(i)?.hidden) continue; S.doc.setLine(si, axis, i, { hidden: hide || null }); } });
   invalidateGeom(); done();
 }
 /** Αυτόματη προσαρμογή πλάτους στηλών στο περιεχόμενο. */
 export function autoFitCols(cols = null) {
   if (denied('formatColumns')) return;
-  const sh = sheet(); const si = S.si; const g = lastRange(); const list = cols || Array.from({ length: g.c2 - g.c1 + 1 }, (_, i) => g.c1 + i).slice(0, 500);
+  const sh = sheet(); const si = S.si; const list = cols || selSpans('col').flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i)).slice(0, 500);
   const ctx = document.createElement('canvas').getContext('2d'); const widths = new Map();
   for (const [k] of sh.cells) { const c = keyCol(k); if (!list.includes(c)) continue; const r = keyRow(k); const v = S.wb.getValue(si, r, c); if (v == null) continue; const st = styleAt(S.wb, sh, r, c); const font = cssFont(st); ctx.font = font; const t = displayText(v, st, 1e6, font).text; const w = Math.max(...String(t).split('\n').map((x) => ctx.measureText(x).width)) + 10 + (st.align?.indent || 0) * 9; widths.set(c, Math.max(widths.get(c) || 0, w)); }
   S.doc.change('Αυτόματη προσαρμογή', () => { for (const c of list) { const w = widths.get(c); if (w) S.doc.setLine(si, 'col', c, { w: Math.min(1500, Math.ceil(w)) }); } });
@@ -291,7 +329,7 @@ export function autoFitCols(cols = null) {
 }
 export function autoFitRows(rows = null) {
   if (denied('formatRows')) return;
-  const sh = sheet(); const si = S.si; const g = lastRange(); const list = rows || Array.from({ length: Math.min(5000, g.r2 - g.r1 + 1) }, (_, i) => g.r1 + i);
+  const sh = sheet(); const si = S.si; const list = rows || selSpans('row').flatMap(([a, b]) => Array.from({ length: Math.min(5000, b - a + 1) }, (_, i) => a + i)).slice(0, 5000);
   const set = new Set(list); const hs = new Map();
   for (const [k] of sh.cells) { const r = keyRow(k); if (!set.has(r)) continue; const st = styleAt(S.wb, sh, r, keyCol(k)); const size = (st.font?.size || 11) * 1.333; const v = S.wb.getValue(si, r, keyCol(k)); const lines = typeof v === 'string' && st.align?.wrap ? Math.max(v.split('\n').length, Math.ceil(measureText(v, st) / Math.max(20, geom().cols.size(keyCol(k)) - 8))) : 1; hs.set(r, Math.max(hs.get(r) || 0, Math.ceil(lines * size * 1.2 + 5))); }
   S.doc.change('Αυτόματη προσαρμογή', () => { for (const r of list) S.doc.setLine(si, 'row', r, { h: hs.has(r) && hs.get(r) !== 20 ? Math.max(hs.get(r), 15) : null }); });

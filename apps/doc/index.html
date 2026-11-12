@@ -258,6 +258,8 @@
           <div class="dropdown split-dd"><button class="btn lbl" data-cmd="find"><i data-lucide="search"></i><span>Εύρεση</span></button><button class="btn dd-arrow" data-cmd="findMenu" title="Επιλογές εύρεσης"><i data-lucide="chevron-down" class="mini"></i></button>
             <div class="menu list-menu" id="findMenu"><button data-cmd="find"><i data-lucide="search"></i> Εύρεση</button><button data-cmd="findAdvanced"><i data-lucide="search-code"></i> Εύρεση για προχωρημένους…</button><button data-cmd="goTo"><i data-lucide="corner-down-right"></i> Μετάβαση… <kbd>Ctrl+G</kbd></button><button data-cmd="lastEdit"><i data-lucide="history"></i> Τελευταίο σημείο επεξεργασίας <kbd>Shift+F5</kbd></button></div></div>
           <button class="btn lbl" data-cmd="replaceAdvanced"><i data-lucide="replace"></i><span>Αντικατάσταση</span></button>
+          <div class="dropdown split-dd"><button class="btn lbl" data-cmd="deleteSelection" title="Διαγραφή της επιλογής (Delete)"><i data-lucide="trash-2"></i><span>Διαγραφή</span></button><button class="btn dd-arrow" data-cmd="homeDeleteMenu" title="Επιλογές διαγραφής"><i data-lucide="chevron-down" class="mini"></i></button>
+            <div class="menu list-menu" id="homeDeleteMenu"><button data-cmd="deleteSelection"><i data-lucide="trash-2"></i> Διαγραφή επιλογής <kbd>Delete</kbd></button><div class="menu-sep"></div><button data-cmd="deleteRow"><i data-lucide="rows-3"></i> Διαγραφή γραμμών πίνακα</button><button data-cmd="deleteColumn"><i data-lucide="columns-3"></i> Διαγραφή στηλών πίνακα</button><button data-cmd="deleteTable"><i data-lucide="table"></i> Διαγραφή πίνακα</button></div></div>
           <div class="dropdown split-dd"><button class="btn lbl" data-cmd="selectAll"><i data-lucide="text-select"></i><span>Επιλογή</span></button><button class="btn dd-arrow" data-cmd="selectMenu" title="Επιλογή"><i data-lucide="chevron-down" class="mini"></i></button>
             <div class="menu list-menu" id="selectMenu"><button data-cmd="selectAll"><i data-lucide="text-select"></i> Επιλογή όλων</button><button data-cmd="selectSimilar"><i data-lucide="scan-text"></i> Επιλογή κειμένου με παρόμοια μορφοποίηση</button><button data-cmd="selectStyleInstances"><i data-lucide="list-filter"></i> Επιλογή όλων των εμφανίσεων του στυλ</button></div></div>
         </div>
@@ -1366,7 +1368,7 @@
         <h1>Σχετικά</h1>
         <div class="about-card">
           <img src="/logo.png" alt="" />
-          <div><b>DOC</b><span>Έκδοση <span id="appVersion">dev</span></span></div>
+          <div><b>DOC</b><span>Suite <span id="appVersion">dev</span></span></div>
         </div>
         <p><button class="pill sm" data-cmd="whatsNew"><i data-lucide="sparkles"></i> Τι νέο υπάρχει</button> <button class="pill sm" data-bs="feedback"><i data-lucide="message-circle-heart"></i> Αποστολή σχολίων</button></p>
         <p>Επεξεργαστής κειμένου συμβατός με αρχεία .docx (Office Open XML, ECMA-376), .doc (ανάγνωση), .txt, .html και .md.</p>

@@ -107,7 +107,13 @@ export function deleteChart() { const id = S.chartSel; if (!id) return; S.doc.pa
 
 /* ---------- εισαγωγή ---------- */
 function sourceRange() {
-  const g0 = lastRange(); const multi = g0.r2 > g0.r1 || g0.c2 > g0.c1; const sh = sheet();
+  const sh = sheet(); const rs = S.sel.ranges;
+  if (rs.length > 1) {
+    // πολλαπλή επιλογή: οι περιοχές πρέπει να έχουν τις ίδιες γραμμές· το γράφημα παίρνει το πλαίσιο που τις περικλείει
+    if (!rs.every((x) => x.r1 === rs[0].r1 && x.r2 === rs[0].r2)) { toast('Για γράφημα από μη συνεχόμενες περιοχές, επιλέξτε στήλες με τις ίδιες γραμμές.'); return null; }
+    return { r1: rs[0].r1, r2: rs[0].r2, c1: Math.min(...rs.map((x) => x.c1)), c2: Math.max(...rs.map((x) => x.c2)) };
+  }
+  const g0 = lastRange(); const multi = g0.r2 > g0.r1 || g0.c2 > g0.c1;
   let g = multi ? { ...g0 } : currentRegion(S.sel.r, S.sel.c);
   if (g.r2 - g.r1 >= MAX_ROWS - 1 || g.c2 - g.c1 >= MAX_COLS - 1) { const u = sh.usedRange(); if (!u) return null; g = { r1: Math.max(g.r1, u.r1), c1: Math.max(g.c1, u.c1), r2: Math.min(g.r2, u.r2), c2: Math.min(g.c2, u.c2) }; }
   let any = false; for (let r = g.r1; r <= g.r2 && !any; r++) for (let c = g.c1; c <= g.c2; c++) if (S.wb.getValue(S.si, r, c) != null) { any = true; break; }
@@ -123,7 +129,14 @@ export function insertChart(type) {
   if (denied('objects')) return;
   const g = sourceRange(); if (!g) { toast('Επίλεξε τα δεδομένα για το γράφημα (π.χ. μια περιοχή με κεφαλίδες και αριθμούς).'); return; }
   if ((g.r2 - g.r1 + 1) * (g.c2 - g.c1 + 1) > 200000) { toast('Η περιοχή είναι πολύ μεγάλη για γράφημα.'); return; }
-  const base = fromRange(S.wb, S.si, g, type);
+  let base = fromRange(S.wb, S.si, g, type);
+  if (S.sel.ranges.length > 1) {
+    // μη συνεχόμενες στήλες με Ctrl (π.χ. A1:A7 και C1:C7), όπως στο Excel: μόνο οι επιλεγμένες στήλες γίνονται σειρές
+    const keep = new Set(S.sel.ranges.flatMap((x) => Array.from({ length: x.c2 - x.c1 + 1 }, (_, i) => x.c1 + i)));
+    const colOf = (ref) => { const m = /\$?([A-Z]+)\$?\d+(?::|$)/.exec(String(ref || '').split('!').pop()); if (!m) return -1; let n = 0; for (const ch of m[1]) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+    base = { ...base, series: base.series.filter((x) => keep.has(colOf(x.val))) };
+    if (!base.series.length) { toast('Επίλεξε στήλες με αριθμούς για το γράφημα.'); return; }
+  }
   const ch = { id: newId(), type, anchor: { r: g.r1, c: Math.min(MAX_COLS - 8, g.c2 + 2), dx: 4, dy: 4 }, w: 480, h: 288, title: undefined, series: base.series, opts: { ...base.opts, legend: base.series.length > 1 || isPie(type) ? 'bottom' : 'none' }, source: base.source };
   addChart(ch);
 }

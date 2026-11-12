@@ -661,3 +661,15 @@ label.rad { flex-direction: row !important; align-items: center; gap: 6px; }
 .pq-list-dlg, .dm-dlg { width: 640px; } .pq-list, .dm-rels { list-style: none; margin: 0; padding: 0; } .pq-list li, .dm-rels li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--line, #e3e6e9); }
 .pq-list small { display: block; color: #666; } .pq-list .pbtn, .dm-rels .pbtn { margin-left: 4px; padding: 3px 8px; } .dm-rels .empty { color: #777; } .dm-row { display: flex; gap: 8px; margin-top: 8px; } .dm-list { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow: auto; } .dm-list small { color: #666; }
 .dm-tabs { display: flex; gap: 2px; padding: 0 18px; border-bottom: 1px solid var(--line, #d0d4d9); } .dm-tabs button { border: none; background: none; padding: 6px 12px; cursor: pointer; border-bottom: 2px solid transparent; color: inherit; } .dm-tabs button.on { border-bottom-color: var(--accent, #1d6b41); font-weight: 600; }
+
+/* ---------- προσαρμοστική κορδέλα (shared/js/ribbonfit.js) ---------- */
+.ribbon .panel { scroll-behavior: auto; }
+.ribbon.c1 .panel .group .btn:not(.ic):not(.caret):not(.swatch):not(.keep-label) { font-size: 0; gap: 0; padding: 0 5px; }
+.ribbon.c1 .panel .group .btn:not(.ic) .dd { margin-left: 2px; }
+.ribbon.c2 .panel .group { padding-left: 6px; padding-right: 6px; }
+.ribbon.c2 .ribbon-gal { max-width: 380px; }
+.ribbon.c3 .panel .big { font-size: 0; min-width: 38px; gap: 0; padding-left: 4px; padding-right: 4px; }
+.ribbon.c3 .panel .big .lucide { width: 24px; height: 24px; }
+.ribbon.c4 .panel .group { padding-left: 3px; padding-right: 3px; }
+.ribbon.c4 .w140 { width: 104px; } .ribbon.c4 .ribbon-gal { max-width: 260px; }
+.ribbon.c4 .glabel { font-size: 9.5px; }

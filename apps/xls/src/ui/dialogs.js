@@ -25,13 +25,13 @@ export function dialog({ title, body, ok = 'OK', cancel = 'Άκυρο', onOpen, 
 }
 
 export async function insertDialog() {
-  const g = lastRange(); const full = g.r1 === 0 && g.r2 === 1048575 ? 'col' : g.c1 === 0 && g.c2 === 16383 ? 'row' : null;
+  const rs = S.sel.ranges; const full = rs.every((g) => g.r1 === 0 && g.r2 === 1048575) ? 'col' : rs.every((g) => g.c1 === 0 && g.c2 === 16383) ? 'row' : null;
   if (full === 'col') return commands.insertCols(); if (full === 'row') return commands.insertRows();
   const r = await dialog({ title: 'Εισαγωγή', body: ['right:Μετακίνηση κελιών προς τα δεξιά', 'down:Μετακίνηση κελιών προς τα κάτω', 'row:Ολόκληρη γραμμή', 'col:Ολόκληρη στήλη'].map((x, i) => { const [v, l] = x.split(':'); return `<label class="tg" style="flex-direction:row;color:var(--text)"><input type="radio" name="how" value="${v}" ${i === 1 ? 'checked' : ''}> ${l}</label>`; }).join('') });
   if (!r) return; ({ right: () => commands.shiftCells('right'), down: () => commands.shiftCells('down'), row: () => commands.insertRows(), col: () => commands.insertCols() })[r.how]();
 }
 export async function deleteDialog() {
-  const g = lastRange(); if (g.r1 === 0 && g.r2 === 1048575) return commands.deleteCols(); if (g.c1 === 0 && g.c2 === 16383) return commands.deleteRows();
+  const rs = S.sel.ranges; if (rs.every((g) => g.r1 === 0 && g.r2 === 1048575)) return commands.deleteCols(); if (rs.every((g) => g.c1 === 0 && g.c2 === 16383)) return commands.deleteRows();
   const r = await dialog({ title: 'Διαγραφή', body: ['left:Μετακίνηση κελιών προς τα αριστερά', 'up:Μετακίνηση κελιών προς τα πάνω', 'row:Ολόκληρη γραμμή', 'col:Ολόκληρη στήλη'].map((x, i) => { const [v, l] = x.split(':'); return `<label class="tg" style="flex-direction:row;color:var(--text)"><input type="radio" name="how" value="${v}" ${i === 1 ? 'checked' : ''}> ${l}</label>`; }).join('') });
   if (!r) return; ({ left: () => commands.shiftCells('left'), up: () => commands.shiftCells('up'), row: () => commands.deleteRows(), col: () => commands.deleteCols() })[r.how]();
 }

@@ -8,7 +8,10 @@ export const S = {
   editing: null, // { id } σχήμα με ενεργή επεξεργασία κειμένου
   file: null, dirty: false, showNotes: true, grid: false, guides: true, ruler: false,
   clip: null, // εσωτερικό πρόχειρο σχημάτων
+  slideSel: [], // επιλεγμένες διαφάνειες (id) στη λίστα διαφανειών, με Ctrl/Shift
 };
+/** Οι επιλεγμένες διαφάνειες (πάντα και η τρέχουσα), με τη σειρά της παρουσίασης. */
+export function selectedSlides() { const cur = S.pres.slides[S.cur]; const ids = new Set([...S.slideSel, cur?.id]); return S.pres.slides.filter((s) => ids.has(s.id)); }
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 export const slide = () => S.pres.slides[S.cur];

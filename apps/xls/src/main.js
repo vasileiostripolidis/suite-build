@@ -52,6 +52,7 @@ lazyCommands(['pqFromCsv', 'pqFromTable', 'pqManage', 'refreshAllData'], () => i
 lazyCommands(['dataModel', 'modelPivot'], () => import('./ui/datamodel.js'));
 import { listTemplates, getTemplate, removeTemplate } from './ui/personal.js';
 import { initShapesTab, preloadMedia } from './ui/shapes.js';
+import { initRibbonFit } from '../../../shared/js/ribbonfit.js';
 
 /* ---------- βιβλίο ---------- */
 function newWorkbook() { const wb = new Workbook(); wb.addSheet('Φύλλο1'); return wb; }
@@ -169,6 +170,8 @@ function afterHistory(e) {
 
 /* ---------- κορδέλα ---------- */
 function initRibbon() {
+  // η κορδέλα συμπτύσσεται όταν δεν χωράει, με βέλη κύλισης ως τελευταία λύση
+  initRibbonFit({ ribbon: '#ribbon', activePanel: () => [...document.querySelectorAll('#ribbon .panel')].find((p) => !p.hidden) });
   $('#tabs').addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (!t) return; if (t.dataset.tab === 'file') return openBackstage(); $$('.tab').forEach((x) => x.classList.toggle('active', x === t)); $$('.panel').forEach((p) => { p.hidden = p.dataset.panel !== t.dataset.tab; }); });
   document.addEventListener('mousedown', (e) => {
     const b = e.target.closest('[data-cmd],[data-menu]'); if (!b || b.closest('.menu') || b.closest('.sheet-tabs')) return;
@@ -255,10 +258,10 @@ function openBackstage(start = 'home') {
       const u = getUpdateSettings(); let user = ''; try { user = localStorage.getItem('xls.user') || ''; } catch { /* */ }
       body.innerHTML = `<h1>Επιλογές</h1><div class="bs-box"><h3>Γενικά</h3><label class="fld">Όνομα χρήστη (για σχόλια και σημειώσεις)<input id="optUser" value="${escH(user)}" placeholder="${escH(S.osUser || 'Χρήστης')}" style="width:280px"></label></div>
         <div class="bs-box"><h3>Κέντρο αξιοπιστίας</h3>Οι μακροεντολές είναι απενεργοποιημένες από προεπιλογή και εκτελούνται χωρίς πρόσβαση στο σύστημα.<br><br><button class="pbtn" data-act="macroSec">Ρυθμίσεις μακροεντολών…</button></div>
-        <div class="bs-box"><h3>Ενημερώσεις</h3>Έκδοση ${APP_VERSION}<br><br><label class="fld">Έλεγχος για ενημερώσεις<select id="optFreq">${[['launch', 'Σε κάθε εκκίνηση'], ['daily', 'Καθημερινά'], ['weekly', 'Κάθε εβδομάδα'], ['monthly', 'Κάθε μήνα'], ['manual', 'Ποτέ (μόνο χειροκίνητα)']].map(([v, l]) => `<option value="${v}"${u.freq === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label><label class="rad"><input type="checkbox" id="optAuto"${u.auto ? ' checked' : ''}> Αυτόματη λήψη των ενημερώσεων</label><br><button class="pbtn" data-act="checkUpd">Έλεγχος τώρα</button></div>`;
+        <div class="bs-box"><h3>Ενημερώσεις</h3>Έκδοση Suite ${APP_VERSION}<br><br><label class="fld">Έλεγχος για ενημερώσεις<select id="optFreq">${[['launch', 'Σε κάθε εκκίνηση'], ['daily', 'Καθημερινά'], ['weekly', 'Κάθε εβδομάδα'], ['monthly', 'Κάθε μήνα'], ['manual', 'Ποτέ (μόνο χειροκίνητα)']].map(([v, l]) => `<option value="${v}"${u.freq === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label><label class="rad"><input type="checkbox" id="optAuto"${u.auto ? ' checked' : ''}> Αυτόματη λήψη των ενημερώσεων</label><br><button class="pbtn" data-act="checkUpd">Έλεγχος τώρα</button></div>`;
       body.querySelector('#optUser').onchange = (e) => { try { localStorage.setItem('xls.user', e.target.value.trim()); } catch { /* */ } refreshUser(); };
       body.querySelector('#optFreq').onchange = (e) => setUpdateSettings({ freq: e.target.value }); body.querySelector('#optAuto').onchange = (e) => setUpdateSettings({ auto: e.target.checked });
-    } else if (k === 'about') body.innerHTML = `<h1>Σχετικά</h1><div class="bs-box"><img src="/logo.png" width="64" style="float:right"><h3>XLS ${APP_VERSION}</h3>Υπολογιστικό φύλλο χωρίς σύνδεση στο διαδίκτυο.<br>Μηχανή υπολογισμού με ${new Set(S.wb.functions.values()).size} συναρτήσεις.</div>`;
+    } else if (k === 'about') body.innerHTML = `<h1>Σχετικά</h1><div class="bs-box"><img src="/logo.png" width="64" style="float:right"><h3>XLS</h3>Suite ${APP_VERSION}<br>Υπολογιστικό φύλλο χωρίς σύνδεση στο διαδίκτυο.<br>Μηχανή υπολογισμού με ${new Set(S.wb.functions.values()).size} συναρτήσεις.</div>`;
     icons(body);
   };
   bs.innerHTML = `<aside class="bs-nav"><button class="bs-back" data-k="back" title="Επιστροφή (Esc)"><i data-lucide="arrow-left"></i></button><button data-k="home"><i data-lucide="house"></i> Αρχική</button><button data-k="new"><i data-lucide="file-plus"></i> Νέο</button><button data-k="open"><i data-lucide="folder-open"></i> Άνοιγμα</button><div class="bs-sep"></div><button data-k="info"><i data-lucide="info"></i> Πληροφορίες</button><button data-k="save"><i data-lucide="save"></i> Αποθήκευση</button><button data-k="saveas"><i data-lucide="file-down"></i> Αποθήκευση ως</button><button data-k="print"><i data-lucide="printer"></i> Εκτύπωση</button><button data-k="pdf"><i data-lucide="file-type-2"></i> Εξαγωγή σε PDF</button><button data-k="close"><i data-lucide="x"></i> Κλείσιμο</button><div class="grow"></div><button data-k="options"><i data-lucide="settings"></i> Επιλογές</button><button data-k="feedback"><i data-lucide="message-circle-heart"></i> Σχόλια</button><button data-k="about"><i data-lucide="circle-help"></i> Σχετικά</button></aside><div class="bs-body"></div>`;
