@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d0502c"/><stop offset="1" stop-color="#97321a"/></linearGradient></defs>
+  <path d="M44 8 H160 L224 72 V236 a12 12 0 0 1 -12 12 H44 a12 12 0 0 1 -12 -12 V20 a12 12 0 0 1 12 -12 Z" fill="url(#pg)"/>
+  <path d="M160 8 V60 a12 12 0 0 0 12 12 H224 Z" fill="#f4bfae"/>
+  <rect x="64" y="110" width="140" height="12" rx="4" fill="#d9b453"/>
+  <text x="129" y="214" text-anchor="middle" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-weight="900" font-size="80" letter-spacing="1" fill="#ffffff">PPT</text>
+</svg>

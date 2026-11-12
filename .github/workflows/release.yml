@@ -2,7 +2,7 @@
 # το κοινό πρόγραμμα εγκατάστασης (Suite_Setup / Suite_Setup_Offline) και τα δημοσιεύει ως μία έκδοση στο ΔΗΜΟΣΙΟ
 # «suite-releases» (που περιέχει μόνο εκδόσεις). Ο κώδικας μένει σε αυτό το ιδιωτικό αποθετήριο.
 #
-# Κάθε έκδοση του suite-releases περιέχει ΠΑΝΤΑ: doc.json, xls.json (αρχεία ενημερώσεων, τα διαβάζουν οι εφαρμογές
+# Κάθε έκδοση του suite-releases περιέχει ΠΑΝΤΑ: doc.json, xls.json, ppt.json (αρχεία ενημερώσεων, τα διαβάζουν οι εφαρμογές
 # από το «releases/latest/download/…»), Suite_Setup.exe, Suite_Setup_Offline.exe, και τα αρχεία εγκατάστασης όσων
 # εφαρμογών χτίστηκαν σε αυτή την έκδοση. Οι εφαρμογές που δεν χτίστηκαν παραπέμπουν στην έκδοση όπου βρίσκεται το αρχείο τους.
 #
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       apps:
-        description: 'Εφαρμογές προς χτίσιμο: doc, xls, doc,xls ή none (μόνο Suite_Setup)'
+        description: 'Εφαρμογές προς χτίσιμο: π.χ. doc, xls, ppt, doc,xls,ppt ή none (μόνο Suite_Setup)'
         default: 'none'
       notes:
         description: 'Σημειώσεις έκδοσης (για τις εφαρμογές που χτίζονται)'
@@ -43,7 +43,7 @@ jobs:
       - id: m
         run: |
           A=$(echo "${{ inputs.apps }}" | tr 'A-Z' 'a-z' | tr -d ' ')
-          L=$(echo "$A" | tr ',' '\n' | grep -E '^(doc|xls)$' | jq -R . | jq -cs .)
+          L=$(echo "$A" | tr ',' '\n' | grep -E '^(doc|xls|ppt)$' | jq -R . | jq -cs .)
           echo "matrix=$L" >> "$GITHUB_OUTPUT"; [ "$L" = "[]" ] && echo "any=false" >> "$GITHUB_OUTPUT" || echo "any=true" >> "$GITHUB_OUTPUT"
       # Τα αρχεία των builds περνούν από μια προσωρινή (μη δημόσια, draft) έκδοση του suite-releases,
       # ώστε να μη χρησιμοποιείται ο χώρος αποθήκευσης «artifacts» του λογαριασμού.
@@ -74,7 +74,7 @@ jobs:
         with:
           workspaces: apps/${{ matrix.app }}/src-tauri -> target
       - run: npm ci
-      - if: matrix.app == 'xls'
+      - if: matrix.app == 'xls' || matrix.app == 'ppt'
         run: npm test
       - name: Κλειδί υπογραφής ενημερώσεων
         run: |
@@ -106,7 +106,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: mkdir -p new && gh release download "staging-${{ github.run_id }}" -R "$PUB" -D new --pattern '*-setup.exe*' || true; ls -la new
-      - name: Αρχεία ενημερώσεων (doc.json, xls.json)
+      - name: Αρχεία ενημερώσεων (doc.json, xls.json, ppt.json)
         id: j
         env:
           NOTES: ${{ inputs.notes }}
@@ -118,12 +118,13 @@ jobs:
           # τρέχοντα αρχεία ενημερώσεων: από την τελευταία έκδοση· την πρώτη φορά από τα παλιά αποθετήρια εκδόσεων
           curl -fsSL -o cur-doc.json "https://github.com/$PUB/releases/latest/download/doc.json" || curl -fsSL -o cur-doc.json "https://github.com/vasileiostripolidis/doc-releases/releases/latest/download/latest.json" || echo '{}' > cur-doc.json
           curl -fsSL -o cur-xls.json "https://github.com/$PUB/releases/latest/download/xls.json" || curl -fsSL -o cur-xls.json "https://raw.githubusercontent.com/vasileiostripolidis/xls-releases/main/latest.json" || echo '{}' > cur-xls.json
+          curl -fsSL -o cur-ppt.json "https://github.com/$PUB/releases/latest/download/ppt.json" || echo '{}' > cur-ppt.json
           python3 - <<'PY'
           import json, os, glob, datetime
           tag = os.environ['TAG']; pub = os.environ['PUB']; notes = os.environ.get('NOTES', '')
           now = datetime.datetime.now(datetime.UTC).strftime('%Y-%m-%dT%H:%M:%SZ')
           summary = []
-          for app, NAME in (('doc', 'DOC'), ('xls', 'XLS')):
+          for app, NAME in (('doc', 'DOC'), ('xls', 'XLS'), ('ppt', 'PPT')):
               cur = json.load(open(f'cur-{app}.json'))
               exes = glob.glob(f'new/{NAME}_*_x64-setup.exe')
               if exes:
@@ -136,7 +137,7 @@ jobs:
                   summary.append(f'**{NAME} {ver}** (νέα): {notes}' if notes else f'**{NAME} {ver}** (νέα)')
               elif cur.get('version'):
                   summary.append(f'{NAME} {cur["version"]}')
-              json.dump(cur, open(f'out/{app}.json', 'w'), ensure_ascii=False, indent=2)
+              if cur.get('version'): json.dump(cur, open(f'out/{app}.json', 'w'), ensure_ascii=False, indent=2)
           open('body.md', 'w').write('Περιέχει: ' + ' · '.join(summary) + '\n\n**Suite_Setup.exe**: κατεβάζει και εγκαθιστά μόνο τις εφαρμογές που επιλέγεις.\n**Suite_Setup_Offline.exe**: περιέχει όλες τις εφαρμογές, για υπολογιστές χωρίς Internet.\n')
           open('title.txt', 'w').write(' · '.join(s.replace('**', '').split(' (')[0].split(':')[0] for s in summary))
           PY
@@ -144,10 +145,12 @@ jobs:
       - name: Αρχεία εγκατάστασης για το offline
         run: |
           set -e
-          for app in doc xls; do
+          for app in doc xls ppt; do
             NAME=$(echo $app | tr a-z A-Z)
             F=$(ls new/${NAME}_*_x64-setup.exe 2>/dev/null | head -1 || true)
-            if [ -n "$F" ]; then cp "$F" apps-bin/$NAME.exe; else curl -fsSL -o apps-bin/$NAME.exe "$(jq -r '.platforms["windows-x86_64"].url' out/$app.json)"; fi
+            if [ -n "$F" ]; then cp "$F" apps-bin/$NAME.exe
+            elif [ -f out/$app.json ]; then curl -fsSL -o apps-bin/$NAME.exe "$(jq -r '.platforms["windows-x86_64"].url' out/$app.json)"
+            else echo "Το $NAME δεν έχει ακόμα έκδοση· δεν μπαίνει στο offline."; continue; fi
             ls -la apps-bin/$NAME.exe
           done
       - name: Suite_Setup και Suite_Setup_Offline
@@ -155,7 +158,8 @@ jobs:
           cd installer
           V=1.0.${{ github.run_number }}
           makensis -V2 -DVERSION=$V suite.nsi
-          makensis -V2 -DOFFLINE -DVERSION=$V -DDOC_EXE=../apps-bin/DOC.exe -DXLS_EXE=../apps-bin/XLS.exe suite.nsi
+          PPT=""; [ -f ../apps-bin/PPT.exe ] && PPT="-DPPT_EXE=../apps-bin/PPT.exe"
+          makensis -V2 -DOFFLINE -DVERSION=$V -DDOC_EXE=../apps-bin/DOC.exe -DXLS_EXE=../apps-bin/XLS.exe $PPT suite.nsi
           mv Suite_Setup.exe Suite_Setup_Offline.exe ../out/
           cp ../new/*-setup.exe ../out/ 2>/dev/null || true
           ls -la ../out
@@ -180,6 +184,7 @@ jobs:
           done
           curl -fsSL "https://github.com/$PUB/releases/latest/download/doc.json" | jq -r .version
           curl -fsSL "https://github.com/$PUB/releases/latest/download/xls.json" | jq -r .version
+          [ -f out/ppt.json ] && { for i in $(seq 1 12); do curl -fsSIL -o /dev/null "https://github.com/$PUB/releases/latest/download/ppt.json" && break; sleep 10; done; curl -fsSL "https://github.com/$PUB/releases/latest/download/ppt.json" | jq -r .version; } || true
       - name: Κατάργηση εκδόσεων της παλιάς μορφής (v1.0.x)
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
@@ -209,8 +214,8 @@ jobs:
           Invoke-WebRequest "$u/Suite_Setup.exe" -OutFile Suite_Setup.exe; Invoke-WebRequest "$u/Suite_Setup_Offline.exe" -OutFile Suite_Setup_Offline.exe
           function Installed($n) { Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$n" }
           function Run($exe, $apps) { $p = Start-Process -FilePath ".\$exe" -ArgumentList '/S', "/APPS=$apps" -Wait -PassThru; "$exe /APPS=$apps → κωδικός $($p.ExitCode)"; if ($p.ExitCode -ne 0) { throw "αποτυχία $exe" } }
-          Run 'Suite_Setup.exe' 'doc,xls'
-          if (-not ((Installed 'DOC') -and (Installed 'XLS'))) { throw 'Δεν εγκαταστάθηκαν και τα δύο' }
-          foreach ($n in 'DOC', 'XLS') { "$n " + (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$n").DisplayVersion }
+          Run 'Suite_Setup.exe' 'doc,xls,ppt'
+          if (-not ((Installed 'DOC') -and (Installed 'XLS') -and (Installed 'PPT'))) { throw 'Δεν εγκαταστάθηκαν και οι τρεις' }
+          foreach ($n in 'DOC', 'XLS', 'PPT') { "$n " + (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$n").DisplayVersion }
           Run 'Suite_Setup_Offline.exe' 'xls'
           'Όλοι οι έλεγχοι πέρασαν.'

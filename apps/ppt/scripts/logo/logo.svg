@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d0502c"/><stop offset="1" stop-color="#97321a"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c9a24a"/><stop offset=".5" stop-color="#e2bd5a"/><stop offset="1" stop-color="#c9a24a"/></linearGradient>
+  </defs>
+  <path d="M50 6 H172 L222 56 V236 a14 14 0 0 1 -14 14 H50 a14 14 0 0 1 -14 -14 V20 a14 14 0 0 1 14 -14 Z" fill="url(#pg)"/>
+  <path d="M172 6 V44 a12 12 0 0 0 12 12 H222 Z" fill="#f4bfae"/>
+  <rect x="62" y="56" width="124" height="74" rx="7" fill="none" stroke="#f6c9ba" stroke-width="7"/>
+  <rect x="76" y="70" width="52" height="9" rx="3" fill="#f6c9ba"/>
+  <rect x="76" y="88" width="34" height="7" rx="3" fill="#eaa48f"/>
+  <rect x="76" y="102" width="40" height="7" rx="3" fill="#eaa48f"/>
+  <path d="M157 102 L157 80 A22 22 0 1 1 135.3 106.4 Z" fill="#f6c9ba"/>
+  <path d="M152 97 L152 76 A21 21 0 0 0 131 98.5 Z" fill="#e2bd5a"/>
+  <rect x="62" y="145" width="134" height="6" rx="3" fill="url(#gold)"/>
+  <text x="129" y="219" text-anchor="middle" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-weight="800" font-size="61" letter-spacing="2" fill="#ffffff">PPT</text>
+</svg>

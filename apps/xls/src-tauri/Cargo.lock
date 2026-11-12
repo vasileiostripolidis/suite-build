@@ -3520,6 +3520,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
+name = "suite-update"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "minisign-verify",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "suite-winspell"
 version = "0.1.0"
 dependencies = [
@@ -5183,10 +5193,11 @@ dependencies = [
 
 [[package]]
 name = "xls"
-version = "0.14.1"
+version = "0.15.0"
 dependencies = [
  "serde",
  "serde_json",
+ "suite-update",
  "suite-winspell",
  "tauri",
  "tauri-build",

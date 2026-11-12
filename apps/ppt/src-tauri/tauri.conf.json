@@ -1,0 +1,91 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "PPT",
+  "mainBinaryName": "PPT",
+  "version": "../package.json",
+  "identifier": "net.ppt.app",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1440",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "PPT",
+        "width": 1360,
+        "height": 880,
+        "minWidth": 760,
+        "minHeight": 500,
+        "center": true,
+        "dragDropEnabled": false,
+        "decorations": false,
+        "shadow": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://api.anthropic.com; font-src 'self' data:; object-src 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "publisher": "PPT",
+    "copyright": "© 2026 PPT",
+    "category": "Productivity",
+    "shortDescription": "Παρουσιάσεις χωρίς σύνδεση",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "pptx",
+          "pptm"
+        ],
+        "name": "PPT.Presentation",
+        "description": "Παρουσίαση",
+        "role": "Editor",
+        "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+      },
+      {
+        "ext": [
+          "ppsx"
+        ],
+        "name": "PPT.Show",
+        "description": "Προβολή παρουσίασης",
+        "role": "Editor",
+        "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.slideshow"
+      },
+      {
+        "ext": [
+          "potx"
+        ],
+        "name": "PPT.Template",
+        "description": "Πρότυπο παρουσίασης",
+        "role": "Editor",
+        "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.template"
+      }
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEYwREU2RUVGOTk2REY4NUIKUldSYitHMlo3MjdlOEdOMlByTVEzdFU3TmhVOGY0MEhJQnk4RmYrcS9IZm04NXRIeXZkSll2TnEK",
+      "endpoints": [
+        "https://github.com/vasileiostripolidis/suite-releases/releases/latest/download/ppt.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

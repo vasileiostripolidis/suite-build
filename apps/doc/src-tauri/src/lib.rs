@@ -623,6 +623,27 @@ fn startup_file() -> Option<String> {
     file_arg(std::env::args())
 }
 
+/// Οι άλλες εφαρμογές της σουίτας που είναι εγκατεστημένες και έχουν νεότερη έκδοση.
+#[tauri::command]
+async fn suite_siblings() -> Vec<suite_update::Sibling> {
+    tauri::async_runtime::spawn_blocking(|| suite_update::outdated_siblings("doc")).await.unwrap_or_default()
+}
+
+/// Κατεβάζει, ελέγχει (υπογραφή) και προγραμματίζει την ενημέρωση των άλλων εφαρμογών της σουίτας.
+#[tauri::command]
+async fn suite_update_siblings(app: tauri::AppHandle, ids: Vec<String>) -> Result<Vec<String>, String> {
+    let pubkey = app
+        .config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|u| u.get("pubkey"))
+        .and_then(|v| v.as_str())
+        .map(str::to_string)
+        .ok_or("Λείπει το δημόσιο κλειδί ενημερώσεων")?;
+    tauri::async_runtime::spawn_blocking(move || suite_update::update(&ids, &pubkey)).await.map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 /// Μετάβαση από το παλιό αναγνωριστικό της εφαρμογής: οι φάκελοι δεδομένων (ρυθμίσεις, προσωρινή μνήμη
 /// του WebView2 με τις ρυθμίσεις του χρήστη) μεταφέρονται στο νέο αναγνωριστικό πριν ανοίξει το παράθυρο.
@@ -663,7 +684,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies, xslt_transform, metafiles_to_png, opc_sign, opc_verify, outlook_contacts, outlook_draft, clipboard_file, collab_start, collab_stop, cert_pick, cert_sign])
+        .invoke_handler(tauri::generate_handler![suite_siblings, suite_update_siblings, read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies, xslt_transform, metafiles_to_png, opc_sign, opc_verify, outlook_contacts, outlook_draft, clipboard_file, collab_start, collab_stop, cert_pick, cert_sign])
         .run(tauri::generate_context!())
         .expect("error while running DOC");
 }

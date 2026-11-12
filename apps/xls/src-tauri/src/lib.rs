@@ -92,6 +92,27 @@ fn startup_file() -> Option<String> {
     file_arg(std::env::args())
 }
 
+/// Οι άλλες εφαρμογές της σουίτας που είναι εγκατεστημένες και έχουν νεότερη έκδοση.
+#[tauri::command]
+async fn suite_siblings() -> Vec<suite_update::Sibling> {
+    tauri::async_runtime::spawn_blocking(|| suite_update::outdated_siblings("xls")).await.unwrap_or_default()
+}
+
+/// Κατεβάζει, ελέγχει (υπογραφή) και προγραμματίζει την ενημέρωση των άλλων εφαρμογών της σουίτας.
+#[tauri::command]
+async fn suite_update_siblings(app: tauri::AppHandle, ids: Vec<String>) -> Result<Vec<String>, String> {
+    let pubkey = app
+        .config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|u| u.get("pubkey"))
+        .and_then(|v| v.as_str())
+        .map(str::to_string)
+        .ok_or("Λείπει το δημόσιο κλειδί ενημερώσεων")?;
+    tauri::async_runtime::spawn_blocking(move || suite_update::update(&ids, &pubkey)).await.map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -109,7 +130,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, system_font, user_name, spell_check, spell_add])
+        .invoke_handler(tauri::generate_handler![suite_siblings, suite_update_siblings, read_file, write_file, startup_file, system_font, user_name, spell_check, spell_add])
         .run(tauri::generate_context!())
         .expect("σφάλμα κατά την εκκίνηση του XLS");
 }

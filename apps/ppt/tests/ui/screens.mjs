@@ -1,0 +1,21 @@
+// Ανοίγει αρχείο από άλλη εφαρμογή και βγάζει στιγμιότυπα (ταξινόμηση, Αρχείο, παρουσιαστής, διατάξεις) στο /tmp.
+import puppeteer from 'puppeteer-core';
+import fs from 'node:fs';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'], headless: 'new' });
+const p = await b.newPage(); await p.setViewport({ width: 1400, height: 880 });
+const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+await p.goto('http://localhost:4177/'); await wait(1000);
+await p.evaluate(() => indexedDB.deleteDatabase('ppt-recovery')); await p.reload(); await wait(1000);
+const b64 = fs.readFileSync(new URL('../fixtures/pythonpptx.pptx', import.meta.url)).toString('base64');
+await p.evaluate((b64) => { const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); return window.__ppt.F.openBytes(bytes, 'Δοκιμή.pptx', null); }, b64); await wait(800);
+await p.evaluate(() => window.__ppt.goTo(1)); await wait(400); await p.screenshot({ path: '/tmp/ppt7.png' });
+await p.evaluate(() => { window.__ppt.S.pres.slides[1].notes = 'Θυμήσου να αναφέρεις τα νούμερα του Q3.'; }); 
+await p.evaluate(() => window.__ppt.commands.viewSorter()); await wait(500); await p.screenshot({ path: '/tmp/ppt8.png' });
+await p.evaluate(() => window.__ppt.commands.viewNormal()); await wait(300);
+await p.evaluate(() => window.__ppt.commands.selectTab('file')); await wait(500); await p.screenshot({ path: '/tmp/ppt9.png' });
+await p.keyboard.press('Escape'); await wait(200);
+await p.evaluate(() => window.__ppt.commands.presenterView()); await wait(900); await p.keyboard.press('ArrowRight'); await wait(600); await p.screenshot({ path: '/tmp/ppt10.png' });
+await p.keyboard.press('Escape'); await wait(300);
+await p.click('[data-tab="home"]'); await p.click('[data-panel="home"] [data-menu="newSlideMenu"]'); await wait(400); await p.screenshot({ path: '/tmp/ppt11.png' });
+console.log(errs.join('\n') || 'no errors'); await b.close();

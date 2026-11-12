@@ -1,5 +1,6 @@
 // Αυτόματες ενημερώσεις: ελέγχει σύμφωνα με τη συχνότητα που διάλεξε ο χρήστης.
 import { isDesktop } from './platform.js';
+import { outdatedSiblings, updateSiblings, siblingsText, runningNote } from '../../../../shared/js/siblings.js';
 
 const KEY = 'doc.updates';
 const DAY = 86400000;
@@ -59,11 +60,27 @@ export async function checkForUpdates(ui, manual = false) {
     return;
   }
   if (!update) {
-    if (manual) ui.notify('Έχεις την πιο πρόσφατη έκδοση ✓');
+    // το DOC είναι ενημερωμένο: μένουν οι άλλες εφαρμογές της σουίτας
+    const sibs = await outdatedSiblings();
+    if (!sibs.length) { if (manual) ui.notify('Έχεις την πιο πρόσφατη έκδοση ✓ (και οι άλλες εφαρμογές της σουίτας είναι ενημερωμένες)'); return; }
+    const go = async () => {
+      ui.status(`Λήψη ενημέρωσης για ${siblingsText(sibs, false)}…`);
+      const r = await updateSiblings(sibs); ui.status('');
+      if (r.ok.length) ui.notify(`Ενημερώνεται ${siblingsText(sibs)}. ${runningNote(sibs) || 'Θα είναι έτοιμο σε λίγα δευτερόλεπτα.'}`);
+      else ui.notify(`Η ενημέρωση για ${siblingsText(sibs, false)} απέτυχε. Δοκίμασε ξανά αργότερα.`, null, true);
+    };
+    if (manual || s.auto) {
+      if (manual) ui.notify(`Το DOC είναι ενημερωμένο ✓. Υπάρχει νέα έκδοση για ${siblingsText(sibs)}.`, [
+        { label: 'Ενημέρωση τώρα', primary: true, run: go },
+        { label: 'Αργότερα' },
+      ]);
+      else await go();
+    }
     return;
   }
   const download = async () => {
     ui.status(`Λήψη έκδοσης ${update.version}…`);
+    const sibsP = outdatedSiblings(); // παράλληλα: ποιες άλλες εφαρμογές της σουίτας θέλουν ενημέρωση
     let total = 0; let got = 0;
     await update.download((ev) => {
       if (ev.event === 'Started') total = ev.data.contentLength || 0;
@@ -71,7 +88,15 @@ export async function checkForUpdates(ui, manual = false) {
     });
     pending = update;
     ui.status(`Έκδοση ${update.version} έτοιμη — κάνε κλικ για επανεκκίνηση`, installNow);
-    ui.notify(`Η έκδοση ${update.version} κατέβηκε και θα εγκατασταθεί όταν κλείσεις το DOC.`, [
+    const sibs = await sibsP;
+    let also = '';
+    if (sibs.length) {
+      ui.status(`Λήψη ενημέρωσης για ${siblingsText(sibs, false)}…`);
+      const r = await updateSiblings(sibs);
+      if (r.ok.length) also = ` Μαζί ενημερώνεται και ${siblingsText(sibs)}. ${runningNote(sibs)}`;
+      ui.status(`Έκδοση ${update.version} έτοιμη — κάνε κλικ για επανεκκίνηση`, installNow);
+    }
+    ui.notify(`Η έκδοση ${update.version} του DOC κατέβηκε και θα εγκατασταθεί όταν κλείσεις το DOC.${also}`, [
       { label: 'Επανεκκίνηση τώρα', primary: true, run: installNow },
       { label: 'Αργότερα' },
     ]);
