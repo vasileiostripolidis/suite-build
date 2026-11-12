@@ -1,0 +1,109 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "DOC",
+  "mainBinaryName": "DOC",
+  "version": "../package.json",
+  "identifier": "net.doc.editor",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "DOC",
+        "width": 1280,
+        "height": 860,
+        "minWidth": 760,
+        "minHeight": 500,
+        "center": true,
+        "dragDropEnabled": false,
+        "decorations": false,
+        "shadow": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' ipc: http://ipc.localhost data: blob: https://huggingface.co https://*.huggingface.co https://*.hf.co https://api.anthropic.com https://api.openverse.org https://el.wikipedia.org https://en.wikipedia.org https://el.wiktionary.org https://en.wiktionary.org; font-src 'self' data:; frame-src 'self' blob: https://www.youtube-nocookie.com https://player.vimeo.com https://www.dailymotion.com; object-src 'self' blob:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "createUpdaterArtifacts": true,
+    "publisher": "DOC",
+    "copyright": "© 2026 DOC",
+    "category": "Productivity",
+    "shortDescription": "Ελαφρύς επεξεργαστής κειμένου",
+    "longDescription": "DOC — ελαφρύς επεξεργαστής κειμένου συμβατός με αρχεία .docx",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "docx",
+          "docm",
+          "dotx",
+          "dotm"
+        ],
+        "name": "DOC.Document",
+        "description": "Έγγραφο",
+        "role": "Editor",
+        "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      },
+      {
+        "ext": [
+          "doc"
+        ],
+        "name": "DOC.LegacyDocument",
+        "description": "Έγγραφο Word 97-2003",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "txt",
+          "md"
+        ],
+        "name": "DOC.Text",
+        "description": "Κείμενο",
+        "role": "Editor"
+      }
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "Greek",
+          "English"
+        ],
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "./installer-hooks.nsh"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEYwREU2RUVGOTk2REY4NUIKUldSYitHMlo3MjdlOEdOMlByTVEzdFU3TmhVOGY0MEhJQnk4RmYrcS9IZm04NXRIeXZkSll2TnEK",
+      "endpoints": [
+        "https://github.com/vasileiostripolidis/doc-releases/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}
