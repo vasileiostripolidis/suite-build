@@ -21,6 +21,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 fontdb = { version = "0.24.0", default-features = false, features = ["fs", "memmap"] }
 tauri-plugin-opener = "2"
+# κοινός κώδικας της σουίτας
+suite-winspell = { path = "../../../shared/rust/winspell" }
 
 # Μικρό και γρήγορο εκτελέσιμο
 [profile.release]

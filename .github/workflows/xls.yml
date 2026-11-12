@@ -1,0 +1,45 @@
+# XLS: χτίζει το πρόγραμμα εγκατάστασης για Windows και αποθηκεύει τα αρχεία στον κλάδο «builds» (φάκελος xls/vX.Y.Z).
+# Τρέχει μόνο χειροκίνητα (από το script έκδοσης), ώστε να μην καταναλώνει λεπτά σε κάθε push.
+# Η δημοσίευση γίνεται τοπικά στο δημόσιο «xls-releases» (υπογραφή ενημερώσεων και latest.json).
+name: XLS — έκδοση Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/xls
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/xls/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/xls/src-tauri -> target
+      - run: npm ci
+      - run: npm test
+      - run: npm run tauri build
+      - name: Αποθήκευση αρχείων στον κλάδο builds
+        shell: bash
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          OUT=/tmp/out/xls/v$VER; mkdir -p $OUT
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe* $OUT/
+          cd "$GITHUB_WORKSPACE"
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git fetch origin builds || true
+          git stash -u >/dev/null 2>&1 || true
+          if git rev-parse --verify origin/builds >/dev/null 2>&1; then git checkout -f -B builds origin/builds; else git checkout -f --orphan builds; git rm -rf . >/dev/null; fi
+          git clean -fdx -e node_modules -e target >/dev/null || true
+          mkdir -p "xls/v$VER" && cp /tmp/out/xls/v$VER/* "xls/v$VER/"
+          git add "xls/v$VER" && git commit -m "Build xls v$VER" && git push origin builds

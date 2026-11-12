@@ -11,8 +11,8 @@
     "test": "node --test \"tests/**/*.test.mjs\"",
     "test:engine": "node --test \"tests/engine/*.test.mjs\"",
     "gen:functions": "node scripts/gen-function-list.mjs",
-    "predev": "node scripts/gen-icons.mjs",
-    "prebuild": "node scripts/gen-icons.mjs"
+    "predev": "node ../../shared/scripts/gen-icons.mjs src/ui/icons.js minus,square,x,copy",
+    "prebuild": "node ../../shared/scripts/gen-icons.mjs src/ui/icons.js minus,square,x,copy"
   },
   "license": "UNLICENSED",
   "dependencies": {

@@ -1,8 +1,10 @@
-// Συλλέγει τα εικονίδια Lucide που χρησιμοποιούνται και δημιουργεί το src/core/icons.js (μόνο όσα χρειάζονται).
+// Κοινό για όλες τις εφαρμογές: συλλέγει τα εικονίδια Lucide που χρησιμοποιούνται και δημιουργεί το αρχείο εικονιδίων (μόνο όσα χρειάζονται).
+// Χρήση (από τον φάκελο της εφαρμογής): node ../../shared/scripts/gen-icons.mjs <αρχείο εξόδου> [επιπλέον,ονόματα]
 import fs from 'node:fs';
 import path from 'node:path';
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.js') && e.name !== 'icons.js' ? [path.join(d, e.name)] : []));
-const names = new Set(['sun', 'moon']);
+const OUT = process.argv[2] || 'src/ui/icons.js';
+const names = new Set(['sun', 'moon', ...(process.argv[3] || '').split(',').filter(Boolean)]);
 for (const f of ['index.html', ...walk('src')]) {
   const s = fs.readFileSync(f, 'utf8');
   for (const m of s.matchAll(/data-lucide="([a-z0-9-]+)"/g)) names.add(m[1]);
@@ -17,7 +19,7 @@ for (const m of idx.matchAll(/export \{ ([^}]+) \} from '\.\/icons\/([a-z0-9-]+)
 const list = [...names].map(pas).filter((n) => fileOf.has(n)).sort();
 const missing = [...names].map(pas).filter((n) => !fileOf.has(n));
 if (missing.length) console.warn('άγνωστα εικονίδια:', missing.join(', '));
-fs.writeFileSync('src/core/icons.js', `// Δημιουργείται αυτόματα από το scripts/gen-icons.mjs
+fs.writeFileSync(OUT, `// Δημιουργείται αυτόματα από το shared/scripts/gen-icons.mjs
 // Μόνο τα εικονίδια που χρησιμοποιούνται (ένα αρχείο το καθένα). Κάθε στοιχείο [data-lucide] μετατρέπεται σε SVG μία φορά·
 // όσα ονόματα δεν υπάρχουν εδώ (π.χ. από το «Εισαγωγή → Εικονίδια») φορτώνονται από την πλήρη βιβλιοθήκη όταν χρειαστούν.
 import replaceElement from 'lucide/dist/esm/replaceElement.mjs';

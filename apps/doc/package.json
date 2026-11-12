@@ -8,8 +8,8 @@
     "tauri": "tauri",
     "setup": "node scripts/setup.mjs",
     "release": "node scripts/release.mjs",
-    "prebuild": "node scripts/gen-icons.mjs",
-    "predev": "node scripts/gen-icons.mjs"
+    "prebuild": "node ../../shared/scripts/gen-icons.mjs src/core/icons.js",
+    "predev": "node ../../shared/scripts/gen-icons.mjs src/core/icons.js"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

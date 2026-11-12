@@ -24,7 +24,8 @@ export default defineConfig({
   plugins: [copyOrt()],
   // ONNX χωρίς ενσωματωμένο wasm και χωρίς WebGPU: ο χρόνος εκτέλεσης φορτώνεται από το dist/ort μόνο όταν χρειαστεί
   resolve: { alias: { 'onnxruntime-web/webgpu': path.resolve('node_modules/onnxruntime-web/dist/ort.wasm.min.mjs') } },
-  server: { port: 1420, strictPort: true },
+  // ο κοινός κώδικας (shared/) βρίσκεται έξω από τον φάκελο της εφαρμογής
+  server: { port: 1420, strictPort: true, fs: { allow: ['.', '../../shared'] } },
   envPrefix: ['VITE_', 'TAURI_ENV_'],
   build: {
     target: 'chrome105',
