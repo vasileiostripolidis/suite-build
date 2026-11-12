@@ -261,5 +261,4 @@ export function initEditor() {
   const follow = () => { if (S.editing) { const st = styleAt(S.wb, sheet(), S.editing.r, S.editing.c); inp.style.font = cssFont(st, S.zoom); place(); } };
   import('./state.js').then(({ on }) => { on('scroll', follow); on('zoom', follow); });
 }
-function isLocked(r, c) { const p = sheet().props.protection; if (!p?.on) return false; const st = styleAt(S.wb, sheet(), r, c); return st.locked !== false; }
 export { geom, selectCell, extendTo, key };

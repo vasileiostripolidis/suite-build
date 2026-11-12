@@ -2,7 +2,7 @@
 // (γράφος εξαρτήσεων, επανυπολογισμός μόνο όσων επηρεάζονται, κυκλικές αναφορές, δυναμικοί πίνακες με «χύσιμο»).
 import { key, keyRow, keyCol, MAX_ROWS, MAX_COLS, parseA1, parseRange } from './address.js';
 import { parse, ParseError } from './parser.js';
-import { ERR, XErr, XArray, XRef, isErr, isArr, parseNumberText, ERR_BY_CODE } from './values.js';
+import { ERR, XErr, XRef, isErr, isArr, parseNumberText, ERR_BY_CODE } from './values.js';
 import { Evaluator } from './evaluator.js';
 import { renameSheetRefs, deleteSheetRefs, shiftRefs } from './refedit.js';
 

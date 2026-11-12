@@ -1,6 +1,6 @@
 // Γραφήματα στο φύλλο: εισαγωγή, μετακίνηση/αλλαγή μεγέθους, επιλογή, καρτέλα «Γράφημα», επιλογή δεδομένων.
 import { denied } from './guard.js';
-import { S, $, $$, sheet, lastRange, toast, on, emit, commands } from './state.js';
+import { S, $, $$, sheet, lastRange, toast, on, commands } from './state.js';
 import { render, onAfterDraw, cellRect, hit, view, geom } from './grid.js';
 import { currentRegion } from './sel.js';
 import { dialog } from './dialogs.js';

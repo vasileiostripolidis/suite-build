@@ -38,7 +38,7 @@ export function listComments(doc) {
 }
 
 export function addComment(editor, text, author) {
-  const { from, to, empty } = editor.state.selection;
+  const { to, empty } = editor.state.selection;
   if (empty) return null;
   const id = uid();
   editor.chain().focus().setMark('comment', { id, author, date: nowIso(), text }).setTextSelection(to).run();

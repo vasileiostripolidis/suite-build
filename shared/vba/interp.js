@@ -254,7 +254,7 @@ class EndRun { }
 class GotoSig { constructor(label) { this.label = label; } }
 export class VbArray { constructor(dims) { this.dims = dims; this.data = new Map(); } key(ix) { return ix.join(','); } get(ix) { this.chk(ix); return this.data.get(this.key(ix)); } set(ix, v) { this.chk(ix); this.data.set(this.key(ix), v); } chk(ix) { ix.forEach((x, k) => { const d = this.dims[k]; if (!d || x < d.lo || x > d.hi) throw new VbaError('Ο δείκτης είναι εκτός περιοχής', 9); }); } }
 /** Ρυθμίσεις της εφαρμογής που φιλοξενεί τον διερμηνέα. */
-const CFG = { app: 'DOC', office: 'Microsoft Word', docModule: 'ThisDocument' };
+const CFG = { app: 'DOC', office: 'Microsoft Word', docModule: 'ThisDocument', forbiddenIn: '', setDefault: false };
 export function configureVba(c) { Object.assign(CFG, c); }
 const lc = (s) => String(s).toLowerCase();
 const isObj = (v) => v && typeof v === 'object' && !(v instanceof VbArray) && typeof v.vbGet === 'function';
@@ -419,7 +419,7 @@ export class Interp {
   async invoke(e, argsAst, f, asStmt = false) {
     if (e.t === 'id') {
       const n = e.n; const k = lc(n);
-      if (FORBIDDEN.has(k)) throw new VbaError(`Η εντολή «${n}» δεν επιτρέπεται στο ${CFG.app} για λόγους ασφαλείας (πρόσβαση στο σύστημα).`, 70);
+      if (FORBIDDEN.has(k)) throw new VbaError(`Η εντολή «${n}» δεν επιτρέπεται${CFG.forbiddenIn || ''} για λόγους ασφαλείας (πρόσβαση στο σύστημα).`, 70);
       const sc = this.lookupVar(f, n);
       if (sc) {
         const v = sc.get(k);
@@ -456,14 +456,14 @@ export class Interp {
   async assign(target, v, f) {
     if (target.t === 'id') {
       const k = lc(target.n); let sc = this.lookupVar(f, target.n);
-      if (!sc) { if (f.proc && lc(f.proc.name) === k) sc = f.vars; else { const g = this.host.global(target.n, [], this); if (isObj(g) && g.vbSetDefault) return g.vbSetDefault(v); sc = f.proc ? f.vars : this.globals; } }
+      if (!sc) { if (f.proc && lc(f.proc.name) === k) sc = f.vars; else { if (CFG.setDefault) { const g = this.host.global(target.n, [], this); if (isObj(g) && g.vbSetDefault) return g.vbSetDefault(v); } sc = f.proc ? f.vars : this.globals; } }
       sc.set(k, v); return;
     }
     if (target.t === 'call') {
       const base = target.f;
       if (base.t === 'id') { const sc = this.lookupVar(f, base.n); const arr = sc?.get(lc(base.n)); const args = await this.evalArgs(target.a, f); if (arr instanceof VbArray) { arr.set(args.map((a) => Math.round(this.num(a.v))), v); return; } if (isObj(arr)) { arr.vbSetIndex?.(args.map((a) => a.v), v); return; } }
       if (base.t === 'mem' || base.t === 'with') { const obj = base.t === 'with' ? f.withs[f.withs.length - 1] : await this.ev(base.o, f); const args = await this.evalArgs(target.a, f); return obj.vbSet(base.n, v, args); }
-      { const o = await this.ev(target, f); if (isObj(o) && o.vbSetDefault) return o.vbSetDefault(v); } // Range("A1") = 5, Cells(1, 1) = 5
+      if (CFG.setDefault) { const o = await this.ev(target, f); if (isObj(o) && o.vbSetDefault) return o.vbSetDefault(v); } // Range("A1") = 5, Cells(1, 1) = 5 (μόνο όπου το ορίζει η εφαρμογή)
       throw new VbaError('Μη έγκυρη ανάθεση', 1000);
     }
     if (target.t === 'mem' || target.t === 'with') {

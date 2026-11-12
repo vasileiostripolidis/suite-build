@@ -223,7 +223,7 @@ export class Evaluator {
     const t = tname ? this.table(tname) : this.tableAt(ctx.si, ctx.r, ctx.c);
     if (!t) return ERR.REF;
     let specials = []; let c1 = null; let c2 = null;
-    if (inner.startsWith('@')) { specials.push('#This Row'); inner = inner.slice(1).trim(); if (inner.startsWith('[')) inner = inner; else if (inner) inner = '[' + inner + ']'; }
+    if (inner.startsWith('@')) { specials.push('#This Row'); inner = inner.slice(1).trim(); if (!inner.startsWith('[') && inner) inner = '[' + inner + ']'; }
     const parts = inner.startsWith('[') ? splitTop(inner) : inner ? ['[' + inner + ']'] : [];
     for (const p of parts) {
       if (p === ':') continue;

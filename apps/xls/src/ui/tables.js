@@ -13,7 +13,6 @@ import { unfilterRows } from '../core/sorting.js';
 import { guessHeader } from './data.js';
 import { intern } from '../core/styles.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const snapSel = () => ({ ...S.sel, ranges: S.sel.ranges.map((x) => ({ ...x })) });
 function done() { S.wb.reindexAll(); S.wb.recalcAll(); invalidateGeom(); dataChanged(); S.cf?.invalidate(); emit('changed'); render(); refreshTab(); }
 

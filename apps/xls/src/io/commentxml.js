@@ -1,5 +1,5 @@
 // Σημειώσεις (comments + VML για την εμφάνιση στο Excel) και σχόλια με απαντήσεις (threadedComments + persons) σε .xlsx.
-import { tag, esc, kids, kid, text, parseXML } from './xml.js';
+import { esc, kids, kid, text, parseXML } from './xml.js';
 import { key, keyRow, keyCol, colName, parseA1 } from '../engine/address.js';
 
 const NSM = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';

@@ -5183,7 +5183,7 @@ dependencies = [
 
 [[package]]
 name = "xls"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -5195,7 +5195,6 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
- "windows",
 ]
 
 [[package]]

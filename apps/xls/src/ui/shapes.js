@@ -4,7 +4,6 @@ import { S, $, $$, sheet, toast, on, emit, commands } from './state.js';
 import { render, onAfterDraw, cellRect, hit, view } from './grid.js';
 import { registerMenu, showMenu, showRibbonMenu } from './menus.js';
 import { dialog } from './dialogs.js';
-import { icons } from './icons.js';
 import { denied } from './guard.js';
 import { PRESETS, geometry, toSvgPath, isLine, newShape, newTextbox, smartChildren } from '../core/shapes.js';
 import { LAYOUTS, STYLES, STYLE_NAMES, parseItems, itemsToText, layout as smartLayout } from '../core/smartart.js';
@@ -280,7 +279,6 @@ const icon = (g) => { const s = newShape(g); const { path, extra } = geometry(g,
 registerMenu('shapesMenu', () => SHAPE_CATS.flatMap((cat) => [{ header: cat }, { grid: PRESETS.filter((p) => p[2] === cat).map(([g, label]) => ({ html: icon(g), title: label, fn: () => drawMode(() => newShape(g), 'Εισαγωγή σχήματος') })), cols: 10 }]));
 
 /* ---------- εικόνες ---------- */
-const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml' };
 function pickImage() {
   if (denied('objects') || S.doc.readOnly) return S.doc.readOnly && S.doc.onBlocked?.();
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/gif,image/bmp,image/webp';

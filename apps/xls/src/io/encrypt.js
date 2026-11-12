@@ -88,6 +88,6 @@ export function encryptOffice(zip, password, { spin = 100000 } = {}) {
   return writeCfb([
     { name: '\u0006DataSpaces', storage: [{ name: 'Version', data: hexb(DS.Version) }, { name: 'DataSpaceMap', data: hexb(DS.DataSpaceMap) }, { name: 'DataSpaceInfo', storage: [{ name: 'StrongEncryptionDataSpace', data: hexb(DS.StrongEncryptionDataSpace) }] }, { name: 'TransformInfo', storage: [{ name: 'StrongEncryptionTransform', storage: [{ name: '\u0006Primary', data: hexb(DS.Primary) }] }] }] },
     { name: 'EncryptionInfo', data: info }, { name: 'EncryptedPackage', data: pkg },
-  ]);
+  ], { tooBig: 'Το αρχείο είναι πολύ μεγάλο για κρυπτογράφηση (όριο περίπου 7 MB).' });
 }
 void kid;

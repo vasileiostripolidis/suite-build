@@ -162,7 +162,7 @@ async function customizeRibbon() {
 /* =================== προσαρμογή πληκτρολογίου =================== */
 const comboOf = (e) => [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.key.length === 1 ? (e.code.startsWith('Key') ? e.code.slice(3) : e.code.startsWith('Digit') ? e.code.slice(5) : e.key.toUpperCase()) : e.key === '+' || e.code === 'NumpadAdd' ? 'Plus' : e.key].filter(Boolean).join('+');
 async function customizeKeys(preCmd = null) {
-  closeMenus(); const idx = commandIndex(); const keys = store.get('customKeys', {});
+  closeMenus(); const idx = commandIndex();
   const styles = $$('#stylesGallery [data-style]').map((b) => ({ id: b.dataset.style, name: b.title.replace(/ \(.*\)$/, '') }));
   const r = await dialog('Προσαρμογή πληκτρολογίου', `<div class="grid2"><div><label>Κατηγορίες</label><select id="kbCat" size="4" style="width:100%"><option value="cmd" selected>Εντολές</option><option value="style">Στυλ</option><option value="sym">Σύμβολα</option></select><label>Αναζήτηση</label><input type="search" id="kbFind"></div>
     <div><label>Στοιχεία</label><select id="kbItems" size="9" style="width:100%"></select><input type="text" id="kbSym" placeholder="Σύμβολο (π.χ. €, ©, →)" hidden></div></div>
@@ -211,7 +211,7 @@ const OPT2 = {
   optDefFolder: ['defaultFolder', ''], optTplFolder: ['templatesFolder', ''], optAddress: ['userAddress', ''], optCompat: ['layoutCompat', 'word2019'],
 };
 function injectOptions() {
-  const disp = $('[data-opt-page="display"]'); const adv = $('[data-opt-page="advanced"]'); const gen = $('[data-opt-page="general"]'); if (!disp || $('#optPageGap')) return;
+  const disp = $('[data-opt-page="display"]'); const adv = $('[data-opt-page="advanced"]'); if (!disp || $('#optPageGap')) return;
   disp.insertAdjacentHTML('afterbegin', `<h3>Επιλογές εμφάνισης σελίδας</h3>${setting('', 'Εμφάνιση λευκού διαστήματος ανάμεσα στις σελίδες', 'Στη Διάταξη εκτύπωσης.', sw('optPageGap', true))}${setting('', 'Εμφάνιση επισημάνσεων', 'Το χρώμα επισήμανσης κειμένου.', sw('optShowHl', true))}${setting('', 'Εμφάνιση συμβουλών εγγράφου κατά την τοποθέτηση του δείκτη', 'Π.χ. διεύθυνση συνδέσμου, σχόλια.', sw('optDocTips', true))}`);
   adv.insertAdjacentHTML('beforeend', `<h3>Επιλογές επεξεργασίας για προχωρημένους</h3>${setting('', 'Να επιτρέπεται η μεταφορά και απόθεση κειμένου', '', sw('optDragDrop', true))}${setting('', 'Ερώτηση για ενημέρωση στυλ', 'Όταν εφαρμόζεις ξανά ένα στυλ σε κείμενο με αλλαγμένη μορφή.', sw('optStylePrompt', false))}${setting('', 'Ζωντανή προεπισκόπηση', 'Προσωρινή εμφάνιση γραμματοσειράς/στυλ/χρώματος όσο περνά το ποντίκι από πάνω.', sw('optLive', true))}
     <h3>Εμφάνιση περιεχομένου εγγράφου</h3>${setting('', 'Σκίαση πεδίων', '', `<select id="optFieldShade" class="select"><option value="never">Ποτέ</option><option value="always">Πάντα</option><option value="selected">Όταν επιλέγεται</option></select>`)}${setting('', 'Εμφάνιση αγκυλών σελιδοδεικτών', '', sw('optBmBrackets', false))}${setting('', 'Εμφάνιση σημαδιών περικοπής', '', sw('optCropMarks', false))}${setting('', 'Εμφάνιση κράτησης θέσης εικόνων', 'Πλαίσια αντί για εικόνες (πιο γρήγορη κύλιση).', sw('optPicPh', false))}${setting('', 'Επεκταμένες επικεφαλίδες κατά το άνοιγμα', '', sw('optExpandHeads', true))}

@@ -24,9 +24,6 @@ serde_json = "1"
 # κοινός κώδικας της σουίτας
 suite-winspell = { path = "../../../shared/rust/winspell" }
 
-[target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_Com"] }
-
 # Μικρό και γρήγορο εκτελέσιμο
 [profile.release]
 codegen-units = 1

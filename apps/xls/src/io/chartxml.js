@@ -1,5 +1,5 @@
 // Γραφήματα και γραφήματα σε κελιά σε OOXML (.xlsx): DrawingML chart (c:), σχέδιο (xdr:) και επέκταση x14 για sparklines.
-import { kids, kid, text, find, tag, esc, XML_HEAD } from './xml.js';
+import { kids, kid, text, find, esc, XML_HEAD } from './xml.js';
 import { colName, parseRange } from '../engine/address.js';
 import { readRef } from '../charts/model.js';
 import { isPie, isXY, PALETTES } from '../charts/render.js';
@@ -44,7 +44,6 @@ function serXml(wb, ch, s, i, kind) {
   const col = hex(s.color || pal[i % pal.length]); // πάντα ρητό χρώμα: χωρίς θέμα, άλλα προγράμματα δείχνουν κενές σειρές
   const sp = kind === 'line' || kind === 'scatterLines' || kind === 'radar' ? (col ? `<c:spPr><a:ln w="28575" cap="rnd"><a:solidFill><a:srgbClr val="${col}"/></a:solidFill><a:round/></a:ln></c:spPr>` : '')
     : kind === 'scatter' ? `<c:spPr><a:ln w="25400"><a:noFill/></a:ln></c:spPr>` : col ? `<c:spPr><a:solidFill><a:srgbClr val="${col}"/></a:solidFill></c:spPr>` : '';
-  const marker = kind === 'line' ? `<c:marker><c:symbol val="${ch.type === 'lineMarkers' || s.markers ? 'circle' : 'none'}"/>${ch.type === 'lineMarkers' || s.markers ? '<c:size val="5"/>' : ''}</c:marker>` : kind === 'scatter' || kind === 'scatterLines' ? '<c:marker><c:symbol val="circle"/><c:size val="5"/></c:marker>' : kind === 'radar' ? `<c:marker><c:symbol val="none"/></c:marker>` : '';
   const dPt = kind === 'pie' ? readRef(wb, s.val).vals.map((_, k) => `<c:dPt><c:idx val="${k}"/><c:bubble3D val="0"/><c:spPr><a:solidFill><a:srgbClr val="${hex(s.pointColors?.[k] || pal[k % pal.length])}"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr></c:dPt>`).join('') : '';
   const mk = (sym) => `<c:marker><c:symbol val="${sym}"/>${sym === 'none' ? '' : `<c:size val="5"/><c:spPr><a:solidFill><a:srgbClr val="${col}"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="${col}"/></a:solidFill></a:ln></c:spPr>`}</c:marker>`;
   const head = `<c:idx val="${i}"/><c:order val="${i}"/>${tx}${kind === 'pie' ? '' : sp}${kind === 'line' ? mk(ch.type === 'lineMarkers' || s.markers ? 'circle' : 'none') : kind === 'scatter' || kind === 'scatterLines' ? mk('circle') : kind === 'radar' ? mk('none') : ''}`;

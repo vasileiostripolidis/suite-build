@@ -1,5 +1,5 @@
 // Οικονομικές συναρτήσεις (χρονική αξία χρήματος, αποσβέσεις, ομόλογα, τοκομερίδια).
-import { ERR, isErr, MISSING, num, int, bool, flat, nums, scalar, arr, sum } from './util.js';
+import { ERR, isErr, num, int, bool, flat, nums, scalar, arr, sum } from './util.js';
 import { fromSerial, dateSerial } from '../values.js';
 import { yearfrac } from './date.js';
 import { parseValue } from './text.js';
@@ -8,7 +8,6 @@ export default function (ev) {
   const d = ev.def.bind(ev);
   const cat = 'financial';
   const L = { lift: true, cat };
-  const given = (v) => v !== undefined && v !== MISSING;
   const typ = (ctx, t) => (num(ctx, t, 0) ? 1 : 0);
   /* ---------- χρονική αξία ---------- */
   const fv = (r, n, p, pv, t) => (r === 0 ? -(pv + p * n) : -(pv * (1 + r) ** n + (p * (1 + r * t) * ((1 + r) ** n - 1)) / r));
@@ -162,7 +161,7 @@ export default function (ev) {
   const tb = (ctx, s, m) => { const S = dv(ctx, s); const M = dv(ctx, m); if (S >= M || M - S > 366) throw ERR.NUM; return M - S; };
   d('TBILLPRICE', (ctx, s, m, dsc) => { const dsm = tb(ctx, s, m); const D = num(ctx, dsc); if (D <= 0) throw ERR.NUM; return 100 * (1 - (D * dsm) / 360); }, { min: 3, max: 3, ...L });
   d('TBILLYIELD', (ctx, s, m, p) => { const dsm = tb(ctx, s, m); const P = num(ctx, p); if (P <= 0) throw ERR.NUM; return ((100 - P) / P) * (360 / dsm); }, { min: 3, max: 3, ...L });
-  d('TBILLEQ', (ctx, s, m, dsc) => { const dsm = tb(ctx, s, m); const D = num(ctx, dsc); if (D <= 0) throw ERR.NUM; if (dsm <= 182) return (365 * D) / (360 - D * dsm); const price2 = 100 * (1 - (D * dsm) / 360); const a = dsm / 365 / 2 - 0.25 * 0; const t = dsm / 365; return (-2 * t + 2 * Math.sqrt(t * t - (2 * t - 1) * (1 - 100 / price2))) / (2 * t - 1); }, { min: 3, max: 3, ...L });
+  d('TBILLEQ', (ctx, s, m, dsc) => { const dsm = tb(ctx, s, m); const D = num(ctx, dsc); if (D <= 0) throw ERR.NUM; if (dsm <= 182) return (365 * D) / (360 - D * dsm); const price2 = 100 * (1 - (D * dsm) / 360); const t = dsm / 365; return (-2 * t + 2 * Math.sqrt(t * t - (2 * t - 1) * (1 - 100 / price2))) / (2 * t - 1); }, { min: 3, max: 3, ...L });
   d('DOLLARDE', (ctx, v, f) => { const x = num(ctx, v); const F = Math.trunc(num(ctx, f)); if (F < 0) throw ERR.NUM; if (F === 0) throw ERR.DIV0; const i = Math.trunc(x); const dig = Math.ceil(Math.log10(F + 1e-12)); return i + ((x - i) * 10 ** dig) / F; }, { min: 2, max: 2, ...L });
   d('DOLLARFR', (ctx, v, f) => { const x = num(ctx, v); const F = Math.trunc(num(ctx, f)); if (F < 0) throw ERR.NUM; if (F === 0) throw ERR.DIV0; const i = Math.trunc(x); const dig = Math.ceil(Math.log10(F + 1e-12)); return i + ((x - i) * F) / 10 ** dig; }, { min: 2, max: 2, ...L });
   void sum; void arr; void db2;

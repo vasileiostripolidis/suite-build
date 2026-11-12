@@ -252,7 +252,7 @@ export function decodeFormula(rgce, extra, r, c, G, wb, sharedRel) {
   const xti = (i) => { const x = G.externsheet[i]; if (!x) return '#REF'; const sb = G.supbooks[x.sup]; if (sb && !sb.self) return '[ext]'; if (x.first < 0 || x.first >= G.sheets.length) return '#REF'; const a = G.sheets[x.first].name; const b = x.last !== x.first && x.last >= 0 ? G.sheets[x.last]?.name : null; return b ? sheetQ(a + ':' + b).replace(/^'(.*)'$/, "'$1'") : sheetQ(a); };
   const bin = (op) => { const b = st.pop(); const a = st.pop(); st.push(a + op + b); };
   while (p < d.length) {
-    const t = d[p++]; const base = t & 0x1f; const cls = t >= 0x20 ? (t & 0x1f) | 0x20 : t;
+    const t = d[p++]; const cls = t >= 0x20 ? (t & 0x1f) | 0x20 : t;
     if (t < 0x20) {
       switch (t) {
         case 0x01: throw new Error('ptgExp'); case 0x02: throw new Error('ptgTbl');

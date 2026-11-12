@@ -1,7 +1,7 @@
 // Ενέργειες πάνω στην επιλογή: μορφοποίηση, πρόχειρο, εισαγωγή/διαγραφή, συμπλήρωση, απαλοιφή, αυτόματη άθροιση, μεγέθη.
 import { denied, lockedIn, isProtected } from './guard.js';
 import { S, sheet, lastRange, emit, toast, commands } from './state.js';
-import { selectRange, selectCell, forEachSelected, currentRegion, dataChanged } from './sel.js';
+import { selectRange, selectCell, currentRegion, dataChanged } from './sel.js';
 import { invalidateGeom, render, geom, displayText } from './grid.js';
 import { startEdit } from './editor.js';
 import { intern, merge, styleAt, styleIndexAt, cssFont } from '../core/styles.js';

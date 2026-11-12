@@ -126,7 +126,7 @@ export function solveModel(model) {
 }
 /** Μη γραμμική: ποινές για τους περιορισμούς + BFGS με αριθμητική κλίση, σε κύκλους με αυξανόμενη ποινή. */
 function grg(model, evalAll, ints) {
-  const { n } = model; const sign = model.sense === 'min' ? 1 : model.sense === 'max' ? -1 : 0;
+  const sign = model.sense === 'min' ? 1 : model.sense === 'max' ? -1 : 0;
   const viol = (e) => { let v = 0; for (const c of e.cs) for (let t = 0; t < c.l.length; t++) { const d = c.l[t] - c.r[t]; if (c.op === '<=' && d > 0) v += d * d; else if (c.op === '>=' && d < 0) v += d * d; else if (c.op === '=') v += d * d; } return v; };
   const clamp = (x) => x.map((v, j) => { let y = model.nonneg ? Math.max(0, v) : v; if ((model.bins || []).includes(j)) y = Math.min(1, Math.max(0, y)); return y; });
   let mu = 10; let x = clamp([...model.x0]);

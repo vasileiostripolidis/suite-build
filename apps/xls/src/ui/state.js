@@ -19,4 +19,15 @@ const listeners = new Map();
 export function on(ev, fn) { if (!listeners.has(ev)) listeners.set(ev, new Set()); listeners.get(ev).add(fn); }
 export function emit(ev, data) { for (const fn of listeners.get(ev) || []) fn(data); }
 export const commands = {};
+/**
+ * Εντολές που φορτώνουν τον κώδικά τους μόνο την πρώτη φορά που χρησιμοποιούνται (λιγότερο JavaScript στην εκκίνηση).
+ * Το module, όταν φορτωθεί, αντικαθιστά τις προσωρινές εντολές με τις πραγματικές (Object.assign(commands, …)).
+ */
+export function lazyCommands(names, load) {
+  let p = null;
+  for (const n of names) {
+    const stub = async (...a) => { p ||= load(); await p; if (commands[n] === stub) throw new Error(`Η εντολή «${n}» δεν φορτώθηκε.`); return commands[n](...a); };
+    commands[n] = stub;
+  }
+}
 export function toast(msg, ms = 3200) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => t.remove(), ms); }

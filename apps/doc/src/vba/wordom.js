@@ -327,7 +327,7 @@ export function createWord(editor, ctx) {
   }
   function tableObj(t) {
     const T = new H('Table'); const pos = t.pos; const node = () => st().doc.nodeAt(pos);
-    const cellAt = (r, c) => { const m = model(); const tn = node(); let k = 0; let res = null; tn.forEach((row, ro, ri) => { row.forEach((cell, co, ci) => { const cpos = pos + 1 + ro + 1 + co; if (ri === r - 1 && ci === c - 1) res = m.cells.find((x) => x.pos === cpos); k++; }); }); if (!res) throw new VbaError('Το ζητούμενο κελί δεν υπάρχει', 5941); return res; };
+    const cellAt = (r, c) => { const m = model(); const tn = node(); let res = null; tn.forEach((row, ro, ri) => { row.forEach((cell, co, ci) => { const cpos = pos + 1 + ro + 1 + co; if (ri === r - 1 && ci === c - 1) res = m.cells.find((x) => x.pos === cpos); }); }); if (!res) throw new VbaError('Το ζητούμενο κελί δεν υπάρχει', 5941); return res; };
     Object.assign(T, {
       g_rows: () => Object.assign(coll('Rows', () => { const out = []; node().forEach((row, ro, ri) => out.push({ obj: () => rowObj(ri + 1) })); return out; }), { m_add: () => { ctx.tableCmd?.(pos, 'addRowAfter'); cache = null; return rowObj(node().childCount); } }),
       g_columns: () => Object.assign(coll('Columns', () => { const out = []; node().firstChild.forEach(() => out.push({ obj: () => T })); return out; }), { m_add: () => { ctx.tableCmd?.(pos, 'addColumnAfter'); cache = null; } }),

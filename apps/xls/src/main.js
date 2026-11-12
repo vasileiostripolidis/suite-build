@@ -1,6 +1,6 @@
 // XLS — εκκίνηση και σύνδεση όλων των τμημάτων της διεπαφής.
 import './style.css';
-import { S, $, $$, on, emit, commands, toast, sheet, lastRange } from './ui/state.js';
+import { S, $, $$, on, emit, commands, lazyCommands, toast, sheet, lastRange } from './ui/state.js';
 import { icons } from './ui/icons.js';
 import { Workbook } from './engine/workbook.js';
 import { Doc } from './core/doc.js';
@@ -36,8 +36,6 @@ import './ui/comments.js';
 import './ui/review.js';
 import './ui/proofing.js';
 import './ui/track.js';
-import './ui/powerquery.js';
-import './ui/datamodel.js';
 import './ui/macros.js';
 import { scheduleUpdates, checkForUpdates, getUpdateSettings, setUpdateSettings } from './ui/updates.js';
 import { version as APP_VERSION } from '../package.json';
@@ -49,6 +47,9 @@ import { TEMPLATES } from './ui/templates.js';
 import { syncDefaultFont } from './core/themes.js';
 import { DEFAULT_FONT } from './core/styles.js';
 import './ui/themes.js';
+// Power Query και μοντέλο δεδομένων: φορτώνονται με την πρώτη χρήση
+lazyCommands(['pqFromCsv', 'pqFromTable', 'pqManage', 'refreshAllData'], () => import('./ui/powerquery.js'));
+lazyCommands(['dataModel', 'modelPivot'], () => import('./ui/datamodel.js'));
 import { listTemplates, getTemplate, removeTemplate } from './ui/personal.js';
 import { initShapesTab, preloadMedia } from './ui/shapes.js';
 

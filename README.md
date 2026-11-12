@@ -7,7 +7,8 @@
 |---|---|
 | `apps/doc` | DOC — επεξεργαστής κειμένου (`.docx`) |
 | `apps/xls` | XLS — υπολογιστικό φύλλο (`.xlsx`) |
-| `shared/vba` | Διερμηνέας VBA (ρύθμιση ανά εφαρμογή με `configureVba`) |
+| `shared/vba` | Διερμηνέας VBA (`configureVba`) και έργα VBA / vbaProject.bin (`vbaTools`) |
+| `shared/io` | Εγγραφή Compound File Binary (vbaProject.bin, ActiveX, .xls, κρυπτογραφημένα αρχεία) |
 | `shared/rust/winspell` | Ορθογραφικός έλεγχος με τα λεξικά των Windows (crate Rust) |
 | `shared/scripts` | Εργαλεία χτισίματος (π.χ. εικονίδια Lucide) |
 

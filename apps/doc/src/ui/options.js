@@ -19,7 +19,6 @@ export function loadOptions() {
   for (const [id, [k, d]] of Object.entries(OPTS)) { const el = document.getElementById(id); if (!el) continue; const v = store.get(k, d); if (el.type === 'checkbox') el.checked = !!v; else el.value = v; }
 }
 function applyOptions() {
-  const t = store.get('appTheme', 'system');
   applyTheme();
   document.body.classList.toggle('show-marks', !!store.get('alwaysMarks', false));
   document.body.classList.toggle('hide-hidden', !store.get('showHidden', true));

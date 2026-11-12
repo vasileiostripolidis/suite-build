@@ -43,7 +43,7 @@ export function commit() {
   const v = editor.view.dom.getBoundingClientRect(); const s = scale();
   const hit = editor.view.posAtCoords({ left: v.left + (editor.view.dom.offsetWidth / 2) * s, top: v.top + Math.max(0, y1) * s }) || { pos: 0 };
   const $p = editor.state.doc.resolve(Math.min(hit.pos, editor.state.doc.content.size)); const at = $p.depth ? $p.before(1) : 0;
-  const tr0 = editor.state.tr; const selBefore = editor.state.selection.from;
+  const tr0 = editor.state.tr;
   editor.view.dispatch(tr0.insert(at, editor.schema.nodes.image.create({ src: svgToDataUrl(inkSvg(ink)), width: w, ink, alt: 'Μελάνι', wrap: 'front', posX: 0, posY: 0 })));
   // διόρθωση θέσης με βάση την πραγματική θέση του περιέκτη
   requestAnimationFrame(() => {
