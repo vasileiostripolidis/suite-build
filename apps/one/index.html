@@ -32,6 +32,7 @@
     <button class="tab" data-tab="insert">Εισαγωγή</button>
     <button class="tab" data-tab="draw">Σχεδίαση</button>
     <button class="tab" data-tab="history">Ιστορικό</button>
+    <button class="tab" data-tab="review">Αναθεώρηση</button>
     <button class="tab" data-tab="view">Προβολή</button>
     <button class="tab contextual" data-tab="table" hidden>Πίνακας</button>
     <span class="grow"></span>
@@ -129,6 +130,13 @@
         <div class="glabel">Εικόνες και σύνδεσμοι</div>
       </div>
       <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="insertFile" title="Συνημμένο αρχείο μέσα στη σελίδα (διπλό κλικ για αποθήκευση)"><i data-lucide="paperclip"></i><span>Συνημμένο αρχείο</span></button>
+          <button class="big" data-cmd="recordAudio" title="Ηχογράφηση από το μικρόφωνο"><i data-lucide="mic"></i><span>Ηχογράφηση</span></button>
+        </div>
+        <div class="glabel">Αρχεία</div>
+      </div>
+      <div class="group">
         <div class="row big-row"><div class="col">
           <button class="btn" data-cmd="insertDate" title="Ημερομηνία (Alt+Shift+D)"><i data-lucide="calendar"></i> Ημερομηνία</button>
           <button class="btn" data-cmd="insertTime" title="Ώρα (Alt+Shift+T)"><i data-lucide="clock"></i> Ώρα</button>
@@ -183,8 +191,30 @@
         <div class="row big-row">
           <button class="big" data-cmd="recentEdits" title="Σελίδες που άλλαξαν πρόσφατα"><i data-lucide="history"></i><span>Πρόσφατες αλλαγές</span></button>
           <button class="big" data-cmd="showTrash" title="Διαγραμμένες σελίδες και ενότητες (κρατούνται 60 ημέρες)"><i data-lucide="trash"></i><span>Κάδος σημειωματαρίου</span></button>
+          <button class="big" data-cmd="pageVersions" title="Παλαιότερες εκδόσεις της σελίδας"><i data-lucide="file-clock"></i><span>Εκδόσεις σελίδας</span></button>
         </div>
         <div class="glabel">Ιστορικό</div>
+      </div>
+    </div>
+
+    <!-- Αναθεώρηση -->
+    <div class="panel" data-panel="review" hidden>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="toggleSpell" title="Υπογράμμιση ορθογραφικών λαθών κατά την πληκτρολόγηση"><i data-lucide="spell-check"></i><span>Ορθογραφία</span></button>
+          <button class="big" data-cmd="wordCount" title="Λέξεις και χαρακτήρες"><i data-lucide="whole-word"></i><span>Λέξεις</span></button>
+        </div>
+        <div class="glabel">Γλωσσικός έλεγχος</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="protectSection" title="Προστασία της τρέχουσας ενότητας με κωδικό (κρυπτογράφηση)"><i data-lucide="lock-keyhole"></i><span>Κωδικός πρόσβασης</span></button>
+          <div class="col">
+            <button class="btn" data-cmd="lockAll" title="Κλείδωμα όλων των προστατευμένων ενοτήτων (Ctrl+Alt+L)"><i data-lucide="lock"></i> Κλείδωμα όλων</button>
+            <button class="btn" data-cmd="removeProtection"><i data-lucide="lock-open"></i> Κατάργηση κωδικού</button>
+          </div>
+        </div>
+        <div class="glabel">Προστασία</div>
       </div>
     </div>
 
@@ -270,6 +300,7 @@
     </aside>
     <section class="page-area" id="pageArea">
       <div class="findbar" id="findbar" hidden><i data-lucide="search"></i><input id="findInput" placeholder="Εύρεση στη σελίδα" /><span id="findCount"></span><button class="btn ic" data-cmd="findPrev" title="Προηγούμενο (Shift+Enter)"><i data-lucide="chevron-up"></i></button><button class="btn ic" data-cmd="findNext" title="Επόμενο (Enter)"><i data-lucide="chevron-down"></i></button><button class="btn ic" data-cmd="closeFind" title="Κλείσιμο (Esc)"><i data-lucide="x"></i></button></div>
+      <div class="lock-panel" id="lockPanel" hidden><i data-lucide="lock-keyhole"></i><h3>Η ενότητα «<span class="lk-name"></span>» προστατεύεται με κωδικό</h3><p>Πληκτρολογήστε τον κωδικό για να δείτε τις σελίδες της.</p><div class="lk-row"><input type="password" class="sel" placeholder="Κωδικός" autocomplete="current-password" /><button class="pbtn primary">Ξεκλείδωμα</button></div><div class="lk-err"></div></div>
       <div class="page-scroll" id="pageScroll">
         <div class="page" id="page">
           <div class="ptitle-wrap"><div class="ptitle" id="pageTitle" contenteditable="true" spellcheck="true" data-ph="Τίτλος σελίδας"></div><div class="pdate" id="pageDate"></div></div>

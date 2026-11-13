@@ -1,6 +1,7 @@
 // Αποθήκευση σημειωματαρίων. Στην εφαρμογή: ένα αρχείο .onb (JSON) ανά σημειωματάριο, στον φάκελο Έγγραφα\ONE
 // ή όπου το άνοιξε ο χρήστης. Στον browser (δοκιμές): IndexedDB. Η αποθήκευση γίνεται πάντα αυτόματα.
 import { normalizeNotebook, newNotebook } from './model.js';
+import { forStorage } from './protect.js';
 
 export const isDesktop = typeof window !== 'undefined' && !!window.__TAURI_INTERNALS__;
 let T = null;
@@ -41,9 +42,10 @@ export async function loadAll() {
 }
 /** Αποθήκευση (ολόκληρο το σημειωματάριο). */
 export async function save(entry) {
-  if (!isDesktop) return idbPut(entry.nb);
+  const data = await forStorage(entry.nb); // οι προστατευμένες ενότητες μόνο κρυπτογραφημένες
+  if (!isDesktop) return idbPut(data);
   if (!entry.path) entry.path = await freePath(entry.nb.name);
-  await writePath(entry.path, enc.encode(JSON.stringify(entry.nb)));
+  await writePath(entry.path, enc.encode(JSON.stringify(data)));
   setReg([...reg(), entry.path]);
 }
 async function freePath(name) {

@@ -52,6 +52,7 @@ lazyCommands(['pqFromCsv', 'pqFromTable', 'pqManage', 'refreshAllData'], () => i
 lazyCommands(['dataModel', 'modelPivot'], () => import('./ui/datamodel.js'));
 import { listTemplates, getTemplate, removeTemplate } from './ui/personal.js';
 import { initShapesTab, preloadMedia } from './ui/shapes.js';
+import './ui/auditing.js';
 import { initRibbonFit } from '../../../shared/js/ribbonfit.js';
 
 /* ---------- βιβλίο ---------- */
@@ -308,7 +309,7 @@ async function initWindow() {
 function initFileKeys() {
   document.addEventListener('keydown', async (e) => {
     const ctrl = e.ctrlKey || e.metaKey; const k = e.key.toLowerCase();
-    const cmd = e.key === 'F12' ? 'saveAs' : ctrl && !e.altKey && !e.shiftKey && k === 'p' ? 'openPrint' : ctrl && !e.altKey && k === 's' ? (e.shiftKey ? 'saveAs' : 'save') : ctrl && !e.altKey && !e.shiftKey && k === 'o' ? 'open' : ctrl && !e.altKey && !e.shiftKey && k === 'n' ? 'newBook' : null;
+    const cmd = e.key === 'F12' ? 'saveAs' : ctrl && !e.altKey && !e.shiftKey && k === 'p' ? 'openPrint' : ctrl && !e.altKey && k === 's' ? (e.shiftKey ? 'saveAs' : 'save') : ctrl && !e.altKey && !e.shiftKey && k === 'o' ? 'open' : ctrl && !e.altKey && !e.shiftKey && k === 'n' ? 'newBook' : ctrl && !e.altKey && !e.shiftKey && k === 'k' ? 'insertLink' : null;
     if (!cmd || document.querySelector('dialog[open]')) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (isEditing()) { const m = await import('./ui/editor.js'); if (!m.commitEdit(null)) return; }

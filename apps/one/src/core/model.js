@@ -23,6 +23,7 @@ export function normalizeNotebook(o) {
   const nb = { format: 'one-notebook', v: 1, id: String(o.id || uid()), name: String(o.name || 'Σημειωματάριο'), color: String(o.color || NOTEBOOK_COLORS[0]), created: +o.created || Date.now(), sections: [], trash: Array.isArray(o.trash) ? o.trash : [] };
   for (const s of o.sections) {
     const sec = { id: String(s.id || uid()), name: String(s.name || 'Ενότητα'), color: String(s.color || SECTION_COLORS[0]), pages: [] };
+    if (s.prot && typeof s.prot.salt === 'string' && typeof s.prot.data === 'string' && typeof s.prot.iv === 'string') sec.prot = { salt: s.prot.salt, iv: s.prot.iv, data: s.prot.data };
     for (const p of s.pages || []) sec.pages.push(normalizePage(p));
     nb.sections.push(sec);
   }
@@ -30,6 +31,8 @@ export function normalizeNotebook(o) {
 }
 export function normalizePage(p) {
   const pg = { ...newPage(), ...p }; pg.id = String(pg.id); pg.title = String(pg.title || ''); pg.level = pg.level ? 1 : 0;
+  pg.files = {}; for (const [k, f] of Object.entries(p.files || {})) if (f && typeof f.data === 'string' && /^[\w-]+$/.test(k)) pg.files[k] = { name: String(f.name || 'αρχείο').slice(0, 200), mime: String(f.mime || 'application/octet-stream').slice(0, 100), data: f.data, size: +f.size || 0 };
+  pg.versions = (Array.isArray(p.versions) ? p.versions : []).slice(-15).map((v) => ({ at: +v.at || 0, title: String(v.title || ''), blocks: Array.isArray(v.blocks) ? v.blocks : [], ink: Array.isArray(v.ink) ? v.ink : [] }));
   pg.blocks = (Array.isArray(p.blocks) ? p.blocks : []).map((b) => ({ id: String(b.id || uid()), x: +b.x || 0, y: +b.y || 0, w: Math.max(80, +b.w || 480), html: String(b.html || '') }));
   pg.ink = (Array.isArray(p.ink) ? p.ink : []).filter((s) => Array.isArray(s.pts)).map((s) => ({ id: String(s.id || uid()), tool: s.tool === 'hl' ? 'hl' : 'pen', color: String(s.color || '#000'), size: +s.size || 2, pts: s.pts.map((q) => [+q[0] || 0, +q[1] || 0]) }));
   return pg;

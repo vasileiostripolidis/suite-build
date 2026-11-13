@@ -3,6 +3,7 @@
 // ώστε η εμφάνιση να μένει ίδια. Ό,τι δεν υποστηρίζεται ακόμα (γραφήματα, SmartArt, ενσωματωμένα αντικείμενα)
 // εμφανίζεται ως πλαίσιο και αναφέρεται στον χρήστη.
 import { unzipSync, strFromU8 } from 'fflate';
+import { readTiming } from '../core/anim.js';
 import { parseXML, kids, kid, text as xtext } from '../../../../shared/xml/xml.js';
 import { uid, SIZES } from '../core/model.js';
 
@@ -204,7 +205,7 @@ export function readPptx(bytes) {
     let xf = el.n === 'graphicFrame' ? xfrmOf(el) : xfrmOf(spPr);
     if (!xf || (!xf.w && !xf.h && ph)) xf = (lp && xfrmOf(kid(lp.el, 'spPr'))) || (mp && xfrmOf(kid(mp.el, 'spPr'))) || xf;
     if (!xf) return null;
-    const base = { id: uid('sh'), name: cNv?.a.name || '', alt: cNv?.a.descr || undefined, x: xf.x, y: xf.y, w: xf.w, h: xf.h, rot: xf.rot || 0, flipH: xf.flipH || undefined, flipV: xf.flipV || undefined, ph: ph || undefined };
+    const base = { id: uid('sh'), _spid: cNv?.a.id, name: cNv?.a.name || '', alt: cNv?.a.descr || undefined, x: xf.x, y: xf.y, w: xf.w, h: xf.h, rot: xf.rot || 0, flipH: xf.flipH || undefined, flipV: xf.flipV || undefined, ph: ph || undefined };
     if (el.n === 'pic') {
       const bf = kid(el, 'blipFill'); const blip = kid(bf, 'blip'); const r = ctx.rels.get(blip?.a['r:embed']); const id = r ? addMedia(r.target) : null;
       const sr = kid(bf, 'srcRect'); const crop = sr && (sr.a.l || sr.a.t || sr.a.r || sr.a.b) ? { l: (+sr.a.l || 0) / 100000, t: (+sr.a.t || 0) / 100000, r: (+sr.a.r || 0) / 100000, b: (+sr.a.b || 0) / 100000 } : undefined;
@@ -282,6 +283,7 @@ export function readPptx(bytes) {
   // όλες οι διατάξεις του αφεντικού (με τη σειρά του), ώστε να είναι διαθέσιμες για νέες διαφάνειες
   if (masterPath) { const mx = kid(xml(masterPath), 'sldMaster'); for (const l of kids(kid(mx, 'sldLayoutIdLst'), 'sldLayoutId')) { const t = masterRels.get(l.a['r:id'])?.target; if (t && has(t)) readLayout(t); } }
   const slides = [];
+  const cmAuthors = new Map(); { const ap = relOfType(presRels, 'commentAuthors')?.target; if (ap && has(ap)) for (const a of kids(kid(xml(ap), 'cmAuthorLst'), 'cmAuthor')) cmAuthors.set(a.a.id, a.a.name); }
   for (const sid of kids(kid(P, 'sldIdLst'), 'sldId')) {
     const path = presRels.get(sid.a['r:id'])?.target; if (!path || !has(path)) continue;
     const x = kid(xml(path), 'sld'); const rels = relsOf(path);
@@ -292,9 +294,24 @@ export function readPptx(bytes) {
     let notes = ''; const np = relOfType(rels, 'notesSlide')?.target;
     if (np && has(np)) { const nx = xml(np); const body = phIndex(kid(kid(kid(nx, 'notes'), 'cSld'), 'spTree')).find((p) => p.type === 'body'); if (body) notes = kids(kid(body.el, 'txBody'), 'p').map((p) => xtext(p).replace(/\s+$/, '')).join('\n').trim(); }
     const tr = readTransition(x);
-    slides.push({ id: uid('sl'), layout: L.id, shapes, notes, bg: bgOf(kid(x, 'cSld'), rels), transition: tr, hidden: x.a.show === '0', hideDecor: x.a.showMasterSp === '0' || undefined });
+    const spidMap = new Map(); const strip = (list) => { for (const s of list) { if (s._spid != null) spidMap.set(String(s._spid), s.id); delete s._spid; if (s.children) strip(s.children); if (s.shapes) strip(s.shapes); } }; strip(shapes);
+    const anims = readTiming(kid(x, 'timing'), spidMap, { kid, kids }); if (anims.unknown) losses.add('ορισμένες κινήσεις (αντικαταστάθηκαν με παρόμοιες)');
+    // σχόλια (κλασική μορφή· οι απαντήσεις έχουν p15:parentCm)
+    let comments; const cp = relOfType(rels, 'comments')?.target;
+    if (cp && has(cp)) {
+      const byKey = new Map(); comments = [];
+      for (const cm of kids(kid(xml(cp), 'cmLst'), 'cm')) {
+        const pos = kid(cm, 'pos'); const author = cmAuthors.get(cm.a.authorId) || 'Χρήστης'; const text = xtext(kid(cm, 'text'));
+        let parent = null; const scanP = (e) => { if (!e || typeof e !== 'object') return; if (e.n === 'parentCm') parent = `${e.a.authorId}:${e.a.idx}`; for (const c of e.c || []) scanP(c); }; scanP(kid(cm, 'extLst'));
+        const date = cm.a.dt ? (/Z|[+-]\d\d:?\d\d$/.test(cm.a.dt) ? cm.a.dt : cm.a.dt + 'Z') : undefined;
+        if (parent && byKey.has(parent)) { byKey.get(parent).replies.push({ id: uid('cr'), author, text, date }); continue; }
+        const c = { id: uid('cm'), author, text, date, x: (+pos?.a.x || 0) / 8, y: (+pos?.a.y || 0) / 8, replies: [] }; comments.push(c); byKey.set(`${cm.a.authorId}:${cm.a.idx}`, c);
+      }
+      if (!comments.length) comments = undefined;
+    }
+    slides.push({ id: uid('sl'), layout: L.id, shapes, notes, bg: bgOf(kid(x, 'cSld'), rels), transition: tr, anims: anims.length ? [...anims] : undefined, comments, hidden: x.a.show === '0', hideDecor: x.a.showMasterSp === '0' || undefined });
   }
-  for (const L of layouts.values()) { for (const s of L.decor) delete s._levels; delete L.master; delete L.rels; delete L.tree; delete L.phList; }
+  for (const L of layouts.values()) { for (const s of L.decor) { delete s._levels; delete s._spid; } for (const s of L.phs || []) delete s._spid; delete L.master; delete L.rels; delete L.tree; delete L.phList; }
   // ιδιότητες εγγράφου
   const core = xml('docProps/core.xml'); const cp = core ? kid(core, 'coreProperties') : null;
   const props = { title: xtext(kid(cp, 'title')), author: xtext(kid(cp, 'creator')), created: xtext(kid(cp, 'created')) || undefined };

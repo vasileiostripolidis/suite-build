@@ -1,5 +1,7 @@
 // Η διαφάνεια σε επεξεργασία: σχεδίαση, επιλογή, μετακίνηση, αλλαγή μεγέθους, περιστροφή, έξυπνοι οδηγοί, εισαγωγή σχημάτων.
 import { S, $, on, emit, slide, selected, commands, toast } from './state.js';
+import { animBadges } from './anims.js';
+import { commentMarkers } from './comments.js';
 import { drawSlide, neededHeight } from '../core/render.js';
 import { isLine } from '../../../../shared/draw/shapes.js';
 import { imageGetter } from './images.js';
@@ -79,6 +81,7 @@ function drawOverlay() {
   const ov = overlay(); if (!ov) return; const z = S.zoom;
   for (const el of [...ov.children]) if (!el.classList.contains('text-editor')) el.remove();
   if (S.grid) { const g = document.createElement('div'); g.className = 'gridlines'; g.style.inset = '40px'; const step = 36 * z; g.style.backgroundSize = `${step}px ${step}px`; ov.appendChild(g); }
+  animBadges(ov, z); commentMarkers(ov, z);
   const sel = selected(); const single = sel.length === 1 ? sel[0] : null;
   for (const s of sel) {
     const line = s.kind === 'sp' && isLine(s.geom);

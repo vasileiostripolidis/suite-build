@@ -74,5 +74,9 @@ export function showContextMenu(x, y, zone) {
   if (zone === 'colhead') items.push({ label: 'Εισαγωγή', icon: 'between-vertical-start', cmd: 'insertCols' }, { label: 'Διαγραφή', icon: 'trash-2', cmd: 'deleteCols' }, { label: 'Απαλοιφή περιεχομένων', cmd: 'clearContents' }, '-', { label: 'Πλάτος στήλης…', cmd: 'colWidth' }, { label: 'Απόκρυψη', cmd: 'hideCols' }, { label: 'Επανεμφάνιση', cmd: 'unhideCols' });
   else if (zone === 'rowhead') items.push({ label: 'Εισαγωγή', icon: 'between-horizontal-start', cmd: 'insertRows' }, { label: 'Διαγραφή', icon: 'trash-2', cmd: 'deleteRows' }, { label: 'Απαλοιφή περιεχομένων', cmd: 'clearContents' }, '-', { label: 'Ύψος γραμμής…', cmd: 'rowHeight' }, { label: 'Απόκρυψη', cmd: 'hideRows' }, { label: 'Επανεμφάνιση', cmd: 'unhideRows' });
   else items.push({ label: 'Εισαγωγή…', icon: 'plus', cmd: 'insertDialog' }, { label: 'Διαγραφή…', icon: 'minus', cmd: 'deleteDialog' }, { label: 'Απαλοιφή περιεχομένων', icon: 'eraser', cmd: 'clearContents' }, '-', { label: 'Μορφή κελιών…', icon: 'settings-2', cmd: 'formatCells', kbd: 'Ctrl+1' }, { label: 'Ορισμός ονόματος…', icon: 'tag', cmd: 'defineName' }, '-', { label: 'Νέο σχόλιο', icon: 'message-square-plus', cmd: 'newComment' }, { label: 'Νέα σημείωση', icon: 'sticky-note', cmd: 'editNote', kbd: 'Shift+F2' }, { label: 'Διαγραφή σχολίου', icon: 'message-square-x', cmd: 'deleteComment' });
+  if (zone !== 'colhead' && zone !== 'rowhead') {
+    const l = S.wb.sheets[S.si].props.links?.find((x) => x.r === S.sel.r && x.c === S.sel.c);
+    items.push('-', ...(l ? [{ label: 'Άνοιγμα συνδέσμου', icon: 'external-link', cmd: 'openLink' }, { label: 'Επεξεργασία συνδέσμου…', icon: 'link', cmd: 'editLink' }, { label: 'Κατάργηση συνδέσμου', icon: 'unlink', cmd: 'removeLink' }] : [{ label: 'Σύνδεσμος…', icon: 'link', cmd: 'insertLink', kbd: 'Ctrl+K' }]));
+  }
   showMenu(x, y, items);
 }

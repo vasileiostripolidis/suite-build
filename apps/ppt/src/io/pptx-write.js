@@ -2,6 +2,7 @@
 // Γράφονται: θέμα, «αφεντικό» διαφανειών, διατάξεις, διαφάνειες (σχήματα, εικόνες, πίνακες, κείμενο),
 // σημειώσεις ομιλητή, μεταβάσεις, ιδιότητες εγγράφου.
 import { zipSync, strToU8 } from 'fflate';
+import { timingXml } from '../core/anim.js';
 import { parseColorRef, layoutOf, textDefaults, levelDefaults, resolveColor } from '../core/model.js';
 import { bulletOf } from '../core/text.js';
 
@@ -213,11 +214,24 @@ export function writePptx(pres, opts = {}) {
   // διαφάνειες
   const hasNotes = pres.slides.some((s) => s.notes?.trim());
   const presRels = new Rels(pres, pkg); presRels.add(`${R}/slideMaster`, 'slideMasters/slideMaster1.xml');
-  const sldIds = [];
+  const sldIds = []; const cmAuthors = new Map();
   pres.slides.forEach((sl, i) => {
     const n = i + 1; const rels = new Rels(pres, pkg); const L = layoutOf(pres, sl);
     rels.add(`${R}/slideLayout`, `../slideLayouts/slideLayout${layouts.indexOf(L) + 1}.xml`);
+    if (sl.comments?.length) {
+      // σχόλια (κλασική μορφή PowerPoint· οι απαντήσεις συνδέονται με p15:threadingInfo)
+      const aid = (name) => { if (!cmAuthors.has(name)) cmAuthors.set(name, { id: cmAuthors.size, last: 0 }); return cmAuthors.get(name); };
+      const dt = (d) => { try { return new Date(d).toISOString().replace('Z', ''); } catch { return new Date().toISOString().replace('Z', ''); } };
+      let x = ''; for (const c of sl.comments) {
+        if (!c.text && !c.replies?.length) continue;
+        const a = aid(c.author || 'Χρήστης'); const idx = ++a.last; const pos = `<p:pos x="${Math.round(c.x * 8)}" y="${Math.round(c.y * 8)}"/>`;
+        x += `<p:cm authorId="${a.id}" dt="${dt(c.date)}" idx="${idx}">${pos}<p:text>${esc(c.text || '')}</p:text></p:cm>`;
+        for (const r of c.replies || []) { const ra = aid(r.author || 'Χρήστης'); const ri = ++ra.last; x += `<p:cm authorId="${ra.id}" dt="${dt(r.date)}" idx="${ri}">${pos}<p:text>${esc(r.text)}</p:text><p:extLst><p:ext uri="{C676402C-5697-4E1C-873F-D02D1690AC5C}"><p15:threadingInfo xmlns:p15="http://schemas.microsoft.com/office/powerpoint/2012/main" timeZoneBias="0"><p15:parentCm authorId="${a.id}" idx="${idx}"/></p15:threadingInfo></p:ext></p:extLst></p:cm>`; }
+      }
+      if (x) { put(`ppt/comments/comment${n}.xml`, `${HEAD}<p:cmLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">${x}</p:cmLst>`, `${T}.comments+xml`); rels.add(`${R}/comments`, `../comments/comment${n}.xml`); }
+    }
     const ctx = { rels, def: (s) => textDefaults(pres, sl, s) }; let id = 2;
+    const spids = new Map(sl.shapes.map((s, i) => [s.id, 2 + i]));
     const shapes = sl.shapes.map((s) => { if (s.kind === 'other') losses.add(s.label || 'αντικείμενα'); return shapeXml(s, id++, ctx); }).join('');
     if (sl.notes?.trim()) {
       rels.add(`${R}/notesSlide`, `../notesSlides/notesSlide${n}.xml`);
@@ -226,10 +240,15 @@ export function writePptx(pres, opts = {}) {
       put(`ppt/notesSlides/notesSlide${n}.xml`, `${HEAD}<p:notes ${NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="Εικόνα διαφάνειας"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1" noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp><p:sp><p:nvSpPr><p:cNvPr id="3" name="Σημειώσεις"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${paras}</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>`, `${T}.notesSlide+xml`);
       put(`ppt/notesSlides/_rels/notesSlide${n}.xml.rels`, nr.xml());
     }
-    put(`ppt/slides/slide${n}.xml`, `${HEAD}<p:sld ${NS}${sl.hidden ? ' show="0"' : ''}${sl.hideDecor ? ' showMasterSp="0"' : ''}><p:cSld>${bgXml(sl.bg, rels)}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${transXml(sl.transition)}</p:sld>`, `${T}.slide+xml`);
+    put(`ppt/slides/slide${n}.xml`, `${HEAD}<p:sld ${NS}${sl.hidden ? ' show="0"' : ''}${sl.hideDecor ? ' showMasterSp="0"' : ''}><p:cSld>${bgXml(sl.bg, rels)}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${transXml(sl.transition)}${timingXml(sl, (sp) => spids.get(sp), (sp) => { const x = sl.shapes.find((q) => q.id === sp); return x?.kind === 'sp' && x.text?.paras?.some((p) => p.runs?.some((r) => r.t)); })}</p:sld>`, `${T}.slide+xml`);
     put(`ppt/slides/_rels/slide${n}.xml.rels`, rels.xml());
     sldIds.push(presRels.add(`${R}/slide`, `slides/slide${n}.xml`));
   });
+  if (cmAuthors.size) {
+    const ini = (n) => String(n).split(/\s+/).map((w) => w[0] || '').join('').slice(0, 3).toUpperCase();
+    put('ppt/commentAuthors.xml', `${HEAD}<p:cmAuthorLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">${[...cmAuthors].map(([name, a]) => `<p:cmAuthor id="${a.id}" name="${escA(name)}" initials="${escA(ini(name))}" lastIdx="${a.last}" clrIdx="${a.id % 8}"/>`).join('')}</p:cmAuthorLst>`, `${T}.commentAuthors+xml`);
+    presRels.add(`${R}/commentAuthors`, 'commentAuthors.xml');
+  }
   let notesRid = '';
   if (hasNotes) {
     put('ppt/theme/theme2.xml', themeXml(pres.theme), 'application/vnd.openxmlformats-officedocument.theme+xml');

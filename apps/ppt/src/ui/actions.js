@@ -1,5 +1,6 @@
 // Εντολές της κορδέλας και των μενού: διαφάνειες, σχήματα, κείμενο, σχεδίαση, μεταβάσεις, πίνακες, πρόχειρο.
 import { S, $, $$, emit, on, slide, selected, commands, toast, esc, selectedSlides } from './state.js';
+import { reidShapes } from '../core/anim.js';
 import { uid, newSlide, phShape, layoutOf, textDefaults, levelDefaults, emptyPara, textFrom, plainText, applyTheme, resize, SIZES, THEMES, PALETTES, resolveColor, newPresentation, isEmptyText } from '../core/model.js';
 import { runStyle, bulletOf } from '../core/text.js';
 import { drawSlide, neededHeight } from '../core/render.js';
@@ -25,7 +26,7 @@ Object.assign(commands, {
   // οι εντολές διαφανειών εφαρμόζονται σε όλες τις επιλεγμένες (Ctrl/Shift στη λίστα), όπως στο PowerPoint
   duplicateSlide: () => {
     const sel = selectedSlides(); const last = S.pres.slides.indexOf(sel.at(-1));
-    const copies = sel.map((sl) => { const c = structuredClone(sl); c.id = uid('sl'); for (const x of c.shapes) x.id = uid('sh'); return c; });
+    const copies = sel.map((sl) => { const c = structuredClone(sl); c.id = uid('sl'); reidShapes(c); return c; });
     change(sel.length > 1 ? 'Διπλότυπο διαφανειών' : 'Διπλότυπο διαφάνειας', () => { S.pres.slides.splice(last + 1, 0, ...copies); });
     S.slideSel = copies.map((c) => c.id); goTo(last + 1, { keepSel: true });
   },
@@ -50,7 +51,7 @@ Object.assign(commands, {
   copySlide: () => { const sel = selectedSlides(); S.slideClip = structuredClone(sel); toast(sel.length > 1 ? `Αντιγράφηκαν ${sel.length} διαφάνειες.` : 'Η διαφάνεια αντιγράφηκε.', 1500); },
   cutSlide: () => { commands.copySlide(); commands.deleteSlide(); },
   pasteSlide: () => {
-    if (!S.slideClip) return; const list = (Array.isArray(S.slideClip) ? S.slideClip : [S.slideClip]).map((sl) => { const c = structuredClone(sl); c.id = uid('sl'); for (const x of c.shapes) x.id = uid('sh'); if (!S.pres.layouts.some((l) => l.id === c.layout)) c.layout = nextLayoutId(); return c; });
+    if (!S.slideClip) return; const list = (Array.isArray(S.slideClip) ? S.slideClip : [S.slideClip]).map((sl) => { const c = structuredClone(sl); c.id = uid('sl'); reidShapes(c); if (!S.pres.layouts.some((l) => l.id === c.layout)) c.layout = nextLayoutId(); return c; });
     const at = S.cur + 1; change('Επικόλληση διαφανειών', () => { S.pres.slides.splice(at, 0, ...list); }); S.slideSel = list.map((c) => c.id); goTo(at, { keepSel: true });
   },
   layoutItems: () => S.pres.layouts.map((L) => ({ label: L.name, checked: slide()?.layout === L.id, fn: () => changeLayout(L.id) })),

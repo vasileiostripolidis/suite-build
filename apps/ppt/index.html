@@ -34,6 +34,7 @@
     <button class="tab" data-tab="insert">Εισαγωγή</button>
     <button class="tab" data-tab="design">Σχεδίαση</button>
     <button class="tab" data-tab="transitions">Μεταβάσεις</button>
+    <button class="tab" data-tab="animations">Κινήσεις</button>
     <button class="tab" data-tab="slideshow">Προβολή παρουσίασης</button>
     <button class="tab" data-tab="review">Αναθεώρηση</button>
     <button class="tab" data-tab="view">Προβολή</button>
@@ -227,6 +228,39 @@
       </div>
     </div>
 
+    <!-- Κινήσεις -->
+    <div class="panel" data-panel="animations" hidden>
+      <div class="group">
+        <div class="row big-row"><button class="big" data-cmd="previewAnims" title="Προεπισκόπηση των κινήσεων της διαφάνειας"><i data-lucide="play"></i><span>Προεπισκόπηση</span></button></div>
+        <div class="glabel">Προεπισκόπηση</div>
+      </div>
+      <div class="group">
+        <div class="row big-row"><div class="anim-gal" id="animGal"></div><button class="btn ic gal-more" data-menu="animMoreMenu" title="Περισσότερα εφέ"><i data-lucide="chevron-down"></i></button>
+          <button class="big" data-menu="animDirMenu" title="Επιλογές εφέ (κατεύθυνση)"><i data-lucide="move"></i><span>Επιλογές εφέ</span></button></div>
+        <div class="glabel">Κίνηση</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-menu="addAnimMenu" title="Προσθήκη επιπλέον κίνησης στο επιλεγμένο σχήμα"><i data-lucide="sparkles"></i><span>Προσθήκη κίνησης</span></button>
+          <button class="big" data-cmd="animPane" title="Τμήμα κινήσεων: σειρά και ρυθμίσεις όλων των κινήσεων της διαφάνειας"><i data-lucide="list-ordered"></i><span>Τμήμα κινήσεων</span></button>
+        </div>
+        <div class="glabel">Σύνθετη κίνηση</div>
+      </div>
+      <div class="group">
+        <div class="col">
+          <label class="tg">Έναρξη: <select id="animStart" class="sel" style="width:178px"><option value="click">Με κλικ</option><option value="with">Μαζί με το προηγούμενο</option><option value="after">Μετά το προηγούμενο</option></select></label>
+          <label class="tg">Διάρκεια (δευτ.): <input type="number" id="animDur" class="num-in" min="0" max="60" step="0.25" value="0.5" /></label>
+          <label class="tg">Καθυστέρηση (δευτ.): <input type="number" id="animDelay" class="num-in" min="0" max="60" step="0.25" value="0" /></label>
+        </div>
+        <div class="col">
+          <button class="btn" data-cmd="animEarlier" title="Η κίνηση παίζει νωρίτερα"><i data-lucide="arrow-up"></i> Νωρίτερα</button>
+          <button class="btn" data-cmd="animLater" title="Η κίνηση παίζει αργότερα"><i data-lucide="arrow-down"></i> Αργότερα</button>
+          <button class="btn" data-cmd="removeAnims" title="Κατάργηση των κινήσεων του επιλεγμένου σχήματος"><i data-lucide="ban"></i> Κατάργηση</button>
+        </div>
+        <div class="glabel">Χρονισμός</div>
+      </div>
+    </div>
+
     <!-- Προβολή παρουσίασης -->
     <div class="panel" data-panel="slideshow" hidden>
       <div class="group">
@@ -243,6 +277,7 @@
           <div class="col">
             <label class="tg"><input type="checkbox" id="loopShow" /> Συνεχής επανάληψη μέχρι το Esc</label>
             <label class="tg"><input type="checkbox" id="useTimings" checked /> Χρήση χρονισμών</label>
+            <button class="btn" data-cmd="rehearse" title="Προβολή με χρονόμετρο: καταγράφει πόσο μένει κάθε διαφάνεια"><i data-lucide="timer"></i> Πρόβα χρονισμών</button>
           </div>
         </div>
         <div class="glabel">Ρύθμιση</div>
@@ -257,6 +292,18 @@
           <button class="big" data-cmd="wordCount" title="Καταμέτρηση λέξεων"><i data-lucide="whole-word"></i><span>Λέξεις</span></button>
         </div>
         <div class="glabel">Γλωσσικός έλεγχος</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="newComment" title="Νέο σχόλιο (Ctrl+Alt+M)"><i data-lucide="message-square-plus"></i><span>Νέο σχόλιο</span></button>
+          <div class="col">
+            <span class="split"><button class="btn" data-cmd="deleteComment"><i data-lucide="message-square-x"></i> Διαγραφή</button><button class="btn caret" data-menu="deleteCommentMenu"><i data-lucide="chevron-down"></i></button></span>
+            <button class="btn" data-cmd="prevComment"><i data-lucide="chevron-up"></i> Προηγούμενο</button>
+            <button class="btn" data-cmd="nextComment"><i data-lucide="chevron-down"></i> Επόμενο</button>
+          </div>
+          <button class="big" data-cmd="showComments" title="Τμήμα σχολίων"><i data-lucide="messages-square"></i><span>Εμφάνιση σχολίων</span></button>
+        </div>
+        <div class="glabel">Σχόλια</div>
       </div>
     </div>
 
@@ -366,6 +413,16 @@
       </div>
       <div class="notes-pane" id="notesPane"><div class="notes-split" id="notesSplit"></div><textarea id="notes" placeholder="Κάντε κλικ για να προσθέσετε σημειώσεις" spellcheck="true"></textarea></div>
     </section>
+    <aside class="anim-pane cm-pane" id="cmPane" hidden>
+      <div class="ap-head"><b>Σχόλια</b><small class="cm-count"></small><span class="grow"></span><button class="btn" data-a="new" title="Νέο σχόλιο"><i data-lucide="plus"></i> Νέο</button><button class="btn ic" data-a="close" title="Κλείσιμο"><i data-lucide="x"></i></button></div>
+      <div class="ap-list cm-list"></div>
+    </aside>
+    <aside class="anim-pane" id="animPane" hidden>
+      <div class="ap-head"><b>Τμήμα κινήσεων</b><span class="grow"></span><button class="btn ic" data-a="close" title="Κλείσιμο"><i data-lucide="x"></i></button></div>
+      <div class="ap-tools"><button class="btn" data-a="play" title="Αναπαραγωγή όλων"><i data-lucide="play"></i> Αναπαραγωγή όλων</button><span class="grow"></span><button class="btn ic" data-a="up" title="Νωρίτερα"><i data-lucide="chevron-up"></i></button><button class="btn ic" data-a="down" title="Αργότερα"><i data-lucide="chevron-down"></i></button></div>
+      <div class="ap-list"></div>
+      <div class="ap-foot">Διπλό κλικ σε μια κίνηση για προεπισκόπηση.</div>
+    </aside>
   </main>
   <section class="sorter" id="sorter" hidden></section>
 

@@ -429,3 +429,20 @@ svg.ink path.hl { opacity: .45; stroke-linecap: square; mix-blend-mode: multiply
   body.printing #printHost { display: block; color: #000; font-family: Calibri, Carlito, Arial, sans-serif; font-size: 11pt; }
 }
 .ribbon .panel > .group { padding-left: 8px; padding-right: 8px; }
+/* προστασία, συνημμένα, ηχογράφηση */
+.lock-panel { margin: auto; max-width: 440px; text-align: center; padding: 40px 20px; }
+.lock-panel[hidden] { display: none; }
+.lock-panel > .lucide { width: 46px; height: 46px; color: var(--accent); }
+.lock-panel h3 { margin: 10px 0 4px; } .lock-panel p { color: var(--muted); margin: 0 0 14px; }
+.lk-row { display: flex; gap: 8px; justify-content: center; } .lk-row input { width: 220px; height: 32px; }
+.lk-err { color: #c4373c; min-height: 20px; margin-top: 8px; font-size: 12.5px; }
+.page-scroll[hidden] { display: none; }
+.sec-lock { width: 13px; height: 13px; color: var(--muted); flex: none; }
+.note-body .att { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 6px; margin: 1px 0; border: 1px solid #c9c9c9; border-radius: 6px; background: #f6f6f6; font-size: 10pt; cursor: default; user-select: none; vertical-align: middle; }
+.note-body .att::before { content: ""; width: 16px; height: 16px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a3fb0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 0 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8l8.5-8.5'/%3E%3C/svg%3E") center / 16px no-repeat; }
+.note-body .att-audio::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%237a3fb0'%3E%3Cpath d='M7 4v16l13-8z'/%3E%3C/svg%3E"); cursor: pointer; }
+.note-body .att-audio.playing::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%237a3fb0'%3E%3Crect x='6' y='5' width='4' height='14'/%3E%3Crect x='14' y='5' width='4' height='14'/%3E%3C/svg%3E"); }
+:root.dark .note-body .att { background: #2a2a2a; border-color: #555; }
+body.recording [data-cmd="recordAudio"] { color: #c4373c; }
+body.recording [data-cmd="recordAudio"] .lucide { animation: rec-pulse 1s infinite; }
+@keyframes rec-pulse { 50% { opacity: .3; } }

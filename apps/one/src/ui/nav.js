@@ -6,6 +6,7 @@ import { showMenu } from './menus.js';
 import { dialog, confirmBox } from './dialogs.js';
 import { icons } from './icons.js';
 import { norm } from './page.js';
+import { isLocked, isProtected } from '../core/protect.js';
 
 let touchBook = () => {};
 export function initNav({ onBookChange }) {
@@ -29,14 +30,16 @@ function renderSections() {
   const el = $('#sections'); el.textContent = '';
   for (const s of nb()?.sections || []) {
     const d = document.createElement('div'); d.className = 'item sec' + (s === S.sec ? ' on' : ''); d.dataset.id = s.id; d.draggable = true;
-    d.innerHTML = `<span class="sw" style="background:${esc(s.color)}"></span><span class="nm">${esc(s.name)}</span>`; d.title = s.name;
+    d.innerHTML = `<span class="sw" style="background:${esc(s.color)}"></span><span class="nm">${esc(s.name)}</span>${isProtected(s) ? `<i data-lucide="${isLocked(s) ? 'lock' : 'lock-open'}" class="sec-lock"></i>` : ''}`; d.title = s.name;
     el.appendChild(d);
   }
+  icons(el);
 }
 export function renderPages() {
   const el = $('#pages'); el.textContent = '';
   if (S.search) { renderResults(el); return; }
   $('#pagesTitle').textContent = S.sec ? S.sec.name : 'Σελίδες';
+  if (isLocked(S.sec)) { el.innerHTML = '<div class="empty">Κλειδωμένη ενότητα</div>'; return; }
   for (const p of S.sec?.pages || []) {
     const d = document.createElement('div'); d.className = 'item pg' + (p === S.page ? ' on' : '') + (S.pageSel.includes(p.id) && p !== S.page ? ' msel' : '') + (p.level ? ' sub' : ''); d.dataset.id = p.id; d.draggable = true;
     const prev = pageText(p).split('\n').filter((l) => l.trim())[p.title.trim() ? 0 : 1] || '';
@@ -115,6 +118,9 @@ function sectionMenu(s, x, y) {
     { label: 'Μετακίνηση κάτω', icon: 'arrow-down', disabled: i >= b.sections.length - 1, fn: () => { b.sections.splice(i, 1); b.sections.splice(i + 1, 0, s); touchBook(); renderSections(); } },
     S.books.length > 1 ? { label: 'Μετακίνηση σε σημειωματάριο', icon: 'book-open', sub: () => S.books.filter((e) => e !== S.book).map((e) => ({ label: e.nb.name, fn: () => moveSectionToBook(s, e) })) } : null,
     '-',
+    isProtected(s) ? { label: 'Αλλαγή κωδικού…', icon: 'key-round', disabled: isLocked(s), fn: () => commands.protectSection(s) } : { label: 'Προστασία με κωδικό…', icon: 'lock-keyhole', fn: () => commands.protectSection(s) },
+    isProtected(s) ? { label: 'Κατάργηση κωδικού', icon: 'lock-open', disabled: isLocked(s), fn: () => commands.removeProtection(s) } : null,
+    '-',
     { label: 'Νέα ενότητα', icon: 'plus', kbd: 'Ctrl+T', fn: addSection },
     { label: 'Διαγραφή ενότητας', icon: 'trash-2', fn: () => deleteSection(s) },
   ]);
@@ -144,12 +150,13 @@ export function addPage({ sub = false, title = '', blocks } = {}) {
 export async function deletePages(list = selectedPages()) {
   const sec = S.sec; if (!sec || !list.length) return;
   const all = [...new Set(list.flatMap((p) => withSubs(sec, p)))];
+  if (isProtected(sec) && !(await confirmBox(`Η ενότητα προστατεύεται με κωδικό, οπότε οι σελίδες της δεν μπαίνουν στον κάδο. Να διαγραφούν οριστικά ${all.length === 1 ? 'η σελίδα' : `${all.length} σελίδες`};`, 'Διαγραφή', 'Οριστική διαγραφή'))) return;
   const b = nb(); const first = sec.pages.indexOf(all[0]);
-  for (const p of all) { const i = sec.pages.indexOf(p); sec.pages.splice(i, 1); b.trash.push({ id: uid(), kind: 'page', item: p, sec: sec.id, secName: sec.name, at: i, deleted: Date.now() }); }
+  for (const p of all) { const i = sec.pages.indexOf(p); sec.pages.splice(i, 1); if (isProtected(sec)) continue; b.trash.push({ id: uid(), kind: 'page', item: p, sec: sec.id, secName: sec.name, at: i, deleted: Date.now() }); }
   touchBook(); S.pageSel = [];
   const next = sec.pages[Math.min(first, sec.pages.length - 1)];
   openPage(next || null);
-  toast(all.length === 1 ? 'Η σελίδα μεταφέρθηκε στον Κάδο σημειωματαρίου.' : `${all.length} σελίδες μεταφέρθηκαν στον Κάδο σημειωματαρίου.`);
+  toast(isProtected(sec) ? 'Η διαγραφή ολοκληρώθηκε.' : all.length === 1 ? 'Η σελίδα μεταφέρθηκε στον Κάδο σημειωματαρίου.' : `${all.length} σελίδες μεταφέρθηκαν στον Κάδο σημειωματαρίου.`);
 }
 export function duplicatePages(list = selectedPages()) {
   const sec = S.sec; let last = null;

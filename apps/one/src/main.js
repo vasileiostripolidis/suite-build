@@ -7,6 +7,7 @@ import * as store from './core/store.js';
 import { initPage, renderPage, touch, pageUndo, pageRedo, undoInfo, activeBody, setTool, sizeCanvas, clearUndo, structIsNewer } from './ui/page.js';
 import { initNav, renderNav, renderPages, openBook, openPage, addPage, addSection, lastLocation, searchAll, closeSearch, showTrash, selectedPages, setLevel, deletePages } from './ui/nav.js';
 import { initRibbonInputs, toggleTag } from './ui/actions.js';
+import { initExtras } from './ui/extras.js';
 import { showRibbonMenu, closeMenus } from './ui/menus.js';
 import { dialog, confirmBox } from './ui/dialogs.js';
 import { openBackstage, closeBackstage, backstageOpen } from './ui/backstage.js';
@@ -106,6 +107,7 @@ document.addEventListener('keydown', (e) => {
   const inField = e.target.closest?.('input, textarea, select');
   if (ctrl && e.altKey && e.shiftKey && K === 'n') { e.preventDefault(); addPage({ sub: true }); return; }
   if (ctrl && e.altKey && (k === ']' || k === '[')) { e.preventDefault(); setLevel(selectedPages(), k === ']' ? 1 : 0); return; }
+  if (ctrl && e.altKey && K === 'l') { e.preventDefault(); commands.lockAll(); return; }
   if (ctrl && e.altKey && ['1', '2', '3'].includes(k)) { e.preventDefault(); commands.setStyle('h' + k); return; }
   if (ctrl && !e.altKey) {
     if (K === 'n' && e.shiftKey) { e.preventDefault(); if (inBody) commands.clearFormat(), commands.setStyle('p'); return; }
@@ -154,6 +156,7 @@ async function boot() {
   applyDark(localStorage.getItem('one.theme') === 'dark');
   initPage({ onTouch: () => touchBook() });
   initNav({ onBookChange: (e) => touchBook(e) });
+  initExtras({ onBookChange: (e) => touchBook(e) });
   initRibbonInputs(); icons(document.body);
   initRibbonFit({ ribbon: '#ribbon', activePanel: () => [...document.querySelectorAll('#ribbon .panel')].find((p) => !p.hidden) });
   try { S.books = await store.loadAll(); } catch (e) { console.warn(e); S.books = []; toast('Δεν ήταν δυνατή η ανάγνωση των σημειωματαρίων.', 5000); }

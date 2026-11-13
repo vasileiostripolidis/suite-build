@@ -10,6 +10,9 @@ import { initThumbs, renderThumbs, goTo } from './ui/thumbs.js';
 import { showRibbonMenu, closeMenus } from './ui/menus.js';
 import { initRibbonInputs, refreshRibbon, renderDesignGalleries, renderTransitions, dropImage } from './ui/actions.js';
 import { startShow, isShowing } from './ui/show.js';
+import { initAnims, renderAnimRibbon } from './ui/anims.js';
+import { initComments } from './ui/comments.js';
+import { dialog } from './ui/dialogs.js';
 import { clearImages } from './ui/images.js';
 import * as F from './ui/files.js';
 import { openBackstage, closeBackstage, backstageOpen } from './ui/backstage.js';
@@ -79,7 +82,8 @@ commands.selectTab = (name) => {
   $$('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
   $$('.panel').forEach((p) => { p.hidden = p.dataset.panel !== name; });
   if (document.body.classList.contains('ribbon-collapsed')) document.body.classList.remove('ribbon-collapsed');
-  if (name === 'design') renderDesignGalleries(); if (name === 'transitions') renderTransitions();
+  if (name === 'design') renderDesignGalleries(); if (name === 'transitions') renderTransitions(); if (name === 'animations') renderAnimRibbon();
+  renderNow();
 };
 $('#tabs').addEventListener('click', (e) => { const t = e.target.closest('.tab'); if (t) commands.selectTab(t.dataset.tab); });
 document.addEventListener('mousedown', (e) => {
@@ -103,7 +107,17 @@ function setView(v) {
 }
 commands.viewNormal = () => setView('normal'); commands.viewSorter = () => setView('sorter');
 commands.viewReading = () => startShow(S.cur, { windowed: true });
-document.addEventListener('ppt-show-ended', () => { goTo(S.cur); if (S.fit) setTimeout(fitZoom, 50); });
+document.addEventListener('ppt-show-ended', async (e) => {
+  goTo(S.cur); if (S.fit) setTimeout(fitZoom, 50);
+  const times = e.detail?.times; if (!times || !Object.keys(times).length) return;
+  // πρόβα χρονισμών: ερώτηση για διατήρηση των νέων χρονισμών (όπως στο PowerPoint)
+  const total = Math.round(Object.values(times).reduce((a, b) => a + b, 0) / 1000); const f = (n) => String(n).padStart(2, '0');
+  const ok = await dialog({ title: 'Πρόβα χρονισμών', body: `<p>Ο συνολικός χρόνος της προβολής ήταν <b>${Math.floor(total / 3600)}:${f(Math.floor(total / 60) % 60)}:${f(total % 60)}</b>.</p><p>Θέλετε να κρατηθούν οι νέοι χρονισμοί ώστε οι διαφάνειες να προχωρούν μόνες τους;</p>`, ok: 'Ναι', cancel: 'Όχι' });
+  if (!ok) return;
+  S.hist.change('Πρόβα χρονισμών', () => { for (const [i, ms] of Object.entries(times)) { const sl = S.pres.slides[+i]; if (!sl) continue; sl.transition = { ...(sl.transition || { type: 'none' }), advAfter: Math.max(1, Math.round(ms / 1000)) }; } });
+  const u = document.getElementById('useTimings'); if (u) u.checked = true; renderThumbs?.(true);
+});
+commands.rehearse = () => startShow(0, { rehearse: true });
 
 /* ---------- πληκτρολόγιο ---------- */
 function nudge(dx, dy) { const sel = selected(); if (!sel.length) return; S.hist.change('Μετακίνηση', () => { for (const s of sel) { s.x += dx; s.y += dy; } }, { key: 'nudge' }); }
@@ -113,6 +127,7 @@ document.addEventListener('keydown', (e) => {
   const k = e.key; const ctrl = e.ctrlKey || e.metaKey;
   // καθολικές
   if (k === 'F5') { e.preventDefault(); if (e.altKey) commands.presenterView(); else if (e.shiftKey) commands.showFromCurrent(); else commands.showFromStart(); return; }
+  if (ctrl && e.altKey && (k === 'm' || k === 'M')) { e.preventDefault(); commands.newComment(); return; }
   if (ctrl && !e.altKey) {
     const K = k.toLowerCase();
     if (K === 's') { e.preventDefault(); F.save(); return; } if (K === 'o') { e.preventDefault(); F.openDialog(); return; }
@@ -160,6 +175,7 @@ async function boot() {
   applyDark(localStorage.getItem('ppt.theme') === 'dark');
   icons(document.body);
   initStage(); initThumbs();
+  initAnims(); initComments();
   initRibbonFit({ ribbon: '#ribbon', activePanel: () => [...document.querySelectorAll('#ribbon .panel')].find((p) => !p.hidden) });
   on('slide', refreshStatus);
   F.initFiles({ load, title: refreshTitle, rename: (n) => { $('#docName').textContent = n; refreshTitle(); }, insertImage: (f) => dropImage(f), show: () => commands.showFromStart(), beforeSave: () => { if (isEditing()) endEdit(true); } });

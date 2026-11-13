@@ -212,6 +212,19 @@
         </div>
         <div class="glabel">Φίλτρα</div>
       </div>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="insertLink" title="Σύνδεσμος σε ιστοσελίδα, email ή θέση του βιβλίου (Ctrl+K)"><i data-lucide="link"></i><span>Σύνδεσμος</span></button>
+        </div>
+        <div class="glabel">Σύνδεσμοι</div>
+      </div>
+      <div class="group">
+        <div class="row big-row">
+          <button class="big" data-cmd="headerFooter" title="Κεφαλίδα και υποσέλιδο για την εκτύπωση"><i data-lucide="panel-top"></i><span>Κεφαλίδα και<br />υποσέλιδο</span></button>
+          <button class="big" data-menu="symbolMenu" title="Σύμβολο"><i data-lucide="omega"></i><span>Σύμβολο</span></button>
+        </div>
+        <div class="glabel">Κείμενο και σύμβολα</div>
+      </div>
     </div>
     <!-- Διάταξη σελίδας -->
     <div class="panel" data-panel="pageLayout" hidden>
@@ -267,6 +280,14 @@
         <div class="row big-row">
           <button class="big" data-cmd="insertFunction" title="Εισαγωγή συνάρτησης (Shift+F3)"><i data-lucide="square-function"></i><span>Εισαγωγή<br />συνάρτησης</span></button>
           <button class="big" data-cmd="autoSum"><i data-lucide="sigma"></i><span>Αυτόματη<br />άθροιση</span></button>
+          <button class="big" data-menu="fnRecent" title="Συναρτήσεις που χρησιμοποιήθηκαν πρόσφατα"><i data-lucide="history"></i><span>Πρόσφατα<br />χρησιμοποιημένες</span></button>
+          <button class="big" data-menu="fn_financial" title="Οικονομικές συναρτήσεις"><i data-lucide="landmark"></i><span>Οικονομικές</span></button>
+          <button class="big" data-menu="fn_logical" title="Λογικές συναρτήσεις"><i data-lucide="git-branch"></i><span>Λογικές</span></button>
+          <button class="big" data-menu="fn_text" title="Συναρτήσεις κειμένου"><i data-lucide="type"></i><span>Κείμενο</span></button>
+          <button class="big" data-menu="fn_date" title="Συναρτήσεις ημερομηνίας και ώρας"><i data-lucide="calendar-clock"></i><span>Ημερομηνία<br />και ώρα</span></button>
+          <button class="big" data-menu="fn_lookup" title="Συναρτήσεις αναζήτησης και αναφοράς"><i data-lucide="search"></i><span>Αναζήτηση<br />και αναφορά</span></button>
+          <button class="big" data-menu="fn_math" title="Μαθηματικές και τριγωνομετρικές συναρτήσεις"><i data-lucide="pi"></i><span>Μαθηματικά<br />και τριγ.</span></button>
+          <button class="big" data-menu="fnMore" title="Στατιστικές, μηχανικές, πληροφοριών, βάσης δεδομένων"><i data-lucide="ellipsis"></i><span>Περισσότερες<br />συναρτήσεις</span></button>
         </div>
         <div class="glabel">Βιβλιοθήκη συναρτήσεων</div>
       </div>
@@ -279,7 +300,14 @@
       </div>
       <div class="group">
         <div class="col">
+          <button class="btn" data-cmd="tracePrecedents" title="Βέλη από τα κελιά που επηρεάζουν το επιλεγμένο κελί"><i data-lucide="arrow-right-to-line"></i> Εντοπισμός προηγούμενων</button>
+          <button class="btn" data-cmd="traceDependents" title="Βέλη προς τα κελιά που εξαρτώνται από το επιλεγμένο κελί"><i data-lucide="arrow-left-from-line"></i> Εντοπισμός εξαρτημένων</button>
+          <button class="btn" data-cmd="removeArrows"><i data-lucide="eraser"></i> Κατάργηση βελών</button>
+        </div>
+        <div class="col">
           <label class="tg"><input type="checkbox" id="chkShowFormulas" /> Εμφάνιση τύπων (Ctrl+`)</label>
+          <button class="btn" data-cmd="errorCheck" title="Εύρεση κελιών με σφάλματα στο φύλλο"><i data-lucide="triangle-alert"></i> Έλεγχος σφαλμάτων</button>
+          <button class="btn" data-cmd="evaluateFormula" title="Υπολογισμός του τύπου βήμα-βήμα"><i data-lucide="list-ordered"></i> Αξιολόγηση τύπου</button>
         </div>
         <div class="glabel">Έλεγχος τύπων</div>
       </div>

@@ -3,7 +3,7 @@
 const TAGS = new Set(['P', 'DIV', 'BR', 'SPAN', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL', 'SUB', 'SUP', 'UL', 'OL', 'LI', 'A', 'H1', 'H2', 'H3', 'BLOCKQUOTE', 'PRE', 'CODE', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH', 'IMG', 'HR', 'MARK', 'FONT']);
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'TITLE', 'HEAD', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'MATH', 'FORM', 'INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'VIDEO', 'AUDIO', 'CANVAS', 'BASE']);
 const STYLES = ['color', 'background-color', 'font-size', 'font-family', 'font-weight', 'font-style', 'text-decoration', 'text-decoration-line', 'text-align', 'margin-left', 'padding-left', 'width', 'vertical-align'];
-const CLASS_OK = /^(tag-[a-z]+|done|ot)$/;
+const CLASS_OK = /^(tag-[a-z]+|done|ot|att|att-audio)$/;
 const safeUrl = (u) => /^(https?:|mailto:|#)/i.test(String(u).trim());
 const safeImg = (u) => /^data:image\/(png|jpe?g|gif|webp|bmp);base64,[a-z0-9+/=\s]+$/i.test(String(u).trim());
 const safeCss = (v) => !/url\s*\(|expression|javascript:|[<>]/i.test(v);
@@ -21,6 +21,7 @@ function clean(node, doc) {
     const keep = {};
     if (tag === 'A') { const h = ch.getAttribute('href'); if (h && safeUrl(h)) keep.href = h; }
     if (tag === 'IMG') { keep.src = ch.getAttribute('src'); for (const a of ['width', 'alt']) if (ch.hasAttribute(a)) keep[a] = String(ch.getAttribute(a)).slice(0, 200); }
+    if (tag === 'SPAN' && /^[\w-]{1,40}$/.test(ch.getAttribute('data-att') || '')) { keep['data-att'] = ch.getAttribute('data-att'); keep.contenteditable = 'false'; }
     if (tag === 'FONT') { const c = ch.getAttribute('color'); if (c && /^#?[0-9a-z]+$/i.test(c)) keep.color = c; }
     if (tag === 'TD' || tag === 'TH') { for (const a of ['colspan', 'rowspan']) if (/^\d{1,2}$/.test(ch.getAttribute(a) || '')) keep[a] = ch.getAttribute(a); }
     const cls = (ch.getAttribute('class') || '').split(/\s+/).filter((c) => CLASS_OK.test(c)).join(' ');

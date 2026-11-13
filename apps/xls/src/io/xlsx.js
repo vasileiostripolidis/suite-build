@@ -413,6 +413,7 @@ export function writeXLSX(wb, { title, creator = 'XLS', omitCache = false, macro
     }
     for (const x of pp.sheetRels.get(si) || []) rl.push({ id: 'rId' + (rl.length + 1), type: x.type, target: x.target });
     if (cp) rl.push(...cp.rels);
+    rl.push(...(res.linkRels || []));
     if (slS) rl.push(...slS.rels);
     if (rl.length) put(`xl/worksheets/_rels/sheet${si + 1}.xml.rels`, relsXML(rl));
   });
@@ -464,7 +465,7 @@ function tableColumnXml(wb, t, name, i) {
   if (t.totals) { const cell = wb.sheets[t.sheet]?.cells.get(key(t.r2, t.c1 + i)); if (cell?.f != null) { const m = /^SUBTOTAL\((\d+),\[[^\]]+\]\)$/i.exec(cell.f.replace(/\s/g, '')); if (m && TOT_FN[m[1]]) a.totalsRowFunction = TOT_FN[m[1]]; else { a.totalsRowFunction = 'custom'; return tag('tableColumn', a, `<totalsRowFormula>${esc(fileFormula(cell.f))}</totalsRowFormula>`); } } else if (cell?.v != null && cell.v !== '') a.totalsRowLabel = String(cell.v); }
   return tag('tableColumn', a);
 }
-const relsXML = (list) => XML_HEAD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.map((r) => tag('Relationship', { Id: r.id, Type: r.type, Target: r.target })).join('')}</Relationships>`;
+const relsXML = (list) => XML_HEAD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.map((r) => tag('Relationship', { Id: r.id, Type: r.type, Target: r.target, TargetMode: r.mode || null })).join('')}</Relationships>`;
 const METADATA = XML_HEAD + '<metadata xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:xda="http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray"><metadataTypes count="1"><metadataType name="XLDAPR" minSupportedVersion="120000" copy="1" pasteAll="1" pasteValues="1" merge="1" splitFirst="1" rowColShift="1" clearFormats="1" clearComments="1" assign="1" coerce="1" cellMeta="1"/></metadataTypes><futureMetadata name="XLDAPR" count="1"><bk><extLst><ext uri="{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}"><xda:dynamicArrayProperties fDynamic="1" fCollapsed="0"/></ext></extLst></bk></futureMetadata><cellMetadata count="1"><bk><rc t="1" v="0"/></bk></cellMetadata></metadata>';
 
 function colorAttr(c) { return c ? { rgb: 'FF' + c.replace('#', '').toUpperCase() } : null; }
@@ -555,7 +556,12 @@ function sheetXML(wb, sh, si, styles, ss, omitCache = false, opts = {}) {
   const olPr = sh.props.summaryBelow === false || sh.props.summaryRight === false ? tag('outlinePr', { summaryBelow: sh.props.summaryBelow === false ? 0 : null, summaryRight: sh.props.summaryRight === false ? 0 : null }) : '';
   let olR = 0; let olC = 0; for (const o of sh.rows.values()) if (o.level > olR) olR = o.level; for (const o of sh.cols.values()) if (o.level > olC) olC = o.level;
   const scen = scenariosXml(sh);
-  const xml = XML_HEAD + `<worksheet xmlns="${NS}" xmlns:r="${NSR}">${sh.props.tabColor || pg.pr || opts.codeName || olPr ? `<sheetPr${opts.codeName ? ` codeName="${esc(opts.codeName)}"` : ''}>${sh.props.tabColor ? tag('tabColor', colorAttr(sh.props.tabColor)) : ''}${olPr}${pg.pr}</sheetPr>` : ''}<dimension ref="${dim}"/><sheetViews>${view}</sheetViews><sheetFormatPr defaultRowHeight="${sh.props.defRowH ? pxToPt(sh.props.defRowH) : 15}"${sh.props.defColW ? ` defaultColWidth="${pxToColWidth(sh.props.defColW)}"` : ''}${olR ? ` outlineLevelRow="${olR}"` : ''}${olC ? ` outlineLevelCol="${olC}"` : ''}/>${colsXml.length ? `<cols>${colsXml.join('')}</cols>` : ''}<sheetData>${rowsXml}</sheetData>${prot}${scen}${af}${merges}${sh.cf?.length ? cfXml(sh, styles.dxfIdOf, fileFormula, colorAttr) : ''}${sh.validations?.length ? dvXml(sh, fileFormula) : ''}${pg.tail}${opts.drawing ? `<drawing r:id="rId${tables.length + 1}"/>` : ''}${opts.comments ? '<legacyDrawing r:id="rIdVml"/>' : ''}${tparts}${extXml}</worksheet>`;
+  // σύνδεσμοι: εξωτερικοί με σχέση (rIdHl…), εσωτερικοί με location
+  const links = { xml: '', rels: [] };
+  if (sh.props.links?.length) {
+    links.xml = `<hyperlinks>${sh.props.links.map((l, i) => { const ref = `${colName(l.c)}${l.r + 1}`; if (String(l.target).startsWith('#')) return tag('hyperlink', { ref, location: l.target.slice(1), display: l.text || null }); const id = `rIdHl${i + 1}`; links.rels.push({ id, type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink', target: l.target, mode: 'External' }); return tag('hyperlink', { ref, 'r:id': id, display: l.text || null }); }).join('')}</hyperlinks>`;
+  }
+  const xml = XML_HEAD + `<worksheet xmlns="${NS}" xmlns:r="${NSR}">${sh.props.tabColor || pg.pr || opts.codeName || olPr ? `<sheetPr${opts.codeName ? ` codeName="${esc(opts.codeName)}"` : ''}>${sh.props.tabColor ? tag('tabColor', colorAttr(sh.props.tabColor)) : ''}${olPr}${pg.pr}</sheetPr>` : ''}<dimension ref="${dim}"/><sheetViews>${view}</sheetViews><sheetFormatPr defaultRowHeight="${sh.props.defRowH ? pxToPt(sh.props.defRowH) : 15}"${sh.props.defColW ? ` defaultColWidth="${pxToColWidth(sh.props.defColW)}"` : ''}${olR ? ` outlineLevelRow="${olR}"` : ''}${olC ? ` outlineLevelCol="${olC}"` : ''}/>${colsXml.length ? `<cols>${colsXml.join('')}</cols>` : ''}<sheetData>${rowsXml}</sheetData>${prot}${scen}${af}${merges}${sh.cf?.length ? cfXml(sh, styles.dxfIdOf, fileFormula, colorAttr) : ''}${sh.validations?.length ? dvXml(sh, fileFormula) : ''}${links.xml}${pg.tail}${opts.drawing ? `<drawing r:id="rId${tables.length + 1}"/>` : ''}${opts.comments ? '<legacyDrawing r:id="rIdVml"/>' : ''}${tparts}${extXml}</worksheet>`;
   void tn; void MAX_ROWS; void colIndex;
-  return { xml, spill, tables };
+  return { xml, spill, tables, linkRels: links.rels };
 }
