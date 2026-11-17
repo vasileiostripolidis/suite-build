@@ -644,6 +644,16 @@ async fn suite_update_siblings(app: tauri::AppHandle, ids: Vec<String>) -> Resul
     tauri::async_runtime::spawn_blocking(move || suite_update::update(&ids, &pubkey)).await.map_err(|e| e.to_string())?
 }
 
+/// Κοινό μυστικό της σουίτας (π.χ. κλειδί API του Claude): μία σύνδεση για όλες τις εφαρμογές.
+#[tauri::command]
+fn suite_secret_get(name: String) -> Option<String> {
+    suite_update::secret::get(&name)
+}
+#[tauri::command]
+fn suite_secret_set(name: String, value: String) -> Result<(), String> {
+    suite_update::secret::set(&name, &value)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 /// Μετάβαση από το παλιό αναγνωριστικό της εφαρμογής: οι φάκελοι δεδομένων (ρυθμίσεις, προσωρινή μνήμη
 /// του WebView2 με τις ρυθμίσεις του χρήστη) μεταφέρονται στο νέο αναγνωριστικό πριν ανοίξει το παράθυρο.
@@ -684,7 +694,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![suite_siblings, suite_update_siblings, read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies, xslt_transform, metafiles_to_png, opc_sign, opc_verify, outlook_contacts, outlook_draft, clipboard_file, collab_start, collab_stop, cert_pick, cert_sign])
+        .invoke_handler(tauri::generate_handler![suite_secret_get, suite_secret_set, suite_siblings, suite_update_siblings, read_file, write_file, startup_file, list_fonts, start_dictation, print_system, print_to_pdf, spell_check, spell_add, rename_file, backup_file, file_info, temp_dir, cloud_folders, send_mail, send_mail_to, read_policies, xslt_transform, metafiles_to_png, opc_sign, opc_verify, outlook_contacts, outlook_draft, clipboard_file, collab_start, collab_stop, cert_pick, cert_sign])
         .run(tauri::generate_context!())
         .expect("error while running DOC");
 }

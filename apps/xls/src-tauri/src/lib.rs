@@ -113,6 +113,16 @@ async fn suite_update_siblings(app: tauri::AppHandle, ids: Vec<String>) -> Resul
     tauri::async_runtime::spawn_blocking(move || suite_update::update(&ids, &pubkey)).await.map_err(|e| e.to_string())?
 }
 
+/// Κοινό μυστικό της σουίτας (π.χ. κλειδί API του Claude): μία σύνδεση για όλες τις εφαρμογές.
+#[tauri::command]
+fn suite_secret_get(name: String) -> Option<String> {
+    suite_update::secret::get(&name)
+}
+#[tauri::command]
+fn suite_secret_set(name: String, value: String) -> Result<(), String> {
+    suite_update::secret::set(&name, &value)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -130,7 +140,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![suite_siblings, suite_update_siblings, read_file, write_file, startup_file, system_font, user_name, spell_check, spell_add])
+        .invoke_handler(tauri::generate_handler![suite_secret_get, suite_secret_set, suite_siblings, suite_update_siblings, read_file, write_file, startup_file, system_font, user_name, spell_check, spell_add])
         .run(tauri::generate_context!())
         .expect("σφάλμα κατά την εκκίνηση του XLS");
 }

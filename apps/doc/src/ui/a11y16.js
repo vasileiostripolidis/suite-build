@@ -1,4 +1,5 @@
 // Προσβασιμότητα: Βοηθός προσβασιμότητας (παράθυρο με κάρτες, γρήγορες διορθώσεις, έλεγχος κατά την εργασία με ένδειξη στη
+import { claudeKeyNow } from '../../../../shared/js/claudekey.js';
 // γραμμή κατάστασης), διακοσμητικές εικόνες, εναλλακτικό κείμενο με AI, έλεγχος αντίθεσης, καρτέλα «Προσβασιμότητα»,
 // επιλογές (ήχοι, συμβουλές οθόνης, υπογράμμιση συνδέσμων, μειωμένη κίνηση), F6 / Ctrl+F1, KeyTips (Alt), ανακοινώσεις.
 import { $, $$, commands, escHtml, state, store } from '../app/context.js';
@@ -101,7 +102,7 @@ function renderGroups(groups, sevName) {
       const cat = k.split('|')[1];
       const quick = ids.length > 1 && cache[ids[0]].fixes.some((f) => ['decorative', 'tableHeader', 'contrast', 'inline'].includes(f));
       const items = ids.map((i) => {
-        const fx = cache[i].fixes.filter((f) => f !== 'aiAlt' || store.get('claudeKey', '')).map((f) => `<button class="pill sm" data-fix="${f}" data-i="${i}">${FIX_LABEL[f]}</button>`).join('');
+        const fx = cache[i].fixes.filter((f) => f !== 'aiAlt' || claudeKeyNow()).map((f) => `<button class="pill sm" data-fix="${f}" data-i="${i}">${FIX_LABEL[f]}</button>`).join('');
         return `<div class="a11y-item" data-i="${i}"><div>${escHtml(cache[i].text)}</div><div class="ai-acts">${fx}</div></div>`;
       }).join('');
       html += `<details class="a11y-cat" open><summary>${escHtml(cat)} <span class="ed-n">${ids.length}</span></summary>${quick ? `<button class="pill sm" data-a11y="quick" data-cat="${escHtml(cat)}">Γρήγορη διόρθωση όλων</button>` : ''}${items}</details>`;

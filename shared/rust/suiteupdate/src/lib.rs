@@ -7,6 +7,7 @@
 //!
 //! Οι λήψεις γίνονται με το PowerShell των Windows (TLS του συστήματος), όπως και στο Suite_Setup.
 
+pub mod secret;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 

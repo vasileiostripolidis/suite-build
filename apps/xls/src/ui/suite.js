@@ -10,6 +10,7 @@ import * as F from './files.js';
 import { key, keyRow, keyCol, colName, parseA1, parseRange, quoteSheet } from '../engine/address.js';
 import { intern, merge, styleIndexAt } from '../core/styles.js';
 import { userName } from './comments.js';
+import { claudeKeyNow, initClaudeKey, mountClaudeKey, claudeKeyStyles, onClaudeKey } from '../../../../shared/js/claudekey.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const store = {
@@ -162,20 +163,18 @@ function initCommentsPane() {
 
 /* ---------- Claude ---------- */
 const claude = { history: [], pending: null, busy: null };
-const claudeKey = () => store.get('claudeKey', '');
+const claudeKey = () => claudeKeyNow(); // κοινό για όλη τη σουίτα
+const keyCards = {};
 const model = () => store.get('claudeModel', 'claude-sonnet-5-5');
 function addMsg(cls, text, html = false) { const d = document.createElement('div'); d.className = 'cmsg ' + cls; if (html) d.innerHTML = text; else d.textContent = text; $('#claudeMsgs').appendChild(d); $('#claudeMsgs').scrollTop = 1e9; return d; }
-function refreshClaude() { const p = $('#claudePaneEl'); if (!p) return; p.querySelector('.claude-setup').hidden = !!claudeKey(); p.querySelector('.claude-chat').style.display = claudeKey() ? '' : 'none'; }
+function refreshClaude() { const p = $('#claudePaneEl'); if (!p) return; p.querySelector('.claude-setup').hidden = !!claudeKey(); p.querySelector('.claude-chat').style.display = claudeKey() ? '' : 'none'; if (claudeKey()) p.querySelector('.claude-keymgr').hidden = true; }
+/** Διαχείριση κλειδιού (αλλαγή/έλεγχος/αποσύνδεση) μέσα στο παράθυρο του Claude. */
+function showClaudeKey(edit = false) { openClaude(true); if (!claudeKey()) return; const m = $('#claudePaneEl .claude-keymgr'); m.hidden = edit ? false : !m.hidden; if (edit) keyCards.mgr?.edit(); }
 function openClaude(force) {
   const p = pane('claudePaneEl', 'Claude', 'sparkles', 'claude-pane');
   if (!p.dataset.ready) {
     p.dataset.ready = '1';
-    p.querySelector('.side-b').innerHTML = `<div class="claude-setup" hidden>
-        <p>Για να δουλέψει ο βοηθός χρειάζεται ένα <b>κλειδί API</b> από την Anthropic.</p>
-        <ol><li>Πάτα <a href="#" data-a="getkey"><b>Απόκτηση κλειδιού</b></a> και συνδέσου στον λογαριασμό σου.</li><li>Πήγαινε <b>API Keys → Create Key</b> και αντέγραψε το κλειδί.</li><li>Επικόλλησέ το εδώ:</li></ol>
-        <input type="password" id="claudeKeyQuick" class="sel" placeholder="sk-ant-…" style="width:100%" />
-        <button class="pbtn primary" data-a="savekey" style="margin-top:8px">Αποθήκευση κλειδιού</button>
-        <p class="cp-note">Το κλειδί αποθηκεύεται μόνο σε αυτόν τον υπολογιστή. Η χρέωση γίνεται από την Anthropic ανάλογα με τη χρήση.</p></div>
+    p.querySelector('.side-b').innerHTML = `<div class="claude-setup" hidden></div><div class="claude-keymgr" hidden></div>
       <div class="claude-chat">
         <div class="claude-msgs" id="claudeMsgs"><div class="cmsg bot">Γεια! Μπορώ να εξηγήσω ή να γράψω τύπους, να συμπληρώσω δεδομένα, να φτιάξω πίνακες και να μορφοποιήσω κελιά. Κάθε αλλαγή εμφανίζεται πρώτα για έγκριση.</div></div>
         <div class="claude-chips">
@@ -188,13 +187,17 @@ function openClaude(force) {
         <div class="claude-input"><textarea id="claudePrompt" rows="3" placeholder="π.χ. «Υπολόγισε τον ΦΠΑ 24% στη στήλη D» ή «Φτιάξε πρόγραμμα αποπληρωμής δανείου»"></textarea>
           <div class="claude-send"><span class="cp-note" id="claudeCtx"></span><button class="pbtn primary" data-a="send"><i data-lucide="send"></i> Αποστολή</button></div></div>
       </div>`;
+    claudeKeyStyles();
+    const kopts = { openUrl, toast, onDone: () => { refreshClaude(); setTimeout(() => $('#claudePrompt')?.focus(), 30); } };
+    keyCards.setup = mountClaudeKey(p.querySelector('.claude-setup'), kopts);
+    keyCards.mgr = mountClaudeKey(p.querySelector('.claude-keymgr'), { ...kopts, onDone: () => { p.querySelector('.claude-keymgr').hidden = true; } });
+    p.querySelector('.side-h [data-x]').insertAdjacentHTML('beforebegin', '<button class="btn ic" data-key title="Κλειδί API: αλλαγή, έλεγχος, αποσύνδεση"><i data-lucide="key-round"></i></button>');
+    p.querySelector('[data-key]').addEventListener('click', () => showClaudeKey());
     icons(p);
     const body = p.querySelector('.side-b');
     body.addEventListener('click', (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a; const chip = e.target.closest('[data-ai]');
       if (chip) return ask(chip.dataset.ai);
-      if (a === 'getkey') { e.preventDefault(); return openUrl('https://console.anthropic.com/settings/keys'); }
-      if (a === 'savekey') { const v = $('#claudeKeyQuick').value.trim(); if (!/^sk-ant-/.test(v)) return toast('Το κλειδί πρέπει να ξεκινά με «sk-ant-».'); store.set('claudeKey', v); refreshClaude(); return; }
       if (a === 'send') return ask($('#claudePrompt').value);
       if (a === 'apply') return applyPending(e.target.closest('.cmsg'));
       if (a === 'discard') { claude.pending = null; e.target.closest('.claude-act')?.remove(); addMsg('bot', 'Η αλλαγή απορρίφθηκε.'); }
@@ -204,7 +207,7 @@ function openClaude(force) {
   }
   if (force === true) { p.hidden = false; $$('[data-cmd="claudePane"]').forEach((b) => b.classList.add('on')); emit('geom'); } else togglePane('claudePaneEl');
   refreshClaude(); const c = $('#claudeCtx'); if (c) c.textContent = `Φύλλο «${sheet().name}», επιλογή ${selText()}`;
-  if (!p.hidden) setTimeout(() => (claudeKey() ? $('#claudePrompt') : $('#claudeKeyQuick'))?.focus(), 30);
+  if (!p.hidden) setTimeout(() => (claudeKey() ? $('#claudePrompt') : p.querySelector('.ck-in'))?.focus(), 30);
 }
 const selText = () => S.sel.ranges.map((g) => (g.r1 === g.r2 && g.c1 === g.c2 ? `${colName(g.c1)}${g.r1 + 1}` : `${colName(g.c1)}${g.r1 + 1}:${colName(g.c2)}${g.r2 + 1}`)).join(',');
 
@@ -232,7 +235,7 @@ async function ask(text) {
   const ctl = new AbortController(); claude.busy = ctl;
   try {
     const res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-api-key': claudeKey(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model: model(), max_tokens: 8000, system: SYSTEM, messages }) });
-    if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(res.status === 401 ? 'Το κλειδί API δεν είναι έγκυρο.' : res.status === 429 ? 'Πολλά αιτήματα ή εξαντλήθηκε το όριο. Δοκίμασε σε λίγο.' : `Σφάλμα από το Claude (${res.status}): ${d?.error?.message || res.statusText}`); }
+    if (!res.ok) { const d = await res.json().catch(() => ({})); if (res.status === 401) setTimeout(() => showClaudeKey(true), 0); throw new Error(res.status === 401 ? 'Το κλειδί API δεν γίνεται δεκτό από την Anthropic. Βάλε το σωστό κλειδί στο πεδίο που άνοιξε.' : res.status === 429 ? 'Πολλά αιτήματα ή εξαντλήθηκε το όριο. Δοκίμασε σε λίγο.' : `Σφάλμα από το Claude (${res.status}): ${d?.error?.message || res.statusText}`); }
     const data = await res.json(); const out = (data.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
     const ans = parseAnswer(out); wait.remove();
     claude.history.push({ role: 'user', content: text }, { role: 'assistant', content: out });
@@ -286,6 +289,9 @@ async function zoomDialog() {
 
 /* =================== εκκίνηση =================== */
 export function initSuite() {
+  initClaudeKey({ legacy: store.get('claudeKey', ''), clearLegacy: () => store.set('claudeKey', '') });
+  onClaudeKey(() => refreshClaude());
+  commands.claudeKey = () => showClaudeKey();
   initAutoSave(); refreshUser(); initCommentsPane();
   setCollapsed(!!store.get('ribbonCollapsed', false));
   $('#tabs').addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t && t.dataset.tab !== 'file' && document.body.classList.contains('ribbon-collapsed')) setCollapsed(false); });

@@ -1066,18 +1066,9 @@
     </aside>
 
     <aside class="side claude-pane" id="claudePane" hidden>
-      <div class="side-h"><span class="claude-h"><i data-lucide="sparkles"></i> Claude</span> <button class="btn sm" data-cmd="claudePane"><i data-lucide="x"></i></button></div>
-      <div class="claude-setup" id="claudeSetup" hidden>
-        <p>Για να δουλέψει ο βοηθός χρειάζεται ένα <b>κλειδί API</b> από την Anthropic.</p>
-        <ol>
-          <li>Πάτα <a href="#" data-cmd="claudeGetKey"><b>Απόκτηση κλειδιού</b></a> και συνδέσου με τον λογαριασμό σου στην Anthropic.</li>
-          <li>Πήγαινε <b>API Keys → Create Key</b> και αντέγραψε το κλειδί.</li>
-          <li>Επικόλλησέ το εδώ:</li>
-        </ol>
-        <input type="password" id="claudeKeyQuick" class="select" placeholder="sk-ant-…" style="width:100%" />
-        <button class="pill primary" data-cmd="saveClaudeKey" style="margin-top:8px">Αποθήκευση κλειδιού</button>
-        <p class="muted small">Το κλειδί αποθηκεύεται μόνο στον υπολογιστή σου. Η χρέωση γίνεται από την Anthropic ανάλογα με τη χρήση.</p>
-      </div>
+      <div class="side-h"><span class="claude-h"><i data-lucide="sparkles"></i> Claude</span> <span class="grow"></span><button class="btn sm" data-cmd="claudeKey" title="Κλειδί API: αλλαγή, έλεγχος, αποσύνδεση"><i data-lucide="key-round"></i></button> <button class="btn sm" data-cmd="claudePane"><i data-lucide="x"></i></button></div>
+      <div class="claude-setup" id="claudeSetup" hidden></div>
+      <div class="claude-keymgr" id="claudeKeyMgr" hidden></div>
       <div class="claude-chat" id="claudeChat">
         <div class="claude-msgs" id="claudeMsgs">
           <div class="cmsg bot">Γεια! Μπορώ να γράψω, να διορθώσω, να συνοψίσω, να μεταφράσω ή να αλλάξω τη μορφή του εγγράφου σου. Γράψε τι θέλεις ή διάλεξε κάτι από κάτω.</div>
@@ -1340,10 +1331,9 @@
               <h3>Claude, ο βοηθός σου</h3>
               <div class="setting"><div><b>Απενεργοποίηση του βοηθού Claude</b><small>Κρύβει το Claude από όλη την εφαρμογή (πολιτική για υπολογιστές γραφείου).</small></div><label class="switch"><input type="checkbox" id="claudeDisabled" /><span></span></label></div>
               <div class="setting"><div><b>Προεπισκόπηση πριν από την εφαρμογή</b><small>Διατήρηση / Επανάληψη / Απόρριψη για κάθε αλλαγή του Claude.</small></div><label class="switch"><input type="checkbox" id="claudePreviewOpt" checked /><span></span></label></div>
-              <div class="setting"><div><b>Κλειδί API της Anthropic</b><small>Από το console.anthropic.com → API Keys. Αποθηκεύεται μόνο σε αυτόν τον υπολογιστή.</small></div><input id="claudeKey" class="select" type="password" placeholder="sk-ant-…" style="width:260px" /></div>
+              <div class="setting ck-setting"><div><b>Σύνδεση με το Claude</b><small>Ένα κλειδί για όλες τις εφαρμογές της σουίτας.</small></div><div id="claudeKeyOpt" style="width:340px"></div></div>
               <div class="setting"><div><b>Μοντέλο</b><small>Το Sonnet είναι η καλύτερη ισορροπία ταχύτητας και ποιότητας.</small></div><select id="claudeModel" class="select"><option value="claude-sonnet-5-5">Claude Sonnet 5.5</option><option value="claude-opus-5-5">Claude Opus 5.5 (το πιο ικανό)</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (το πιο γρήγορο)</option></select></div>
               <div class="setting"><div><b>Οι αλλαγές του Claude ως παρακολουθούμενες αλλαγές</b><small>Για να τις αποδεχτείς ή να τις απορρίψεις μία-μία.</small></div><label class="switch"><input type="checkbox" id="claudeTrack" /><span></span></label></div>
-              <div class="setting"><div><b>Απόκτηση κλειδιού</b><small>Ανοίγει τη σελίδα κλειδιών της Anthropic στον browser σου.</small></div><button class="pill" data-cmd="claudeGetKey">Άνοιγμα</button></div>
               <div class="setting"><div><b>Δοκιμή σύνδεσης</b></div><button class="pill" data-cmd="claudeTest">Δοκιμή</button></div>
             </section>
             <section data-opt-page="updates" hidden>

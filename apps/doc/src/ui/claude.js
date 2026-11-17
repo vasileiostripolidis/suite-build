@@ -13,12 +13,16 @@ import { dialog, setDirty, toast } from '../app/ui.js';
 import { layoutPageBreaks, setColumns } from '../editor/layout.js';
 import { addComment, listComments, updateComment } from '../editor/comments.js';
 import * as P from '../core/platform.js';
+import { claudeKeyNow, initClaudeKey, mountClaudeKey, claudeKeyStyles, onClaudeKey } from '../../../../shared/js/claudekey.js';
 
 /* ---------- Claude ---------- */
 const claude = { history: [], attachments: [], last: null, busy: null };
-function claudeKey() { return store.get('claudeKey', ''); }
+function claudeKey() { return claudeKeyNow(); } // κοινό για όλη τη σουίτα
 export const claudeEnabled = () => !store.get('claudeDisabled', false);
-export function refreshClaudePane() { $('#claudeSetup').hidden = !!claudeKey(); $('#claudeChat').style.display = claudeKey() ? '' : 'none'; }
+export function refreshClaudePane() { $('#claudeSetup').hidden = !!claudeKey(); $('#claudeChat').style.display = claudeKey() ? '' : 'none'; if (claudeKey()) $('#claudeKeyMgr').hidden = true; }
+/** Άνοιγμα της διαχείρισης κλειδιού (αλλαγή/έλεγχος/αποσύνδεση) μέσα στο παράθυρο του Claude. */
+export function showClaudeKey(edit = false) { const p = $('#claudePane'); p.hidden = false; refreshClaudePane(); if (claudeKey()) { const m = $('#claudeKeyMgr'); m.hidden = edit ? false : !m.hidden; if (edit) keyCards.mgr?.edit(); } }
+const keyCards = {};
 function addMsg(cls, text, html = false) {
   const d = document.createElement('div'); d.className = 'cmsg ' + cls; if (html) d.innerHTML = text; else d.textContent = text;
   $('#claudeMsgs').appendChild(d); $('#claudeMsgs').scrollTop = 1e9; return d;
@@ -26,7 +30,7 @@ function addMsg(cls, text, html = false) {
 const model = () => store.get('claudeModel', 'claude-sonnet-5-5');
 async function apiError(res) {
   const data = await res.json().catch(() => ({})); const m = data?.error?.message || res.statusText;
-  if (res.status === 401) return new Error('Το κλειδί API δεν είναι έγκυρο. Έλεγξέ το στις Επιλογές → Claude.');
+  if (res.status === 401) { setTimeout(() => showClaudeKey(true), 0); return new Error('Το κλειδί API δεν γίνεται δεκτό από την Anthropic. Βάλε το σωστό κλειδί στο πεδίο που άνοιξε.'); }
   if (res.status === 429) return new Error('Πολλά αιτήματα ή εξαντλήθηκε το όριο. Δοκίμασε σε λίγο.');
   return new Error(`Σφάλμα από το Claude (${res.status}): ${m}`);
 }
@@ -316,7 +320,16 @@ async function transcriptToDoc() {
 /** Συνδέει τα στοιχεία της διεπαφής (καλείται μία φορά στην εκκίνηση). */
 export function init() {
   commands.claudePane = () => { if (!claudeEnabled()) return toast('Ο βοηθός Claude έχει απενεργοποιηθεί (Αρχείο → Επιλογές → Claude).'); const p = $('#claudePane'); p.hidden = !p.hidden; refreshClaudePane(); if (!p.hidden) setTimeout(() => $('#claudePrompt').focus(), 50); };
-  commands.saveClaudeKey = () => { const k = $('#claudeKeyQuick').value.trim(); if (!k) return; store.set('claudeKey', k); $('#claudeKey').value = k; refreshClaudePane(); toast('Το κλειδί αποθηκεύτηκε.'); };
+  // κλειδί API: κοινό για όλη τη σουίτα· κάρτα σύνδεσης στο παράθυρο, στη διαχείριση (κουμπί κλειδιού) και στις Επιλογές
+  claudeKeyStyles();
+  const kopts = { openUrl: (u) => P.openUrl(u), toast: (m) => toast(m), onDone: () => { refreshClaudePane(); setTimeout(() => $('#claudePrompt')?.focus(), 30); } };
+  keyCards.setup = mountClaudeKey($('#claudeSetup'), kopts);
+  keyCards.mgr = mountClaudeKey($('#claudeKeyMgr'), { ...kopts, onDone: () => { $('#claudeKeyMgr').hidden = true; } });
+  if ($('#claudeKeyOpt')) keyCards.opt = mountClaudeKey($('#claudeKeyOpt'), { ...kopts, onDone: () => {} });
+  onClaudeKey(() => refreshClaudePane());
+  initClaudeKey({ legacy: store.get('claudeKey', ''), clearLegacy: () => store.set('claudeKey', '') });
+  commands.saveClaudeKey = () => showClaudeKey(true);
+  commands.claudeKey = () => showClaudeKey();
   commands.claudeOnSelection = () => { $('#miniBar').hidden = true; $('#claudePane').hidden = false; refreshClaudePane(); $('#claudeScope').value = 'selection'; $('#claudePrompt').focus(); };
   commands.claudeSend = () => claudeSend();
   $('#claudePrompt').addEventListener('keydown', (e) => {
