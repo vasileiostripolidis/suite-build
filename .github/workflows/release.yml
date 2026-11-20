@@ -77,8 +77,11 @@ jobs:
       - if: matrix.app != 'doc'
         run: npm test
       - name: Κλειδί υπογραφής ενημερώσεων
+        env:
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
-          KEY="$(tr -d '\r\n' < "$GITHUB_WORKSPACE/apps/doc/.signing/updater-private-key.txt")"
+          KEY="$(printf '%s' "$SIGNING_KEY" | tr -d '\r\n ')"
+          if [ -z "$KEY" ]; then echo "::error::Λείπει το secret TAURI_SIGNING_PRIVATE_KEY (Settings → Secrets and variables → Actions)"; exit 1; fi
           echo "::add-mask::$KEY"
           echo "TAURI_SIGNING_PRIVATE_KEY=$KEY" >> "$GITHUB_ENV"
           echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=" >> "$GITHUB_ENV"

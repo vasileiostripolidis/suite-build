@@ -3,3 +3,6 @@ dist/
 target/
 src-tauri/gen/
 *.log
+
+# Ιδιωτικό κλειδί υπογραφής: ΠΟΤΕ στο git (στο GitHub ως secret TAURI_SIGNING_PRIVATE_KEY)
+.signing/

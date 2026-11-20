@@ -86,7 +86,7 @@ function helpDialog(q = '') {
       d.querySelector('#hlpRes').innerHTML = tips.map(([t, b]) => `<details ${qq ? 'open' : ''}><summary>${escHtml(t)}</summary><p>${escHtml(b)}</p></details>`).join('') + (cmds.length ? `<div class="tm-h">Εντολές</div>${cmds.map((e, i) => `<div class="tm-item" data-hc="${i}"><b>${escHtml(e.label)}</b> <span class="muted small">${escHtml(e.tab)}${e.group ? ' › ' + escHtml(e.group) : ''}</span></div>`).join('')}` : '') || '<p class="muted">Δεν βρέθηκαν αποτελέσματα. Δοκίμασε το Claude ή το «Πείτε μου» (Alt+Q).</p>';
       d.querySelectorAll('[data-hc]').forEach((x) => x.addEventListener('click', () => { d.close('ok'); runEntry(cmds[+x.dataset.hc]); })); };
     d.querySelector('#hlpQ').addEventListener('input', render); render();
-    d.querySelector('#hlpContact').onclick = () => P.openUrl('mailto:121127677+vasileiostripolidis@users.noreply.github.com?subject=' + encodeURIComponent('DOC — υποστήριξη'));
+    d.querySelector('#hlpContact').onclick = () => P.openUrl('https://github.com/vasileiostripolidis/suite-releases/issues/new?title=' + encodeURIComponent('DOC — υποστήριξη'));
     d.querySelector('#hlpShortcuts').onclick = () => { d.close('ok'); commands.shortcuts?.() || commands.keyboardShortcuts?.(); };
     d.querySelector('#hlpNews').onclick = () => { d.close('ok'); commands.whatsNew?.(); };
   });
